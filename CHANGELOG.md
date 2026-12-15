@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.6.0 (2026-12-15)
+
+Added
+
+- Choose what the weapon is made of: fission core, fusion share and jacket (lead, uranium, none, sodium, gold, tantalum, cobalt). It changes the yield, the fallout and the radiation flash
+- Simulated fallout: 4,500 grain-size parcels taken from the simulated cloud, carried by a wind that turns with height, sinking at real grain speeds, washed out by rain
+- Fallout map with dose rate now, dose so far and two-day dose. Click it to stand there. The ground can be painted too
+- Radiation flash, fallout and dose at the camera, shelter choices, Geiger counter, ash, rain and black rain over burning cities and forests
+- Cloud cover: clear, high, broken, overcast, rain. The blast tears holes in it, sends rings through it and lifts it into ice caps
+- Speeds up to 100,000x, with the sun moving, and a wind direction control
+- Six scenarios: broken clouds, overcast, rain over the city, forest surface burst, cobalt jacket, neutron warhead
+- Rubble heaps, slabs and beams where buildings came down. Cars nearby are modelled, crush and burn out
+- `test/fallout.js`: hours-long run that checks the cloud stays a sane size
+
+Fixed
+
+- Clouds no longer grow without limit. Faint old dust was boosted until it counted as cloud, which grew the box, which boosted it more. Condensation heat also never ran out
+- Mushroom caps are even on Ultra
+- Dust and smoke no longer appear before the shock reaches the ground
+- The ground reaches the horizon when seen from very high up
+
+Removed
+
+- Breathing and coughing sounds
+
 ## 0.5.0 (2026-12-15)
 
 Added

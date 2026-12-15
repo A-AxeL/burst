@@ -141,7 +141,7 @@ fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=
   if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));
    if(m>0.){let e=1.-exp(-b.t*(1.2-.4*sat(m)));let go=min(m*95.,120.)*(.5+r3)*e;let roll=go/1.35;let qt=select(PI*.5,PI,r>.60);let fin=round(min(m*95.,120.)*(.5+r3)/1.35/qt)*qt;let a=mix(roll,fin,smoothstep(.75,.98,e));
     let cg=vec3f(0,.75,0);L=rot3(L-cg,kx,a);N=rot3(N,kx,a);let sw=min(m*6.,1.6)*(r2-.5)*e;L=rot3(L,vec3f(0,1,0),sw);N=rot3(N,vec3f(0,1,0),sw);
-    let hop=min(m*22.,14.)*r2;let th=b.t*1.3;let air=max(hop*th*2.-4.9*th*th,0.);let cq=select(0.,sat(m*5.)*(1.-exp(-b.t*2.5))*(.55+.6*r3),hi);let rest=select(.70-.40*cq,.75,cos(a)>0.)*abs(cos(a))+(.86-.34*cq)*abs(sin(a));L+=vec3f(b.o.x*go,rest-.03-.12*cq+air,b.o.y*go);}
+    let hop=min(m*22.,14.)*r2;let th=b.t*1.3;let air=max(hop*th*2.-4.9*th*th,0.);let cq=select(0.,sat(m*5.)*(1.-exp(-b.t*2.5))*(.55+.6*r3),hi);let rest=select(.70-.40*cq,.75,cos(a)>0.)*abs(cos(a))+(.76-.34*cq)*abs(sin(a));L+=vec3f(b.o.x*go,rest-.03-.12*cq+air,b.o.y*go);}
    else{let a=b.dp*2.2*exp(-b.t*1.6)*sin(b.t*9.);L=rot3(L,kx,a);N=rot3(N,kx,a);}}
  }else{if(ax==1u){L=vec3f(L.z,L.y,L.x);N=vec3f(N.z,N.y,N.x);}
   if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));let y=sat(L.y/8.);let a=sat((b.dp-.05)*4.5)*1.45*(1.-exp(-b.t*2.4))*smoothstep(0.,.35,y+.12*r)+b.dp*.8*exp(-b.t)*sin(b.t*11.)*y*y;L=rot3(L,kx,a);N=rot3(N,kx,a);}}
@@ -181,7 +181,7 @@ fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=
   let cz=vn3(l*23.)*.6+vn3(l*61.)*.4;let gone=gl*hit*step(.38+.3*vn3(l*5.+h*9.),.62*sat(.4+i.m.w*4.));alb=mix(alb,mix(vec3f(.012,.016,.019),vec3f(.30,.33,.34),hit*step(.66,cz)),gl);sp=mix(sp,1.-.75*hit,gl);alb=mix(alb,vec3f(.008),gone);sp*=1.-gone;
   // bare scraped metal and dirt on the dents
   let sc=hit*(1.-gl)*smoothstep(.10,.35,i.m.w);alb=mix(alb,vec3f(.20,.19,.18)*(.6+.8*cz),sc*step(.60,vn3(l*vec3f(9.,5.,2.5)+h*20.)));alb=mix(alb,vec3f(.17,.145,.115),sc*.55*vn3(l*2.2+3.));n=normalize(n+sc*(vec3f(vn3(l*6.),vn3(l*6.+9.),vn3(l*6.+17.))-.5)*.9);
-  let bu=smoothstep(10.,24.,i.m.y);alb=mix(alb,mix(vec3f(.028,.024,.022),vec3f(.085,.047,.030),smoothstep(.46,.76,vn3(l*3.1+h*5.))),bu);sp*=1.-bu*.9;}
+  let bu=smoothstep(10.,24.,i.m.y);alb=mix(alb,mix(vec3f(.028,.024,.022),vec3f(.085,.047,.030),smoothstep(.46,.76,vn3(l*3.1+h*5.)))*(.55+.9*vn3(l*13.)),bu*(1.-gl));alb=mix(alb,vec3f(.006),bu*gl*step(.22,vn3(l*4.+h*7.)));alb*=1.-.75*bu*sat(side*step(pn,.02)*step(.36,l.y)+step(a.x,.74)*step(abs(l.z-1.0),.02)*step(.9,l.y));sp*=1.-bu*.9;}
  else{alb=vec3f(.3);if(night>.5&&U.sim.w<.5){em=vec3f(1.,.72,.40)*9.*step(i.l.y,7.85);}}
  alb=mix(alb,vec3f(.03,.024,.02),smoothstep(10.,24.,i.m.y)*step(m,3.6));alb*=.85+.3*vn3(i.l*2.+i.m.x*9.);
  let sh=shadow(i.p);let ao=.45+.55*sat(i.p.y/1.1);let sm=sunMap(i.p+n*.05);let E=U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.46*(.3+.7*sh)*ao+U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh*sm+U.amb.xyz*PI*(.5+.5*n.y)*ao+fireAt(i.p,n,0.)*burstMap(i.p+n*.05);var c=alb/PI*E+em;

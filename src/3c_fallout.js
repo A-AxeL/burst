@@ -87,7 +87,7 @@ function foStep(dt){
   if(FO.n&&eT()<6*86400){const sub=clamp(Math.ceil(dt/120),1,6),h=dt/sub;for(let k=0;k<sub;k++)foMove(h)}
   // the viewer
   const x=p[0],z=p[2];FO.rate=FO.ep.reduce((a,e)=>a+rateOf(foAt('A',x,z,e.g),foAt('Zs',x,z,e.g),facs(undefined,e)),0)/pf;if(p[1]-groundY(x,z)>1500)FO.rate=0;
-  FO.dose+=FO.rate*dt/3600;if(!FO.arr&&FO.rate>.02&&S.t>60)FO.arr=S.t;
+  FO.dose+=FO.rate*dt/3600;{const A=foAt('A',x,z),B=foAt('B',x,z);FO.arr=FO.rate>.01&&A>0?FO.ep[0].t0+3600*(B/A)**-5:0} // the mean arrival time follows from A and B
   const M=foAt('M',x,z),fl=Math.max(M-(FO.lm??M),0)/Math.max(dt,1e-3);FO.lm=M;FO.flux=mix(FO.flux,fl,1-Math.exp(-dt/40));FO.ash=mix(FO.ash,sat1(FO.flux*5e3),.08);
   const[r,b]=rainAt(x,z);FO.rain=mix(FO.rain,sat1(r/10),.05);FO.black=mix(FO.black,b,.05)}
 const WT=new Float32Array(402);

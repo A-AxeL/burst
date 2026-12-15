@@ -8,6 +8,7 @@ Nuclear explosion sandbox. WebGPU, no dependencies. Open `dist/index.html` in Ch
 - `src/2_render.js` sky, terrain, buildings, cloud ray march, post
 - `src/2b_near.js` close-up trees, undergrowth, street props, particles, flames
 - `src/3_main.js` blast physics, scenarios, quality presets, GPU setup, frame loop
+- `src/3c_fallout.js` weapon make-up, fallout transport, dose, map
 - `src/3b_sound.js` sound: the blast is synthesised, everything else plays recordings
 - `sounds/` the recordings (CC0), their loop points and credits
 - `src/4_ui.js` controls, HUD

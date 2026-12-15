@@ -86,7 +86,7 @@ button:hover,select:hover{background:#ffffff2b}:focus-visible{outline:2px solid 
 <label>Resolution<output id="o-rs"></output><input type="range" id="rs" min=".4" max="1" step=".05"></label>
 <h2>Options</h2>
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
-<p class="keys">Space detonate, R reset, P pause, . single step, [ ] speed, 1 2 3 camera, F follow or aim at the cloud, B or double-click to drop a bomb, N siren, H hide.<br>Burst v0.5.0</p>
+<p class="keys">Space detonate, R reset, P pause, . single step, [ ] speed, 1 2 3 camera, F follow or aim at the cloud, B or double-click to drop a bomb, N siren, H hide.<br>Burst v0.6.0</p>
 </div><div id="act"><button id="go">Detonate</button><button id="pause">Pause</button><button id="rst">Reset</button><button id="fold" aria-expanded="true">Panel</button></div></div>
 <div id="load">Compiling shaders<b><i></i></b></div><div id="fail" hidden></div>
 <script>
@@ -1173,7 +1173,7 @@ fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=
   if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));
    if(m>0.){let e=1.-exp(-b.t*(1.2-.4*sat(m)));let go=min(m*95.,120.)*(.5+r3)*e;let roll=go/1.35;let qt=select(PI*.5,PI,r>.60);let fin=round(min(m*95.,120.)*(.5+r3)/1.35/qt)*qt;let a=mix(roll,fin,smoothstep(.75,.98,e));
     let cg=vec3f(0,.75,0);L=rot3(L-cg,kx,a);N=rot3(N,kx,a);let sw=min(m*6.,1.6)*(r2-.5)*e;L=rot3(L,vec3f(0,1,0),sw);N=rot3(N,vec3f(0,1,0),sw);
-    let hop=min(m*22.,14.)*r2;let th=b.t*1.3;let air=max(hop*th*2.-4.9*th*th,0.);let cq=select(0.,sat(m*5.)*(1.-exp(-b.t*2.5))*(.55+.6*r3),hi);let rest=select(.70-.40*cq,.75,cos(a)>0.)*abs(cos(a))+(.86-.34*cq)*abs(sin(a));L+=vec3f(b.o.x*go,rest-.03-.12*cq+air,b.o.y*go);}
+    let hop=min(m*22.,14.)*r2;let th=b.t*1.3;let air=max(hop*th*2.-4.9*th*th,0.);let cq=select(0.,sat(m*5.)*(1.-exp(-b.t*2.5))*(.55+.6*r3),hi);let rest=select(.70-.40*cq,.75,cos(a)>0.)*abs(cos(a))+(.76-.34*cq)*abs(sin(a));L+=vec3f(b.o.x*go,rest-.03-.12*cq+air,b.o.y*go);}
    else{let a=b.dp*2.2*exp(-b.t*1.6)*sin(b.t*9.);L=rot3(L,kx,a);N=rot3(N,kx,a);}}
  }else{if(ax==1u){L=vec3f(L.z,L.y,L.x);N=vec3f(N.z,N.y,N.x);}
   if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));let y=sat(L.y/8.);let a=sat((b.dp-.05)*4.5)*1.45*(1.-exp(-b.t*2.4))*smoothstep(0.,.35,y+.12*r)+b.dp*.8*exp(-b.t)*sin(b.t*11.)*y*y;L=rot3(L,kx,a);N=rot3(N,kx,a);}}
@@ -1213,7 +1213,7 @@ fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=
   let cz=vn3(l*23.)*.6+vn3(l*61.)*.4;let gone=gl*hit*step(.38+.3*vn3(l*5.+h*9.),.62*sat(.4+i.m.w*4.));alb=mix(alb,mix(vec3f(.012,.016,.019),vec3f(.30,.33,.34),hit*step(.66,cz)),gl);sp=mix(sp,1.-.75*hit,gl);alb=mix(alb,vec3f(.008),gone);sp*=1.-gone;
   // bare scraped metal and dirt on the dents
   let sc=hit*(1.-gl)*smoothstep(.10,.35,i.m.w);alb=mix(alb,vec3f(.20,.19,.18)*(.6+.8*cz),sc*step(.60,vn3(l*vec3f(9.,5.,2.5)+h*20.)));alb=mix(alb,vec3f(.17,.145,.115),sc*.55*vn3(l*2.2+3.));n=normalize(n+sc*(vec3f(vn3(l*6.),vn3(l*6.+9.),vn3(l*6.+17.))-.5)*.9);
-  let bu=smoothstep(10.,24.,i.m.y);alb=mix(alb,mix(vec3f(.028,.024,.022),vec3f(.085,.047,.030),smoothstep(.46,.76,vn3(l*3.1+h*5.))),bu);sp*=1.-bu*.9;}
+  let bu=smoothstep(10.,24.,i.m.y);alb=mix(alb,mix(vec3f(.028,.024,.022),vec3f(.085,.047,.030),smoothstep(.46,.76,vn3(l*3.1+h*5.)))*(.55+.9*vn3(l*13.)),bu*(1.-gl));alb=mix(alb,vec3f(.006),bu*gl*step(.22,vn3(l*4.+h*7.)));alb*=1.-.75*bu*sat(side*step(pn,.02)*step(.36,l.y)+step(a.x,.74)*step(abs(l.z-1.0),.02)*step(.9,l.y));sp*=1.-bu*.9;}
  else{alb=vec3f(.3);if(night>.5&&U.sim.w<.5){em=vec3f(1.,.72,.40)*9.*step(i.l.y,7.85);}}
  alb=mix(alb,vec3f(.03,.024,.02),smoothstep(10.,24.,i.m.y)*step(m,3.6));alb*=.85+.3*vn3(i.l*2.+i.m.x*9.);
  let sh=shadow(i.p);let ao=.45+.55*sat(i.p.y/1.1);let sm=sunMap(i.p+n*.05);let E=U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.46*(.3+.7*sh)*ao+U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh*sm+U.amb.xyz*PI*(.5+.5*n.y)*ao+fireAt(i.p,n,0.)*burstMap(i.p+n*.05);var c=alb/PI*E+em;
@@ -1526,8 +1526,8 @@ const PRE=[
  {n:'Six-warhead salvo',W:150,h:700,env:1,tod:19.0,rh:.5,wind:5,cam:'orbit',d:11,num:6,spread:3600},
  {n:'20 ton tactical',W:.02,h:4,env:0,tod:13,rh:.3,wind:3,cam:'ground',d:.45},
  {n:'Through broken clouds',W:300,h:1800,env:4,tod:15.5,rh:.6,wind:5,cam:'orbit',d:11,pt:.22,fu:.5,jk:'uranium',cloud:'heaps'},
- {n:'Under an overcast',W:800,h:2400,env:3,tod:11,rh:.6,wind:5,cam:'orbit',d:15,pt:.30,fu:.5,jk:'uranium',cloud:'deck'},
- {n:'Rain over the city',W:20,h:560,env:1,tod:10,rh:.8,wind:5,cam:'orbit',d:3.6,cloud:'rain'},
+ {n:'Under an overcast',W:800,h:2400,env:3,tod:11,rh:.6,wind:5,cam:'orbit',d:15,pt:.55,fu:.5,jk:'uranium',cloud:'deck'},
+ {n:'Rain over the city',W:20,h:560,env:1,tod:10,rh:.8,wind:5,cam:'ground',d:2.6,cloud:'rain'},
  {n:'Forest, surface burst',W:1000,h:2,env:4,tod:8,rh:.4,wind:7,cam:'orbit',d:13,fu:.5,jk:'uranium'},
  {n:'Cobalt jacket',W:1000,h:2,env:0,tod:9,rh:.3,wind:6,cam:'orbit',d:13,fu:.9,jk:'cobalt'},
  {n:'Neutron warhead',W:1,h:450,env:4,tod:14,rh:.4,wind:3,cam:'ground',d:1.2,fu:.6,jk:'open'},
@@ -1660,7 +1660,7 @@ function buildInst(){
     t.x=(t.x0+t.x1)/2;t.z=(t.z0+t.z1)/2;t.r=Math.hypot(t.x1-t.x0,t.h,t.z1-t.z0)/2;tiles.push(t)}
   G.insB?.destroy();G.nIns=a.length/8;G.insEnv=S.env+S.q;if(G.nIns){G.insB=dev.createBuffer({size:a.length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(G.insB,0,b2);}cacheBG.clear();}
 // the weather layer: cover, base, depth, kind. Damp air condenses lower
-const SKY={clear:[0,0,0,0,0],thin:[0,0,0,0,.35],heaps:[.45,2300,1200,1,.2],deck:[.80,1500,620,2,.2],rain:[1,900,900,2,0]};
+const SKY={clear:[0,0,0,0,0],thin:[0,0,0,0,.35],heaps:[.45,2300,1200,1,.2],deck:[.80,1500,620,2,.2],rain:[1,1250,900,2,0]};
 const skyNow=()=>{const s=SKY[S.cloud]||SKY.thin;return[s[0],s[1]*mix(1.35,.6,S.rh),s[2],s[3],s[4]]};
 const gloom=()=>{const s=skyNow();return s[3]>1?sstep(s[1]+s[2],s[1]+s[2]*.3,last.c?.p[1]??0)*.95:0};
 function sunState(){
@@ -1864,7 +1864,10 @@ function camera(dt){
     cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.zoom+=(cam.gzoom-cam.zoom)*ez(9);cam.pan=cam.pan.map((x,i)=>x+(cam.gpan[i]-x)*e);
     const d=cam.scale*cam.zoom,cp=Math.cos(cam.pitch),tg=V.add([cam.tx,cam.ty,cam.tz],cam.pan);
     p=[tg[0]+Math.sin(cam.yaw)*cp*d,cam.ty*.35+cam.pan[1]+Math.sin(cam.pitch)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];
-    p[1]=Math.max(p[1],groundY(p[0],p[2])+(S.env===1?40:S.env===4?45:4));f=V.norm(V.sub(tg,p))}
+    p[1]=Math.max(p[1],groundY(p[0],p[2])+(S.env===1?40:S.env===4?45:4));
+    // never park the view inside a closed cloud deck: ease to just under it or just over it
+    {const s=skyNow(),a=s[1]-130,b=s[1]+s[2]+130,y=p[1],g=s[3]>1&&S.follow&&y>a&&y<b?(y<(a+b)/2+(cam.av>0?-200:200)?a-y:b-y):0;cam.av=(cam.av||0)+(g-(cam.av||0))*ez(2.5);p[1]+=cam.av}
+    f=V.norm(V.sub(tg,p))}
   else{
     const walk=S.cam==='ground',f0=dirOf(cam.fy,cam.fp),fl=walk?V.norm([f0[0],0,f0[2]]):f0,r=V.norm(V.cross(f0,[0,1,0]));
     const base=walk?5:(25+Math.max(cam.p[1]-groundY(cam.p[0],cam.p[2]),0)*.8)*S.fly;
@@ -2032,7 +2035,7 @@ function foStep(dt){
   if(FO.n&&eT()<6*86400){const sub=clamp(Math.ceil(dt/120),1,6),h=dt/sub;for(let k=0;k<sub;k++)foMove(h)}
   // the viewer
   const x=p[0],z=p[2];FO.rate=FO.ep.reduce((a,e)=>a+rateOf(foAt('A',x,z,e.g),foAt('Zs',x,z,e.g),facs(undefined,e)),0)/pf;if(p[1]-groundY(x,z)>1500)FO.rate=0;
-  FO.dose+=FO.rate*dt/3600;if(!FO.arr&&FO.rate>.02&&S.t>60)FO.arr=S.t;
+  FO.dose+=FO.rate*dt/3600;{const A=foAt('A',x,z),B=foAt('B',x,z);FO.arr=FO.rate>.01&&A>0?FO.ep[0].t0+3600*(B/A)**-5:0} // the mean arrival time follows from A and B
   const M=foAt('M',x,z),fl=Math.max(M-(FO.lm??M),0)/Math.max(dt,1e-3);FO.lm=M;FO.flux=mix(FO.flux,fl,1-Math.exp(-dt/40));FO.ash=mix(FO.ash,sat1(FO.flux*5e3),.08);
   const[r,b]=rainAt(x,z);FO.rain=mix(FO.rain,sat1(r/10),.05);FO.black=mix(FO.black,b,.05)}
 const WT=new Float32Array(402);
@@ -2260,7 +2263,7 @@ function dropAt(sx,sy){const c=last.c;if(!c)return;const x=sx/cv.clientWidth*2-1
 cv.ondblclick=e=>{if(!document.pointerLockElement)dropAt(e.clientX,e.clientY)};
 function hud(){const D=S.dets[0];document.body.classList.toggle('live',!!D);if(!D){$('#hud').hidden=true;return}$('#hud').hidden=false;
   const t=S.t,c=last.c?.p||[0,0,0];let dp=0,arr=1e9;for(const D of S.dets){const d=Math.hypot(c[0]-D.x,c[1]-D.h,c[2]-D.z);dp=Math.max(dp,tabAt(D.T,d,1));arr=Math.min(arr,tabAt(D.T,d,0)-D.t)}
-  $('#h-t').textContent=t<60?t.toFixed(t<10?2:1)+' s':fClock(t);{const r=FO.rate,d=FO.prompt+FO.dose,s=t>60&&FO.n;$('#h-n').textContent=fR(FO.prompt)+' R';for(const k of['g','g0','d','d0'])$('#h-'+k).hidden=!s&&!(k[0]==='d'&&d>1);$('#h-g').textContent=(r<.001?'none':fR(r)+' R/h')+(FO.arr?', came at '+fClock(FO.arr):'');$('#h-d').textContent=fR(d)+' R, '+harm(d);
+  $('#h-t').textContent=t<60?t.toFixed(t<10?2:1)+' s':fClock(t);{const r=FO.rate,d=FO.prompt+FO.dose,s=t>60&&FO.n;$('#h-n').textContent=fR(FO.prompt)+' R';for(const k of['g','g0','d','d0'])$('#h-'+k).hidden=!s&&!(k[0]==='d'&&d>1);$('#h-g').textContent=(r<.001?'none':fR(r)+' R/h')+(FO.arr?', arrived at '+fClock(FO.arr):'');$('#h-d').textContent=fR(d)+' R, '+harm(d);
     const f=$('#fo');f.hidden=!s;if(s&&FO.stat){const q=x=>x<10?x.toFixed(1):Math.round(x).toLocaleString('en');$('#f-a').textContent=q(FO.stat.a)+' km²';$('#f-r').textContent=FO.stat.far?fD(FO.stat.far):'none';let g=0;for(let i=0;i<FO.n;i++)g+=1-FO.on[i];$('#f-g').textContent=Math.round(g/FN*100)+'%'}}
   $('#h-top').textContent=top&&eT()<LATE+900?fD(top):'–';$('#h-r').textContent=fD(frontR(D.T,D.t));$('#h-p').textContent=(dp*14.7).toFixed(dp<.07?2:1)+' psi';$('#h-a').textContent=arr>0?'in '+arr.toFixed(arr<10?1:0)+' s':'passed';
   const want=speedNow();const q=OB.q;$('#h-q').textContent=(q<10?q.toFixed(1):Math.round(q))+' cal/cm²'+(q>=8?', 3rd degree burns':q>=5?', 2nd degree burns':q>=2?', 1st degree burns':'');$('#h-w').textContent=Math.round(OB.wind*2.237)+' mph';$('#h-s').textContent=S.paused?'Paused':fS(Math.max(rate,.001))+(rate<want*.8?' of '+fS(want):'');$('#h-v').hidden=$('#h-v0').hidden=S.cam!=='fly';$('#h-v').textContent=fD(V.len(cam.vel))+'/s, '+fS(S.fly);$('#h-f').textContent=Math.round(1000/ema)+' fps';}

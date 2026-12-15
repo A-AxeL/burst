@@ -47,8 +47,8 @@ const PRE=[
  {n:'Six-warhead salvo',W:150,h:700,env:1,tod:19.0,rh:.5,wind:5,cam:'orbit',d:11,num:6,spread:3600},
  {n:'20 ton tactical',W:.02,h:4,env:0,tod:13,rh:.3,wind:3,cam:'ground',d:.45},
  {n:'Through broken clouds',W:300,h:1800,env:4,tod:15.5,rh:.6,wind:5,cam:'orbit',d:11,pt:.22,fu:.5,jk:'uranium',cloud:'heaps'},
- {n:'Under an overcast',W:800,h:2400,env:3,tod:11,rh:.6,wind:5,cam:'orbit',d:15,pt:.30,fu:.5,jk:'uranium',cloud:'deck'},
- {n:'Rain over the city',W:20,h:560,env:1,tod:10,rh:.8,wind:5,cam:'orbit',d:3.6,cloud:'rain'},
+ {n:'Under an overcast',W:800,h:2400,env:3,tod:11,rh:.6,wind:5,cam:'orbit',d:15,pt:.55,fu:.5,jk:'uranium',cloud:'deck'},
+ {n:'Rain over the city',W:20,h:560,env:1,tod:10,rh:.8,wind:5,cam:'ground',d:2.6,cloud:'rain'},
  {n:'Forest, surface burst',W:1000,h:2,env:4,tod:8,rh:.4,wind:7,cam:'orbit',d:13,fu:.5,jk:'uranium'},
  {n:'Cobalt jacket',W:1000,h:2,env:0,tod:9,rh:.3,wind:6,cam:'orbit',d:13,fu:.9,jk:'cobalt'},
  {n:'Neutron warhead',W:1,h:450,env:4,tod:14,rh:.4,wind:3,cam:'ground',d:1.2,fu:.6,jk:'open'},
@@ -181,7 +181,7 @@ function buildInst(){
     t.x=(t.x0+t.x1)/2;t.z=(t.z0+t.z1)/2;t.r=Math.hypot(t.x1-t.x0,t.h,t.z1-t.z0)/2;tiles.push(t)}
   G.insB?.destroy();G.nIns=a.length/8;G.insEnv=S.env+S.q;if(G.nIns){G.insB=dev.createBuffer({size:a.length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(G.insB,0,b2);}cacheBG.clear();}
 // the weather layer: cover, base, depth, kind. Damp air condenses lower
-const SKY={clear:[0,0,0,0,0],thin:[0,0,0,0,.35],heaps:[.45,2300,1200,1,.2],deck:[.80,1500,620,2,.2],rain:[1,900,900,2,0]};
+const SKY={clear:[0,0,0,0,0],thin:[0,0,0,0,.35],heaps:[.45,2300,1200,1,.2],deck:[.80,1500,620,2,.2],rain:[1,1250,900,2,0]};
 const skyNow=()=>{const s=SKY[S.cloud]||SKY.thin;return[s[0],s[1]*mix(1.35,.6,S.rh),s[2],s[3],s[4]]};
 const gloom=()=>{const s=skyNow();return s[3]>1?sstep(s[1]+s[2],s[1]+s[2]*.3,last.c?.p[1]??0)*.95:0};
 function sunState(){
@@ -385,7 +385,10 @@ function camera(dt){
     cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.zoom+=(cam.gzoom-cam.zoom)*ez(9);cam.pan=cam.pan.map((x,i)=>x+(cam.gpan[i]-x)*e);
     const d=cam.scale*cam.zoom,cp=Math.cos(cam.pitch),tg=V.add([cam.tx,cam.ty,cam.tz],cam.pan);
     p=[tg[0]+Math.sin(cam.yaw)*cp*d,cam.ty*.35+cam.pan[1]+Math.sin(cam.pitch)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];
-    p[1]=Math.max(p[1],groundY(p[0],p[2])+(S.env===1?40:S.env===4?45:4));f=V.norm(V.sub(tg,p))}
+    p[1]=Math.max(p[1],groundY(p[0],p[2])+(S.env===1?40:S.env===4?45:4));
+    // never park the view inside a closed cloud deck: ease to just under it or just over it
+    {const s=skyNow(),a=s[1]-130,b=s[1]+s[2]+130,y=p[1],g=s[3]>1&&S.follow&&y>a&&y<b?(y<(a+b)/2+(cam.av>0?-200:200)?a-y:b-y):0;cam.av=(cam.av||0)+(g-(cam.av||0))*ez(2.5);p[1]+=cam.av}
+    f=V.norm(V.sub(tg,p))}
   else{
     const walk=S.cam==='ground',f0=dirOf(cam.fy,cam.fp),fl=walk?V.norm([f0[0],0,f0[2]]):f0,r=V.norm(V.cross(f0,[0,1,0]));
     const base=walk?5:(25+Math.max(cam.p[1]-groundY(cam.p[0],cam.p[2]),0)*.8)*S.fly;
