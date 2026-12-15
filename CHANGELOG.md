@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.7.0 (2026-12-15)
+
+Added
+
+- New interface: five sections in a rail, one drawer at a time, a bar along the bottom for time and camera, and readings that say what the numbers do to people and buildings
+- Scenes grouped by kind. Burst height buttons: buried, surface, airburst, high
+- After ten minutes the cloud leans, shears and frays with the wind for hours, and the camera pulls back to keep it in view
+
+Changed
+
+- Ice caps are thin hoods that hug the top, and only form in really damp air (from about 60% humidity)
+- However fast time runs, the old cloud takes at least a minute and a half to thin out
+
+Fixed
+
+- Ice caps and rings no longer jump: the cloud top is measured to 1/64 of a block and followed smoothly
+- The cloud layer no longer vanishes inside the simulation box, shows a bright square, or turns into stacked slices, and it follows the curve of the earth
+- Nearby cars were drawn as a tailgate only. Now the whole car is there
+- A dark square that followed the camera when the sun was low
+- Pavements no longer run on past the edge of the city
+
 ## 0.6.0 (2026-12-15)
 
 Added
