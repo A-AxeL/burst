@@ -8,14 +8,15 @@ Nuclear explosion sandbox. WebGPU, no dependencies. Open `dist/index.html` in Ch
 - `src/2_render.js` sky, terrain, buildings, cloud ray march, post
 - `src/2b_near.js` close-up trees, undergrowth, street props, particles, flames
 - `src/3_main.js` blast physics, scenarios, quality presets, GPU setup, frame loop
-- `src/3b_sound.js` all sound, synthesised
+- `src/3b_sound.js` sound: the blast is synthesised, everything else plays recordings
+- `sounds/` the recordings (CC0), their loop points and credits
 - `src/4_ui.js` controls, HUD
 - `src/5_test.js` test hooks, not in the release build
 - `src/shell.html` page and styles
 
 ## Build
 
-`sh build.sh` writes `dist/index.html`. The version comes from `VERSION`.
+`sh build.sh` writes `dist/index.html`, with the recordings inside it. The version comes from `VERSION`.
 
 ## Release
 

@@ -7,7 +7,7 @@ struct Uni{
  sunD:vec4f,sunC0:vec4f,sunC1:vec4f,amb:vec4f,
  dom:vec4f,domO:vec4f,sim:vec4f,env:vec4f,nA:vec4f,nB:vec4f,
  fire:vec4f,post:vec4f,m0:vec4f,m1:vec4f,sim2:vec4f,obs0:vec4f,obs1:vec4f,obs2:vec4f,obs3:vec4f,
- det:array<Det,${MAXD}>
+ det:array<Det,${MAXD}>, sm:array<mat4x4f,3>, smp:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;

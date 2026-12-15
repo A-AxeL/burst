@@ -21,10 +21,11 @@ fn treeAt(c:vec2f)->TR{var T:TR;T.r=h12(c+.37);let j=vec2f(h12(c*1.31+7.),h12(c*
 const W_N={};
 W_N.tree=R_SKY+R_FIRE+R_SHK+R_SHAD+R_TER+R_BLAST+R_TREE+/*wgsl*/`
 override LOD:i32=0;
+override SH:i32=0;
 struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) u:vec3f,@location(3) @interpolate(flat) m:vec4f,@location(4) @interpolate(flat) h:vec2f};
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let G=select(72u,190u,LOD==1);let c=floor(U.cam.xz/7.)+vec2f(f32(ii%G),f32(ii/G))-f32(G)*.5;let T=treeAt(c);
- if(!T.ok){return O;}let dc=distance(T.p,U.cam.xz);if((LOD==0&&dc>235.)||(LOD==1&&(dc<=235.||dc>655.))){return O;}
+ if(!T.ok){return O;}let dc=distance(T.p,U.cam.xz);if((LOD==0&&dc>235.)||(LOD==1&&((dc<=235.&&SH==0)||dc>655.))){return O;}
  let H=T.H;let sd=T.r*97.;let g=terH(T.p);var L=vec3f(0);var n=vec3f(0,1,0);var kind=0.;var uv=vec2f(0);let R=H*(.17+.07*h11(sd));
  if(LOD==0){
   if(vi<60u){let s=vi/30u;let q=(vi%30u)/6u;let k=corner(vi%6u);let a=(f32(q)+k.x)*PI*.4;let y=(f32(s)+k.y)*.5;let r=H*.0125*(1.06-y)+.012;
@@ -48,6 +49,8 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@l
  }
  if(b.dp>2.2){return O;}
  let P=base+L+vec3f(bend.x,0.,bend.y);O.q=earth(P);O.p=P;O.n=n;O.u=vec3f(uv,kind);O.m=vec4f(T.r,b.q,strip,b.t);O.h=vec2f(y,H);return O;}
+@fragment fn fsd(i:V){let hash=fract(i.m.x*71.3+floor(i.h.x*11.)*.37);let x=abs(i.u.x);let y=i.u.y;let lay=fract(y*11.+i.m.x);let w=(1.05-y)*(.5+.4*(1.-lay))*(.85+.3*vn2(vec2f(y*31.,i.u.x*9.+i.m.x*50.)));
+ if(i.u.z<1.5||!(x<.03||(x<w&&y>.09&&vn2(vec2f(i.u.x*23.+i.m.x*40.,y*57.))>.40+i.m.z*.6*hash))){discard;}}
 fn nt(p:vec2f)->f32{return vn2(p);}
 @fragment fn fs(i:V,@builtin(front_facing) ff:bool)->@location(0) vec4f{
  let v=i.p-U.cam.xyz;let dist=length(v);let d=v/dist;var al=1.;var alb=vec3f(.10,.075,.055);var leaf=0.;let px=dist*U.cr.w*2./U.res.x;
@@ -68,7 +71,7 @@ fn nt(p:vec2f)->f32{return vn2(p);}
  let n=normalize(select(i.n,-i.n,!ff&&i.u.z<.5));let sh=shadow(i.p);let ao=mix(.25,1.,sat(i.h.x*1.15));
  let nl=dot(n,U.sunD.xyz);let tr=leaf*.45*pow(sat(dot(d,U.sunD.xyz)),3.);
  let selfsh=mix(1.,.30+.70*sat(i.h.x*1.3),.8);
- let E=U.sunC0.xyz*(sat(nl*.6+.35)*selfsh+tr)*sh+U.amb.xyz*PI*(.5+.5*n.y)*ao*(.5+.5*sh)+fireAt(i.p,n,.35)*mix(.6,1.,ao);
+ let sm=mix(sunMap(i.p+U.sunD.xyz*.9),1.,.22*leaf);let E=U.sunC0.xyz*(sat(nl*.6+.35)*selfsh+tr)*sh*sm+U.amb.xyz*PI*(.5+.5*n.y)*ao*(.5+.5*sh)+fireAt(i.p,n,.35)*mix(.6,1.,ao)*(.2+.8*burstMap(i.p));
  var c=alb/PI*E;
  let burn=smoothstep(8.,14.,hb)*smoothstep(.2,1.4,U.det[0].p.w)*smoothstep(900.,200.,U.det[0].p.w);
  let bo=select(1.,smoothstep(.6,5.,i.m.w),i.m.w>0.);
@@ -89,7 +92,7 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) u:vec2f,@l
  if(al<.5){discard;}
  var alb=mix(vec3f(.05,.075,.022),vec3f(.15,.15,.055),i.u.y*(.4+.6*fract(i.m.x*7.)));alb=mix(alb,vec3f(.15,.10,.04),smoothstep(3.,7.,i.m.y));alb=mix(alb,vec3f(.017),smoothstep(7.,13.,i.m.y));
  let v=i.p-U.cam.xyz;let dist=length(v);let d=v/dist;let sh=shadow(i.p);let up=vec3f(0,1,0);let ao=.25+.75*i.u.y;
- let E=U.sunC0.xyz*sat(U.sunD.y*.7+.2)*sh*ao*.55+U.amb.xyz*PI*ao*.7+fireAt(i.p,up,.6)*ao;
+ let E=U.sunC0.xyz*sat(U.sunD.y*.7+.2)*sh*(.1+.9*sunMap(i.p))*ao*.75+U.amb.xyz*PI*ao*.7+fireAt(i.p,up,.6)*ao*(.1+.9*burstMap(i.p));
  var c=alb/PI*E;let g=smoothstep(7.,12.,i.m.y)*smoothstep(60.,8.,U.det[0].p.w)*step(.6,fract(i.m.x*13.));c+=vec3f(1.,.25,.04)*g*1.6*i.u.y*vn3(i.p*9.+vec3f(0,-U.sim.y*5.,0));
  return vec4f(aerial(c,d,dist,i.p.y),al);}`;
 W_N.prop=R_SKY+R_FIRE+R_SHK+R_SHAD+R_BLAST+/*wgsl*/`
@@ -146,8 +149,8 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@l
  else if(m<4.5){alb=vec3f(.14,.15,.15);sp=.2;}
  else{alb=vec3f(.3);if(night>.5&&U.sim.w<.5){em=vec3f(1.,.72,.40)*9.*step(i.l.y,7.85);}}
  alb=mix(alb,vec3f(.03,.024,.02),smoothstep(10.,24.,i.m.y)*step(m,3.6));alb*=.85+.3*vn3(i.l*2.+i.m.x*9.);
- let sh=shadow(i.p);let ao=.45+.55*sat(i.p.y/1.1);let E=U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.46*(.3+.7*sh)*ao+U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh+U.amb.xyz*PI*(.5+.5*n.y)*ao+fireAt(i.p,n,0.);var c=alb/PI*E+em;
- let rf=reflect(d,n);let F=(.04+.96*pow(1.-sat(-dot(n,d)),5.))*sp;c+=F*skyL(normalize(vec3f(rf.x,abs(rf.y)+.02,rf.z)));c+=F*U.sunC0.xyz*sh*pow(sat(dot(rf,U.sunD.xyz)),400.)*20.;
+ let sh=shadow(i.p);let ao=.45+.55*sat(i.p.y/1.1);let sm=sunMap(i.p+n*.05);let E=U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.46*(.3+.7*sh)*ao+U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh*sm+U.amb.xyz*PI*(.5+.5*n.y)*ao+fireAt(i.p,n,0.)*burstMap(i.p+n*.05);var c=alb/PI*E+em;
+ let rf=reflect(d,n);let F=(.04+.96*pow(1.-sat(-dot(n,d)),5.))*sp;c+=F*skyL(normalize(vec3f(rf.x,abs(rf.y)+.02,rf.z)));c+=F*U.sunC0.xyz*sh*sm*pow(sat(dot(rf,U.sunD.xyz)),400.)*20.;
  for(var k=0;k<i32(U.sim.w);k++){let D=U.det[k];if(D.b.x>0.){let lv=vec3f(D.p.x,max(D.p.y,D.d.x*.5),D.p.z)-i.p;c+=FC*F*D.b.x/dot(lv,lv)*pow(sat(dot(rf,normalize(lv))),180.)*14.;}}
  return vec4f(min(aerial(c,d,dist,i.p.y),vec3f(3e4)),1);}`;
 

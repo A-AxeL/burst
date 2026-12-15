@@ -59,7 +59,7 @@ const save=()=>{try{localStorage.setItem('burst',JSON.stringify({q:S.q,rs:S.rs})
 
 /* ---------- gpu ---------- */
 let dev,ctx,fmt,G={},N=160,cv=$('#c');
-const ubuf=new Float32Array(4*(33+MAXD*5));
+const ubuf=new Float32Array(4*(33+MAXD*5+13));
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
 function mod(code,label){return dev.createShaderModule({code:W_COMMON+code,label});}
@@ -76,6 +76,9 @@ async function initGPU(){
   dev.addEventListener('uncapturederror',e=>console.error('GPU',e.error.message));
   ctx=cv.getContext('webgpu');fmt=navigator.gpu.getPreferredCanvasFormat();ctx.configure({device:dev,format:fmt,alphaMode:'opaque'});
   G.U=dev.createBuffer({size:ubuf.byteLength,usage:72});G.shk=dev.createBuffer({size:MAXD*64*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+  G.SU=[0,1,2].map(()=>dev.createBuffer({size:ubuf.byteLength,usage:72}));
+  const smt=dev.createTexture({size:[2048,2048,3],format:'depth32float',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});G.smT=smt.createView({dimension:'2d-array'});G.smL=[0,1,2].map(i=>smt.createView({dimension:'2d',baseArrayLayer:i,arrayLayerCount:1}));
+  G.smS=dev.createSampler({compare:'less-equal',magFilter:'linear',minFilter:'linear'});
   G.red=dev.createBuffer({size:64,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST});
   G.exp=dev.createBuffer({size:16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
   G.rb=[0,1,2,3].map(()=>({b:dev.createBuffer({size:64,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST}),busy:false}));
@@ -91,6 +94,9 @@ async function initGPU(){
     ...(depth?{depthStencil:{format:'depth32float',depthWriteEnabled:depth===2,depthCompare:depth===2?'greater':'always'},multisample:{count:4,alphaToCoverageEnabled:!!o.a2c}}:{})}))};
   const H='rgba16float';rp('sky',W_R.sky,H,1);rp('ter',W_R.ter,H,2);rp('bld',W_R.bld,H,2);
   rp('tree0',W_N.tree,H,2,{a2c:1,k:{LOD:0}});rp('tree1',W_N.tree,H,2,{a2c:1,k:{LOD:1}});rp('grass',W_N.grass,H,2,{a2c:1});rp('prop',W_N.prop,H,2);
+  // the same geometry seen from the light
+  const sp=(n,code,k,fe)=>{const m=mod(code,n);add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:k},...(fe?{fragment:{module:m,entryPoint:fe,targets:[]}}:{}),primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}}))};
+  sp('sbld',W_R.bld);sp('sprop',W_N.prop);sp('stree',W_N.tree,{LOD:1,SH:1},'fsd');
   const PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};
   for(const k of ['psprite','flame'])rp(k,W_N[k],H,0,{blend:PM});rp('pchunk',W_N.pchunk,H,0,{blend:PM});rp('after',W_N.after,H);
   rp('comp',W_R.comp,H);rp('down',W_R.down,H);
@@ -254,7 +260,21 @@ function writeU(dt){
     const tau=D.t/D.tmax,t2=tau*tau,P=D.type<2&&tau<60?D.Pmax*(2*t2/(1+t2*t2)+.5*Math.exp(-((tau/.04)**2)))*Math.exp(-Math.max(0,tau-1.2)/2.6):0,f=Math.min(D.t/D.ts,1)**.4,Rs=frontR(D.T,D.t),dp=tabAt(D.T,Rs,1);
     const wl=D.h<20000?clamp((S.rh-.55)/.3,0,1)*sstep(.75,.35,dp)*sstep(.045,.10,dp):0;
     u.set([D.x,D.h,D.z,D.t, D.W,D.Rf,Rs,D.Rd, P*.35/(4*Math.PI)/100,D.type,D.type===3?D.vent:D.couple,wl, D.crater,D.dust,D.ts,D.seed, D.Rf*f,D.type<2&&D.t<D.ts*1.3?2.4+5.2*Math.sqrt(P/D.Pmax)+2.5*Math.exp(-tau*9):0,D.type<2?D.Rfire:D.V,D.type<2?0:D.Rc],o);}
-  dev.queue.writeBuffer(G.U,0,u);}
+  shadowCams(u,s.d);dev.queue.writeBuffer(G.U,0,u);}
+// light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
+const SHL=[0,0,0];
+function shadowCams(u,sd){
+  const c=last.c,o=132+MAXD*20,nr=near(),p=c.p,f=c.f;SHL.fill(0);u.fill(0,o,o+52);
+  if(S.env!==1&&!(S.env===4&&nr))return;
+  const put=(i,d,q,r,bias)=>{const a=V.norm(V.cross(Math.abs(d[1])>.95?[1,0,0]:[0,1,0],d)),b=V.cross(d,a),tx=2*r/2048,x=Math.round(V.dot(a,q)/tx)*tx,y=Math.round(V.dot(b,q)/tx)*tx,Z=12000;
+    u.set([a[0]/r,b[0]/r,-d[0]/Z,0,a[1]/r,b[1]/r,-d[1]/Z,0,a[2]/r,b[2]/r,-d[2]/Z,0,-x/r,-y/r,.5+V.dot(d,q)/Z,1],o+i*16);u[o+48+i]=bias;SHL[i]=1};
+  const fl=V.norm([f[0],0,f[2]]),at=k=>[p[0]+fl[0]*k,0,p[2]+fl[2]*k],gy=groundY(p[0],p[2]),H=p[1]-gy,forest=S.env===4;
+  if(sd[1]>.02){
+    if(nr){const r=clamp(H*1.2,forest?60:75,260);put(0,sd,V.add(at(r*.7),[0,gy,0]),r,.08+r*.0012)}
+    if(forest)put(1,sd,V.add(at(330),[0,gy,0]),620,1);
+    else{const r=clamp(H*1.7,1100,5200),k=f[1]<-.02?Math.min(H/-f[1],r*3):r;put(1,sd,at(k*Math.hypot(f[0],f[2])*(f[1]<-.02?1:.75)),r,r*.0016)}}
+  if(nr){const D=[...S.dets].reverse().find(D=>D.type<2&&D.t<D.tmax*50),l=D?[D.x,Math.max(D.h,D.Rf*.45),D.z]:fire.I>0?fire.p:null;
+    if(l){const v=V.sub(l,p),d=V.norm([v[0],Math.max(v[1],V.len(v)*.02),v[2]]);const r=forest?230:420;put(2,d,V.add(at(r*.45),[0,gy,0]),r,.3)}}}
 // CPU copy of the terrain shader, so the camera stays above ground
 const fr=x=>x-Math.floor(x),hh=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1031),c=a;const d=a*(b+33.33)+b*(c+33.33)+c*(a+33.33);a+=d;b+=d;c+=d;return fr((a+b)*c)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=x-i,g=y-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return mix(mix(hh(i,j),hh(i+1,j),f),mix(hh(i,j+1),hh(i+1,j+1),f),g)};
@@ -325,14 +345,17 @@ let hs=0;
 function render(dtR){
   last.dtR=dtR;resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();writeU(0);
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
+  SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*20+i*16,132+MAXD*20+i*16+16),0);dev.queue.writeBuffer(G.SU[i],0,v);
+    const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.draw(...n)},B={0:G.SU[i],12:G.shk};
+    if(S.env===4)w(P.stree,B,18,190*190);else{w(P.sbld,{...B,5:G.insB},36,G.nIns);if(i!==1)w(P.sprop,B,216,2000)}q.end()});
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'discard',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
   const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.draw(...n)};
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
-  if(G.nIns)d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt},36,G.nIns);
-  const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt};
+  const SM={16:G.smT,17:G.smS};if(G.nIns)d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,G.nIns);
+  const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&S.env===4){d(P.tree0,NB,660,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
   if(nr&&S.env===1)d(P.prop,NB,216,2000);
-  d(P.ter,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt},512*326*6);r.end();
+  d(P.ter,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},512*326*6);r.end();
   c=e.beginComputePass();run(c,P.march,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
   const h=hs,h2=1-hs;run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
   const fs=(p,v,m,load)=>{r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:load||'clear',storeOp:'store'}]});d(p,m,3);r.end()};

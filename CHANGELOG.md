@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.0 (2026-12-15)
+
+Added
+
+- Real recordings for everything the blast acts on: 45 clips covering glass, timber, falling trees, metal, traffic, horns, car alarms, birds, crows, dogs, crickets, fire, sea, footsteps, breath and coughing. All are public domain (CC0), credited in `sounds/README.md`, and built into the page so it still works offline
+- Shadows from the sun and from the fireball, in the city and the forest
+- Street level: shop fronts with signs and awnings, doors, plinths, sills, pedestrian crossings, manholes, roof units
+- Cars with bonnets, pillars, spoked wheels, door seams, lights and plates
+- Civil defence siren (Siren button or N). It winds down when the power goes
+- Damaged buildings and trees keep coming down for minutes after the blast
+- Walls stop you while walking or flying slowly, until they are blown in
+
+Changed
+
+- The boom, wind, rumble, tremor and heat are still simulated
+- Blast dust is rebuilt: streamers carried outward by the wind, billows lit by the sun, a ragged front
+- Dust over snow is airier, and the sea raises thin spray instead of an opaque sheet
+- Shaded walls catch light bounced off the street
+- Soot lands in patches instead of an even brown
+
+Fixed
+
+- From above, ground dust was a flat cut-out disc with thin stray arcs and a faint diamond outline. Thin layers were being stepped over, and nothing lit them
+- Cars hit by the blast could end up standing on their noses
+- Desert and road surfaces showed a repeating tile pattern
+
 ## 0.2.0 (2026-12-15)
 
 The view from the ground.
