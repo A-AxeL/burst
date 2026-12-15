@@ -28,15 +28,32 @@ button:hover,select:hover{background:#ffffff2b}:focus-visible{outline:2px solid 
 #load,#fail{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,80vw);text-align:center}#load b{display:block;height:3px;margin-top:10px;background:#ffffff26}#load i{display:block;height:100%;width:0;background:var(--hot)}#fail{background:#151412;padding:18px;border-radius:10px;font-size:16px}
 .five{display:grid;grid-template-columns:repeat(5,1fr)}.two{margin-top:4px}.five button{padding:0}
 .keys{color:var(--dim);font-size:13px;margin:14px 0 4px}
-.bare #panel,.bare #hud{display:none}
-@media(max-width:760px){#panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:56vh}#fold{display:block}#act{grid-template-columns:1fr auto auto auto}.min #body{display:none}#hud{top:8px;left:8px;bottom:auto}#h-t{font-size:30px}}
+.bar{display:flex;height:10px;border-radius:3px;overflow:hidden;gap:2px;margin:8px 0 6px}.bar i{background:#e8a33d;min-width:0}.bar i+i{background:#7db7d8}.bar i+i+i{background:#d8573a}
+.mk{display:grid;grid-template-columns:10px 1fr auto;gap:2px 8px;align-items:center;margin:0;font-size:13px}.mk i{width:10px;height:10px;border-radius:2px}.mk dt{color:var(--dim)}.note{color:var(--dim);font-size:13px;margin:8px 0 0}
+#fo{position:fixed;left:12px;top:12px;width:268px;background:var(--pan);border-radius:10px;padding:12px 14px}#fo h2{margin:0 0 8px;color:var(--ink)}
+#mapb{position:relative;margin:8px 0}#map{display:block;width:100%;aspect-ratio:1;border-radius:6px;cursor:crosshair}
+#map-k{position:absolute;left:8px;bottom:6px;width:calc(100% - 16px);font-size:12px;text-shadow:0 0 3px #000,0 0 3px #000}#map-b{display:block;height:3px;background:#fff;margin-top:2px;box-shadow:0 0 3px #000}#map-w{position:absolute;right:8px;top:8px;width:30px;height:30px}
+.lg{display:grid;grid-template-columns:repeat(5,1fr);font-size:12px;font-variant-numeric:tabular-nums}.lg span::before{content:'';display:block;height:6px;margin-bottom:2px;background:var(--c)}
+#fo dl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0 0;font-size:13px}#fo dd{text-align:right}
+.bare #panel,.bare #hud,.bare #fo{display:none}
+@media(max-width:760px){#panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:56vh}#fold{display:block}#act{grid-template-columns:1fr auto auto auto}.min #body{display:none}#hud{top:8px;left:8px;bottom:auto}#h-t{font-size:30px}#fo{display:none}}
+@media(max-height:760px){#hud dl{font-size:12px}#h-t{font-size:30px}#fo{width:220px}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="hud" hidden><div id="h-t"></div><dl><dt>Cloud top</dt><dd id="h-top"></dd><dt>Shock radius</dt><dd id="h-r"></dd><dt>Shock at camera</dt><dd id="h-a"></dd><dt>Peak at camera</dt><dd id="h-p"></dd><dt>Heat at camera</dt><dd id="h-q"></dd><dt>Blast wind</dt><dd id="h-w"></dd><dt>Speed</dt><dd id="h-s"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd><dt>Render</dt><dd id="h-f"></dd></dl></div>
+<div id="hud" hidden><div id="h-t"></div><dl><dt>Cloud top</dt><dd id="h-top"></dd><dt>Shock radius</dt><dd id="h-r"></dd><dt>Shock at camera</dt><dd id="h-a"></dd><dt>Peak at camera</dt><dd id="h-p"></dd><dt>Heat at camera</dt><dd id="h-q"></dd><dt>Blast wind</dt><dd id="h-w"></dd><dt>Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout here</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt>Speed</dt><dd id="h-s"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd><dt>Render</dt><dd id="h-f"></dd></dl></div>
+<div id="fo" hidden><h2>Fallout</h2><div class="seg"><button data-k="map" data-v="rate">Now</button><button data-k="map" data-v="dose">Dose so far</button><button data-k="map" data-v="two">2-day dose</button></div>
+<div id="mapb"><canvas id="map" width="240" height="240" aria-label="Fallout map. Click to stand there"></canvas><svg id="map-w" viewBox="0 0 30 30" aria-label="Wind"><path d="M3 15h20M17 8l8 7-8 7" fill="none" stroke="#000" stroke-width="5"/><path d="M3 15h20M17 8l8 7-8 7" fill="none" stroke="#fff" stroke-width="2"/></svg><div id="map-k"><span id="map-s"></span><i id="map-b"></i></div></div>
+<div class="lg" id="lg"></div><dl><dt>Deadly outdoors in 2 days</dt><dd id="f-a"></dd><dt id="f-r0">Reach of 1 R/h</dt><dd id="f-r"></dd><dt>Fallout on the ground</dt><dd id="f-g"></dd></dl><p class="note">Click the map to stand there.</p></div>
 <div id="panel"><div id="body">
 <select id="pre" aria-label="Scenario"></select>
 <h2>Weapon</h2>
 <label>Yield<output id="o-W"></output><input type="range" id="W" min="-2" max="5" step=".01"></label>
+<label>Fusion share<output id="o-fu"></output><input type="range" id="fu" min="0" max="0.98" step=".01"></label>
+<label style="margin-bottom:4px">Jacket<output id="o-jk"></output></label>
+<div class="seg"><button data-k="jk" data-v="lead">Lead</button><button data-k="jk" data-v="uranium">Uranium</button><button data-k="jk" data-v="open">None</button><button data-k="jk" data-v="sodium">Sodium</button><button data-k="jk" data-v="gold">Gold</button><button data-k="jk" data-v="tantalum">Tantalum</button><button data-k="jk" data-v="cobalt">Cobalt</button></div>
+<div class="bar" aria-hidden="true"><i id="b-fi"></i><i id="b-fu"></i><i id="b-ja"></i></div>
+<dl class="mk"><i style="background:#e8a33d"></i><dt>Fission core</dt><dd id="m-fi"></dd><i style="background:#7db7d8"></i><dt>Fusion fuel</dt><dd id="m-fu"></dd><i style="background:#d8573a"></i><dt>Jacket</dt><dd id="m-ja"></dd></dl>
+<p class="note" id="m-n"></p>
 <label>Burst height<output id="o-h"></output><input type="range" id="h" min="-1" max="1" step=".005"></label>
 <label>Warheads<output id="o-num"></output><input type="range" id="num" min="1" max="6" step="1"></label>
 <label id="l-spread">Spread<output id="o-spread"></output><input type="range" id="spread" min="300" max="20000" step="100"></label>
@@ -45,9 +62,17 @@ button:hover,select:hover{background:#ffffff2b}:focus-visible{outline:2px solid 
 <label>Time of day<output id="o-tod"></output><input type="range" id="tod" min="0" max="24" step=".05"></label>
 <label>Humidity<output id="o-rh"></output><input type="range" id="rh" min="0" max="1" step=".01"></label>
 <label>Wind<output id="o-wind"></output><input type="range" id="wind" min="0" max="40" step=".5"></label>
+<label>Wind direction<output id="o-wdir"></output><input type="range" id="wdir" min="0" max="360" step="1"></label>
+<label style="margin-bottom:4px">Clouds<output></output></label>
+<div class="seg"><button data-k="cloud" data-v="clear">Clear</button><button data-k="cloud" data-v="thin">High</button><button data-k="cloud" data-v="heaps">Broken</button><button data-k="cloud" data-v="deck">Overcast</button><button data-k="cloud" data-v="rain">Rain</button></div>
+<h2>Fallout</h2>
+<label style="margin-bottom:4px">On the ground you are<output id="o-shel"></output></label>
+<div class="seg"><button data-k="shel" data-v="out">Outside</button><button data-k="shel" data-v="car">In a car</button><button data-k="shel" data-v="house">House</button><button data-k="shel" data-v="base">Basement</button><button data-k="shel" data-v="bunk">Shelter</button></div>
+<div class="seg two"><button data-k="paint" data-v="true">Paint the ground</button><button data-k="geiger" data-v="true">Geiger counter</button></div>
 <h2>Speed</h2>
-<label>Time<output id="o-spd"></output><input type="range" id="spd" min="-2" max="2" step=".01"></label>
-<div class="seg five"><button data-k="speed" data-v="0.05">0.05×</button><button data-k="speed" data-v="0.1">0.1×</button><button data-k="speed" data-v="0.25">0.25×</button><button data-k="speed" data-v="0.5">0.5×</button><button data-k="speed" data-v="1">1×</button><button data-k="speed" data-v="2">2×</button><button data-k="speed" data-v="5">5×</button><button data-k="speed" data-v="10">10×</button><button data-k="speed" data-v="20">20×</button><button data-k="speed" data-v="50">50×</button></div>
+<label>Time<output id="o-spd"></output><input type="range" id="spd" min="-2" max="5" step=".01"></label>
+<div class="seg five"><button data-k="speed" data-v="0.05">0.05×</button><button data-k="speed" data-v="0.1">0.1×</button><button data-k="speed" data-v="0.25">0.25×</button><button data-k="speed" data-v="0.5">0.5×</button><button data-k="speed" data-v="1">1×</button><button data-k="speed" data-v="2">2×</button><button data-k="speed" data-v="5">5×</button><button data-k="speed" data-v="10">10×</button><button data-k="speed" data-v="20">20×</button><button data-k="speed" data-v="50">50×</button><button data-k="speed" data-v="200">200×</button><button data-k="speed" data-v="1000">1,000×</button><button data-k="speed" data-v="5000">5,000×</button><button data-k="speed" data-v="20000">20k×</button><button data-k="speed" data-v="100000">100k×</button></div>
+<p class="note">Above 100×, the first ten minutes still run as fast as the cloud can be simulated.</p>
 <div class="seg two"><button data-k="speed" data-v="auto">Auto</button><button id="step">Single step</button></div>
 <h2>Camera</h2>
 <div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button></div>

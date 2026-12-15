@@ -25,10 +25,6 @@ Every recording is CC0 1.0 (public domain). Most come by way of the ESC-50 colle
 | dogs2 | Dog barking at night (nice reflection).wav | rickyjezz | https://freesound.org/people/rickyjezz/sounds/122104/ |
 | crows | ANML_M_Ext_Crows_Flock_Angry2.wav | conleec | https://freesound.org/people/conleec/sounds/173865/ |
 | siren | 01052010 Tornado siren test.flac | thaighaudio | https://freesound.org/people/thaighaudio/sounds/121532/ |
-| breath | Frightened Breathing.aiff | nickrave | https://freesound.org/people/nickrave/sounds/112557/ |
-| cough1 | Male sick cough | tgfcoder | https://freesound.org/people/tgfcoder/sounds/146873/ |
-| cough2 | cough.wav | Sempoo | https://freesound.org/people/Sempoo/sounds/123896/ |
-| cough3 | 1125coughing.wav | sagetyrtle | https://freesound.org/people/sagetyrtle/sounds/63679/ |
 | stepRoad | Fotsteg p\xe5 asfalt.wav | Ryding | https://freesound.org/people/Ryding/sounds/94343/ |
 | stepDirt | Fotsteg p\xe5 grus.wav | Ryding | https://freesound.org/people/Ryding/sounds/94344/ |
 | stepWood | footsteps woodland.wav | soundmary | https://freesound.org/people/soundmary/sounds/117630/ |

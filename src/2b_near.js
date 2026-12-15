@@ -413,3 +413,35 @@ W_N.after=W_R.fs+/*wgsl*/`
 @group(0) @binding(1) var bl:texture_2d<f32>;@group(0) @binding(2) var pr:texture_2d<f32>;@group(0) @binding(3) var s:sampler;@group(0) @binding(4) var<storage,read> e:array<f32,4>;
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let z=vec2f(textureDimensions(pr));let uv=q.xy/z;let l=dot(textureSampleLevel(bl,s,uv,0.).xyz,vec3f(.3,.5,.2));
  let o=textureSampleLevel(pr,s,uv,0.).x*U.obs3.z;return vec4f(max(o,smoothstep(60.,500.,l)*sat(e[0]*l*.2))*step(2.,U.pcam.w));}`;
+
+/* ---------- what falls out of the sky near the viewer: rain, black rain, fallout ash ---------- */
+W_N.fall=R_SKY+/*wgsl*/`
+@group(0) @binding(2) var dep:texture_depth_multisampled_2d;
+struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpolate(flat) c:vec4f};
+@vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
+ var O:V;O.q=vec4f(0,0,-1,0);let wet=ii<7000u;let f=f32(ii);let am=select(U.cl2.z*.9,U.cl2.y,wet);let r=vec4f(h11(f*.137+1.3),h11(f*.071+7.7),h11(f*.193+3.1),h11(f*.317+9.7));if(r.w>am){return O;}
+ let B=select(vec3f(15.,11.,15.),vec3f(26.,20.,26.),wet);let t=U.cam.w;let sp=select(.9+.8*r.x,8.+2.5*r.x,wet);let wd=U.env.zw*.35;
+ var P=vec3f(r.x*B.x+wd.x*t,r.y*B.y-sp*t,r.z*B.z+wd.y*t);if(!wet){P+=vec3f(sin(t*1.7+r.w*40.),0.,cos(t*1.3+r.w*50.))*.35;}
+ P=U.cam.xyz+(fract((P-U.cam.xyz)/B)-.5)*B;let v=P-U.cam.xyz;let dist=length(v);if(dist<.5||dot(v,U.cf.xyz)<.2||P.y<U.obs3.y){return O;}
+ let k=corner6(vi)*2.-1.;let px=dist*U.cr.w*2./U.res.x;var Q=P;var al=1.;
+ if(wet){let a=normalize(vec3f(wd.x,-sp,wd.y));let b=normalize(cross(a,v));let w=max(.0016,px*.55);al=min(.0016/w,1.)*.75;Q+=a*k.y*.22+b*k.x*w;}
+ else{let s=.006+.011*r.z*r.z;let w=max(s,px*.8);al=min(s*s/(w*w)*1.4,1.);let c=cos(t*2.+r.w*30.);let X=normalize(U.cr.xyz);let Y=normalize(U.cu.xyz);Q+=X*k.x*w+Y*k.y*w*(.45+.55*abs(c));}
+ let L=U.amb.xyz*PI*.9+U.sunC0.xyz*.25*(1.-U.cl.w);let a1=select(vec3f(.46,.44,.41),mix(vec3f(.55),vec3f(.018,.017,.016),sat(U.cl2.w*1.3)),wet);
+ O.q=U.vp*vec4f(Q,1.);O.u=k;O.c=vec4f(a1/PI*L,al*smoothstep(B.x*.5,B.x*.32,dist)*smoothstep(.5,1.4,dist)*select(1.,.65+.35*sat(U.cl2.w),wet));return O;}
+fn corner6(k:u32)->vec2f{return array<vec2f,6>(vec2f(0,0),vec2f(1,0),vec2f(0,1),vec2f(0,1),vec2f(1,0),vec2f(1,1))[k];}
+@fragment fn fs(i:V)->@location(0) vec4f{let zd=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<zd||dot(i.u,i.u)>1.6){discard;}let a=i.c.w*(1.-.6*dot(i.u,i.u)*.6);return vec4f(i.c.xyz*a+skyL(vec3f(0,1,0))*0.,a);}`;
+/* ---------- fallout still in the air once the fluid has handed over: soft dusty haze that drifts and settles ---------- */
+W_N.puff=R_SKY+/*wgsl*/`
+@group(0) @binding(2) var dep:texture_depth_multisampled_2d;
+@group(0) @binding(3) var nz:texture_3d<f32>;
+@group(0) @binding(4) var smpR:sampler;
+@group(0) @binding(5) var<storage,read> pf:array<vec4f>;
+struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpolate(flat) c:vec4f,@location(2) @interpolate(flat) t:vec4f,@location(3) p:vec3f};
+@vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
+ var O:V;O.q=vec4f(0,0,-1,0);let b=pf[ii];let r=min(b.w,2600.);let v=b.xyz-U.cam.xyz;let dist=length(v);if(dist<r*1.4||dist>2.2e5){return O;}
+ let k=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[vi];let X=normalize(U.cr.xyz);let Y=normalize(U.cu.xyz);let Q=b.xyz+X*k.x*r+Y*k.y*r*.75;
+ let al=U.fo.z*.30*smoothstep(1.4,2.6,dist/r)*min(700./b.w,1.);let L=mix(U.sunC0.xyz,U.sunC1.xyz,sat(b.y/12000.))*.55*sat(U.sunD.y+.2)+U.amb.xyz*PI*.8;
+ O.q=U.vp*vec4f(Q-vec3f(0,dot(Q.xz,Q.xz)/12.72e6,0),1.);O.u=k;O.c=vec4f(vec3f(.60,.52,.44)/PI*L,al);O.t=vec4f(h11(f32(ii)*.37),r,dist,0.);O.p=Q;return O;}
+@fragment fn fs(i:V)->@location(0) vec4f{let zd=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<zd){discard;}let l=length(i.u);if(l>1.){discard;}
+ let gap=U.cf.w/max(zd,1e-9)-U.cf.w/max(i.q.z,1e-9);let n=textureSampleLevel(nz,smpR,vec3f(i.u*.22+i.t.x*7.,i.t.x),0.).x;
+ let a=sat((1.-l-(.55-n)*1.1)*1.6)*sat(gap/(i.t.y*.6))*i.c.w;let d=(i.p-U.cam.xyz)/i.t.z;return vec4f(aerial(i.c.xyz*(.7+.6*n),d,i.t.z,i.p.y)*a,a);}`;

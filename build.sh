@@ -4,6 +4,6 @@ cd "$(dirname "$0")" && mkdir -p dist
 V=$(cat VERSION)
 # the recordings travel inside the page, so the single file works offline
 snd(){ printf 'const SND={'; for f in sounds/*.mp3; do printf '%s:"' "$(basename "$f" .mp3)"; base64 < "$f" | tr -d '\r\n'; printf '",'; done; echo '};'; }
-page(){ sed "s/__VERSION__/$V/" src/shell.html; echo '{'; snd; cat src/1_common.js src/2_render.js src/2b_near.js src/3_main.js; sed "s/__LOOPS__/$(cat sounds/loops.json)/" src/3b_sound.js; cat src/4_ui.js $1; echo '}</script></body></html>'; }
+page(){ sed "s/__VERSION__/$V/" src/shell.html; echo '{'; snd; cat src/1_common.js src/2_render.js src/2b_near.js src/3_main.js src/3c_fallout.js; sed "s/__LOOPS__/$(cat sounds/loops.json)/" src/3b_sound.js; cat src/4_ui.js $1; echo '}</script></body></html>'; }
 page > dist/index.html
 page src/5_test.js > dist/test.html

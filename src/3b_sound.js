@@ -1,6 +1,6 @@
 /* ---------- sound ----------
    The blast itself (boom, wind, rumble, tremor, heat) is simulated here. Everything it acts on (glass, timber, metal,
-   cars, animals, fire, sea, footsteps, breath) is a real recording: see sounds/README.md */
+   cars, animals, fire, sea, footsteps) is a real recording: see sounds/README.md */
 let ac=null,A=null;
 const CL={}; // decoded recordings
 const LOOPS=__LOOPS__;
@@ -13,7 +13,7 @@ function clip(k,v,o={}){window.__clip?.(k);const b=CL[k];if(!b||!ac)return null;
   const off=(o.off||0)*b.duration,len=Math.min((b.duration-off)/r,o.len||99),q=v/(1+d/45);A.chain(...n,g,p,A.bus);p.connect(A.verb);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(q,t+(o.in||.004));g.gain.setValueAtTime(q,t+Math.max(len*.7,o.in||.004));g.gain.linearRampToValueAtTime(0,t+len);s.start(t,off);s.stop(t+len+.02);return s}
 // a recording that keeps running: A.lp.name.set(level, pitch). Two copies drift against each other so the loop never shows
-const SOLO={siren:1,siren2:1,breath:1,stepRoad:1,stepDirt:1,stepWood:1,stepSnow:1};
+const SOLO={siren:1,siren2:1,stepRoad:1,stepDirt:1,stepWood:1,stepSnow:1};
 function runs(k,to){const g=A.g(0),o={g,s:null};g.connect(to||A.bus);
   o.set=(v,r=1,k2=.15)=>{const t=ac.currentTime;if(!o.s){const b=CL[k];if(!b||v<.0005)return;o.s=(SOLO[k]?[[1,0]]:[[1,-.5],[.871,.5]]).map(([m,pan])=>{const s=ac.createBufferSource(),p=ac.createStereoPanner(),q=A.g(pan?.75:1);p.pan.value=pan;s.buffer=b;s.loop=true;s.loopStart=.1;s.loopEnd=.1+LOOPS[k];s.playbackRate.value=r*m;A.chain(s,q,p,g);s.start(0,.1+Math.random()*LOOPS[k]*.9);return[s,m]})}
     g.gain.setTargetAtTime(v,t,k2);for(const[s,m]of o.s)s.playbackRate.setTargetAtTime(r*m,t,k2)};return o}
@@ -36,7 +36,7 @@ function audioInit(){
   A.sizz=loop(white,bq('highpass',4200,.5),g(0));A.fire=loop(brown,bq('bandpass',190,.5),g(0));
   A.seis=loop(brown,bq('lowpass',48,.9),g(0));A.leaf=loop(white,bq('bandpass',3400,.5),g(0));
   const r1=ac.createOscillator(),r2=ac.createOscillator();r1.frequency.value=5200;r2.frequency.value=5233;A.ring=g(0);r1.connect(A.ring);r2.connect(A.ring);A.ring.connect(vol);r1.start();r2.start();
-  const far=bq('lowpass',1300,.4);far.connect(bus);far.connect(vs);const far2=bq('lowpass',700,.4),dl=ac.createDelay(2);dl.delayTime.value=.9;chain(far2,dl,bus);dl.connect(vs);A.lp={};for(const k in LOOPS)A.lp[k]=runs(k,k==='siren'?far:k==='breath'?lim:bus);A.lp.siren2=runs('siren',far2);
+  const far=bq('lowpass',1300,.4);far.connect(bus);far.connect(vs);const far2=bq('lowpass',700,.4),dl=ac.createDelay(2);dl.delayTime.value=.9;chain(far2,dl,bus);dl.connect(vs);A.lp={};for(const k in LOOPS)A.lp[k]=runs(k,k==='siren'?far:bus);A.lp.siren2=runs('siren',far2);
   loadClips();
 }
 // continuous layers follow what the viewer is feeling
@@ -50,7 +50,7 @@ function soundFrame(dt){
   set(A.sizz.gain,clamp(OB.qr*.011,0,.16)*hi,.05);const burn=sstep(7,14,OB.q)*(S.env===1||S.env===4?1:0)*Math.exp(-Math.max(S.t-200,0)/400);
   set(A.fire.gain,burn*.16*hi*(.8+.2*gust),.5);
   set(A.seis.gain,Math.min(OB.seis*1.9,.5)*(S.cam==='fly'?.3:1),.1);
-  const L=A.lp,city=S.env===1,wood=S.env===4,sea=S.env===2,night=S.tod<5.6||S.tod>19.6,nearG=gr?hi:hi*.25,sp=.75+.25*Math.sin(t*.23)*Math.sin(t*.071+1);
+  const L=A.lp,city=S.env===1,wood=S.env===4,sea=S.env===2,hr=todNow()%24,night=hr<5.6||hr>19.6,nearG=gr?hi:hi*.25,sp=.75+.25*Math.sin(t*.23)*Math.sin(t*.071+1);
   // things catching and burning, where there is something to burn
   const fuel=city||wood?1:0;
   L.crackle.set((clamp(OB.qr*.045,0,.8)*fuel+burn*.55)*nearG,1,.1);L.fire.set(burn*.40*nearG*(.8+.2*gust),.8,.5);L.embers.set((burn*.5+clamp(OB.qr*.02,0,.3)*fuel)*nearG,1.1,.2);
@@ -65,10 +65,9 @@ function soundFrame(dt){
   const hitNow=OB.t>0&&OB.dp>.05,pw=S.siren&&(lv||S.t<.3);
   [['siren',1,0,.75],['siren2',.955,2.1,.45]].forEach(([k,m,ph,v],i)=>{const q=(A.mot??=[0,0]),tg=pw?.86+.14*Math.sin(t*.62-ph):0;q[i]+=(tg-q[i])*(1-Math.exp(-dt/(tg>q[i]?2.4:hitNow?.25:3.6)));
     L[k].set(q[i]<.06?0:v*q[i]**2*Math.max(hi,.25),Math.max(q[i]*m,.06),.08)});
-  // the viewer: footsteps at walking pace, breath after a hit
+  // the viewer: footsteps at walking pace
   const v=S.cam==='ground'&&cam.vel?Math.hypot(cam.vel[0],cam.vel[2]):0,w1=v>.6&&OB.kd<=0?clamp(v/5,.3,1.2):0,st=['stepDirt','stepRoad','','stepSnow','stepWood'][S.env];
   for(const k of ['stepDirt','stepRoad','stepSnow','stepWood'])L[k].set(k===st?w1*.6:0,clamp(.75+v*.05,.8,1.5),.06);
-  if(S.cam!=='ground')OB.br=0;L.breath.set((OB.br||0)>.03?Math.min(OB.br,1)*.5:0,.9+.25*Math.min(OB.br||0,1),.4);OB.br=(OB.br||0)*Math.exp(-dt*.06);
   if(gr&&lv&&!night&&wood&&t>(A.song||0)){A.song=t+.6+Math.random()**2*4;clip(pick(['birds1','birds2','birds2']),.5+Math.random()*.6,{d:15+Math.random()*120,r:.82+Math.random()*.45,off:Math.random()*.75,len:.5+Math.random()*1.3,in:.06})}
   if(gr&&t>A.next){A.next=t+3+Math.random()*7;const q=Math.random();
     if(lv){if(city){if(q<.45)clip('truck',.5,{d:60+Math.random()*160,r:.85+Math.random()*.3,in:.6});else if(q<.75)clip(pick(['horn1','horn2','horn3']),.4,{d:150+Math.random()*350,r:.9+Math.random()*.25});else if(night)clip(pick(['dogs1','dogs2']),.5,{d:220})}
@@ -77,8 +76,14 @@ function soundFrame(dt){
     else if(OB.t>6&&OB.dp>.08&&S.t<900){A.next=t+1.5+Math.random()*6;const d=25+Math.random()*220;
       if(city)q<.4?clip(pick(GLASS),.9,{d,r:.8+Math.random()*.3}):q<.75?crumble(.9,d):clip(pick(['creak1','metal2']),.7,{d,r:.4+Math.random()*.2});
       else if(wood)q<.6?fell(.9,d):crackle_(.8,d,0,3)}}
+  // Geiger counter: separate clicks at low rates, a roar at high ones. Real counters saturate too
+  if(S.geiger&&gr&&FO.rate>.0005){const cps=Math.min(3+60*Math.sqrt(FO.rate),260);if(!A.click){const n=sr_()*.004|0;A.click=ac.createBuffer(1,n,sr_());const d=A.click.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.sin(i*.9)*Math.exp(-i/(n*.12))}
+    A.gt=Math.max(A.gt||0,t);while(A.gt<t+.12){A.gt-=Math.log(1-Math.random())/cps;const s=ac.createBufferSource(),q=A.g(.10+.10*Math.random());s.buffer=A.click;s.connect(q);q.connect(A.vol);s.start(A.gt)}}
+  // rain, made from the same noise as the wind
+  if(!A.rain){A.rainF=A.bq('bandpass',2600,.35);A.rain=A.g(0);const s=ac.createBufferSource();s.buffer=A.white;s.loop=true;A.chain(s,A.rainF,A.rain,A.bus);s.start()}set(A.rain.gain,FO.rain*.13*(gr?hi:hi*.2)*(S.shel==='out'?1:.4),.6);
   set(A.muffle.frequency,20000*Math.pow(.022,clamp(OB.conc*1.15,0,1)),.12);set(A.ring.gain,OB.conc>.05?.022*clamp(OB.conc*1.6,0,1):0,.2);
 }
+const sr_=()=>ac.sampleRate;
 // masonry giving way: real impacts slowed down until they weigh tons, then grit raining after
 function crumble(v,d,at=0){clip('tree1',v*1.2,{d,at,r:.34+Math.random()*.12,lp:5000});clip('metal1',v*.8,{d,at:at+.15+Math.random()*.3,r:.38+Math.random()*.2,lp:4500});clip('metal1',v*.45,{d,at:at+.6+Math.random()*.6,r:.7+Math.random()*.3});
   clip('stepDirt',v*1.6,{d,at:at+.4,r:.55,in:.5,len:4.5,off:Math.random()*.3,hp:120});clip('stepRoad',v*.9,{d,at:at+1,r:.7,in:.8,len:4,off:Math.random()*.3})}
@@ -108,6 +113,5 @@ function hit(dp,d,W){
   if(S.env===4&&dp>.02){const v=clamp(dp*7,.25,1.2);many(5,i=>crackle_(v,i*10,.04+i*.3*R(),4));many(2,i=>clip('leaves',v*1.8,{at:.02+i*.7,d:5,late:0,r:.9+R()*.3,in:.08,len:3.2,off:R()*.2}));
     if(dp>.05)many(clamp(3+dp*18,3,8)|0,i=>fell(v,i*14*R()+6,.3+i*.55+R()*.5))}
   if(dp>.04&&S.env!==2)many(3,i=>clip(S.env===3?'stepSnow':'stepDirt',clamp(dp*9,.3,1.4),{at:.1+i*.5,r:1.2+R()*.5,in:.1,len:3.5,off:R()*.3,hp:500,d:4,late:0}));
-  if(S.cam==='ground'&&dp>.06){OB.br=clamp(dp*5,.4,1.2);if(OB.dust>.004&&S.env!==2)many(3,i=>clip(pick(['cough1','cough2','cough3']),.45,{at:4.5+i*4+R()*2,len:1.4,pan:0,r:.95+R()*.1}))}
 }
 for(const k of ['pointerdown','keydown'])addEventListener(k,audioInit); // browsers only allow sound after a click or key
