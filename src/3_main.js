@@ -237,12 +237,12 @@ const tick=dt=>{S.t+=dt;S.dets.forEach(D=>D.t+=dt);debt+=dt;pump();foStep(dt);if
 function flush(){while(fx)slice()}
 function simStep(dt){tick(dt);flush();begin(debt);flush()}
 // ten minutes in, the cloud has stopped rising. From there it only drifts and thins, and the fallout parcels carry the story
-// the drifting cloud: distance the wind has run since, its own age, which never runs faster than 350 s per real second so that it is always seen to thin out
+// the drifting cloud: distance the wind has run since and its own age. The age never runs faster than 260 s per real second so that it is always seen to thin out
 const LT={x:0,z:0,age:0,px:0,pz:0},ltReset=()=>Object.assign(LT,{x:0,z:0,age:0,px:0,pz:0});
 const ltC=()=>{const s=FO.wv;FO.wv=[LT.x,LT.z];const c=windY(Math.max(top*.8,300));FO.wv=s;return c};
 const eT=()=>S.t-S.ep,late=()=>eT()>LATE;S.ep=0;
 function advance(dt){tick(dt);if(!S.dets.length)return;
-  if(late()){flush();debt=0;solved=S.t;const w=wind2();LT.x+=w[0]*dt;LT.z+=w[1]*dt;return}
+  if(late()){flush();debt=0;solved=S.t;return}
   const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
   if(debt>=due*4||due<=dt*1.2){flush();begin(debt);flush();return}
   if(fx)for(let n=clamp(Math.ceil(8.5*dt/Math.max(due,1e-6)),1,8);n&&fx;n--)slice();
@@ -342,15 +342,15 @@ function writeU(dt,to=G.U){
     u.set([k[0],k[1],k[2],gloom(), k[3],FO.rain,FO.ash,Math.min(FO.black,FO.rain>0?1:0), cp[0],cp[1],cp[2],cp[3]*lz>60?cp[3]*lz:0, FO.n||FO.dirty?1:0,S.paint?1:0,foLeft(),roundK(dt), ...FE,Math.random()*6.2832],o);
     const on=late()&&lastRed;if(on){const b=lastRed,h=LT.age/3600,sp=1+.9*h**.85,p=[1e9,1e9],q=[-1e9,-1e9],x0=dom.x,z0=dom.z,sv=FO.wv;FO.wv=[LT.x,LT.z];for(let i=0;i<=16;i++){const w=windY(b.y1*i/16);p[0]=Math.min(p[0],x0+(b.x0-x0)*sp+w[0]);q[0]=Math.max(q[0],x0+(b.x1-x0)*sp+w[0]);p[1]=Math.min(p[1],z0+(b.z0-z0)*sp+w[1]);q[1]=Math.max(q[1],z0+(b.z1-z0)*sp+w[1])}FO.wv=sv;
       const c=dt>1e-6?[(LT.x-LT.px)/dt,(LT.z-LT.pz)/dt]:[0,0];LT.px=LT.x;LT.pz=LT.z;
-      u.set([1,sp,Math.exp(-((LT.age/8200)**1.7)),Math.min(LT.age/10500,1), LT.x,LT.z,...c, p[0],Math.max(b.y0-dom.L/N*8,0),p[1],0, q[0],b.y1+dom.L/N*8,q[1],0],o+20)}else u.set([0,1,1,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],o+20)}
+      u.set([1,sp,Math.exp(-((LT.age/11500)**2)),Math.min(LT.age/14000,1), LT.x,LT.z,...c, p[0],Math.max(b.y0-dom.L/N*8,0),p[1],0, q[0],b.y1+dom.L/N*8,q[1],0],o+20)}else u.set([0,1,1,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],o+20)}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*20+51]=late()?0:Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
 // light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
 const SHL=[0,0,0];
 function shadowCams(u,sd){
   const c=last.c,o=132+MAXD*20,nr=near(),p=c.p,f=c.f;SHL.fill(0);u.fill(0,o,o+52);
   if(S.env!==1&&!(S.env===4&&nr))return;
-  const put=(i,d,q,r,bias)=>{const a=V.norm(V.cross(Math.abs(d[1])>.95?[1,0,0]:[0,1,0],d)),b=V.cross(d,a),tx=2*r/2048,x=Math.round(V.dot(a,q)/tx)*tx,y=Math.round(V.dot(b,q)/tx)*tx,Z=12000;
-    u.set([a[0]/r,b[0]/r,-d[0]/Z,0,a[1]/r,b[1]/r,-d[1]/Z,0,a[2]/r,b[2]/r,-d[2]/Z,0,-x/r,-y/r,.5+V.dot(d,q)/Z,1],o+i*16);u[o+48+i]=bias;SHL[i]=1};
+  const put=(i,d,q,r,bias)=>{const a=V.norm(V.cross(Math.abs(d[1])>.95?[1,0,0]:[0,1,0],d)),b=V.cross(d,a),tx=2*r/2048,x=Math.round(V.dot(a,q)/tx)*tx,y=Math.round(V.dot(b,q)/tx)*tx,Z=Math.max(12000,2.4*r/Math.max(d[1],.06)); // deep enough for a low sun raking across the whole square
+    u.set([a[0]/r,b[0]/r,-d[0]/Z,0,a[1]/r,b[1]/r,-d[1]/Z,0,a[2]/r,b[2]/r,-d[2]/Z,0,-x/r,-y/r,.5+V.dot(d,q)/Z,1],o+i*16);u[o+48+i]=bias*12000/Z;SHL[i]=1};
   const fl=V.norm([f[0],0,f[2]]),at=k=>[p[0]+fl[0]*k,0,p[2]+fl[2]*k],gy=groundY(p[0],p[2]),H=p[1]-gy,forest=S.env===4;
   if(sd[1]>.02){
     if(nr){const r=clamp(H*1.2,forest?60:75,260);put(0,sd,V.add(at(r*.7),[0,gy,0]),r,.08+r*.0012)}
@@ -382,18 +382,18 @@ function recenter(){if(S.cam==='orbit'){cam.gzoom=1;cam.gpan=[0,0,0];S.follow=tr
 function camera(dt){
   const D=S.dets[0],b=lastRed,ez=r=>1-Math.exp(-dt*r),k=ez(1.2),e=ez(14);
   if(S.follow||!D){
-    let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);if(S.cam==='orbit'&&D&&b&&late())want=Math.min(want+Math.hypot(...ltC())*1.05,420e3);
+    let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);if(S.cam==='orbit'&&D&&b&&late())want=Math.min(want+Math.hypot(...ltC())*1.9,480e3);
     cam.scale+=(want-cam.scale)*k;
     const ty=D?Math.max(b?b.y1*.46:0,Math.max(D.h,0)*.8):Math.max(S.h,0)*.6+S.dist*35;cam.ty+=(ty-cam.ty)*k;
-    if(b&&late()){const c=ltC(),q=.42*Math.exp(-((LT.age/9000)**4));cam.tx+=(dom.x+c[0]*q-cam.tx)*k;cam.tz+=(dom.z+c[1]*q-cam.tz)*k}else if(b){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}}
+    if(b&&late()){const c=ltC(),q=.5*Math.exp(-((LT.age/25000)**6));cam.tx+=(dom.x+c[0]*q-cam.tx)*k;cam.tz+=(dom.z+c[1]*q-cam.tz)*k}else if(b){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}}
   const ax=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0),az=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),ay=(K.KeyE?1:0)-(K.KeyQ?1:0),fast=K.ShiftLeft||K.ShiftRight?5:K.ControlLeft?.2:1;
   let p,f;
   if(S.cam==='orbit'){
     const r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)],q=[-Math.sin(cam.yaw),0,-Math.cos(cam.yaw)],sp=cam.scale*cam.gzoom*.7*fast*dt;
     if(ax||az||ay)cam.gpan=V.add(cam.gpan,V.add(V.add(V.mul(r,ax*sp),V.mul(q,az*sp)),[0,ay*sp,0]));
     cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.zoom+=(cam.gzoom-cam.zoom)*ez(9);cam.pan=cam.pan.map((x,i)=>x+(cam.gpan[i]-x)*e);
-    const d=cam.scale*cam.zoom,cp=Math.cos(cam.pitch),tg=V.add([cam.tx,cam.ty,cam.tz],cam.pan);
-    p=[tg[0]+Math.sin(cam.yaw)*cp*d,cam.ty*.35+cam.pan[1]+Math.sin(cam.pitch)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];
+    const pt=cam.pitch+(late()&&S.follow?.15*sstep(0,2400,LT.age)*sstep(.5,.1,cam.pitch):0),d=cam.scale*cam.zoom,cp=Math.cos(pt),tg=V.add([cam.tx,cam.ty,cam.tz],cam.pan);
+    p=[tg[0]+Math.sin(cam.yaw)*cp*d,cam.ty*.35+cam.pan[1]+Math.sin(pt)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];
     p[1]=Math.max(p[1],groundY(p[0],p[2])+(S.env===1?40:S.env===4?45:4));
     // never park the view inside a closed cloud deck: ease to just under it or just over it
     {const s=skyNow(),a=s[1]-130,b=s[1]+s[2]+130,y=p[1],g=s[3]>1&&S.follow&&y>a&&y<b?(y<(a+b)/2+(cam.av>0?-200:200)?a-y:b-y):0;cam.av=(cam.av||0)+(g-(cam.av||0))*ez(2.5);p[1]+=cam.av}
@@ -429,7 +429,7 @@ function camera(dt){
 /* ---------- frame ---------- */
 let hs=0;
 function render(dtR){
-  last.dtR=dtR;resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;if(late())LT.age=Math.min(eT()-LATE,LT.age+Math.min(dtR,.1)*350);writeU(ds);
+  last.dtR=dtR;resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;if(late()){const a=Math.min(eT()-LATE,LT.age+Math.min(dtR,.1)*260)-LT.age,w=wind2();LT.age+=a;LT.x+=w[0]*a;LT.z+=w[1]*a}writeU(ds);
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
   SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*20+i*16,132+MAXD*20+i*16+16),0);dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};

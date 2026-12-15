@@ -1,93 +1,121 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Burst nuke simulator</title>
-<meta name="claude:search" content="A nuclear explosion sandbox, like a 3D NUKEMAP. A GPU fluid simulation grows the fireball and mushroom cloud in real time with volumetric lighting. Pick a scenario, set yield, burst height, terrain, time of day, humidity and wind, then watch from orbit, the ground or a free camera.">
+<meta name="claude:search" content="A nuclear explosion sandbox, like a 3D NUKEMAP. A GPU fluid simulation grows the fireball and mushroom cloud in real time with volumetric lighting. Choose a scenario, what the weapon is made of, the terrain and the weather, then watch from orbit, the ground or a free camera and follow the fallout on a map.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <style>
-:root{color-scheme:dark;--ink:#f3f1ec;--dim:#b7b3aa;--line:#ffffff24;--pan:#151412e0;--hot:#ff5b2e}
+/* Painted like the steel consoles of a 1950s test range: hammertone green, cream lettering, one red switch, amber lamps */
+:root{color-scheme:dark;--steel:#35423d;--well:#26302c;--edge:#53635c;--ink:#f2eddd;--dim:#bcc4b6;--red:#cf3426;--lamp:#f3b43c;--gap:10px}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:#0c0b0a;color:var(--ink);font:14px/1.35 Archivo,system-ui,sans-serif;font-stretch:88%}
+html,body{margin:0;height:100%;overflow:hidden;background:#141816;color:var(--ink);font:500 15px/1.3 'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif}
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}#c:active{cursor:grabbing}
-#panel{position:fixed;top:12px;right:12px;bottom:12px;width:292px;background:var(--pan);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
-#body{overflow-y:auto;padding:4px 14px 10px;flex:1;scrollbar-width:thin}
-#act{padding:12px 14px;display:grid;grid-template-columns:1fr auto auto;gap:6px;border-top:1px solid var(--line)}
-h2{font-size:13px;font-weight:600;margin:16px 0 6px;color:var(--dim)}
-label{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin:7px 0}output{font-variant-numeric:tabular-nums;color:var(--ink)}
-input[type=range]{grid-column:1/-1;width:100%;height:22px;margin:0;appearance:none;background:none;cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:3px;background:#ffffff3d;border-radius:2px}input[type=range]::-moz-range-track{height:3px;background:#ffffff3d}
-input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-5.5px;border-radius:50%;background:var(--ink)}
-button,select{font:inherit;color:var(--ink);background:#ffffff17;border:0;border-radius:6px;min-height:34px;padding:0 11px;cursor:pointer}
-select{width:100%;margin-top:12px;min-height:40px;font-weight:600}option{background:#1c1b19}
-button:hover,select:hover{background:#ffffff2b}:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
-.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{flex:1 1 auto;padding:0 5px}button[aria-pressed=true]{background:var(--ink);color:#151412}
-#go{background:var(--hot);color:#180602;font-weight:700;font-size:16px;min-height:44px;white-space:nowrap}#go:hover{background:#ff7851}#act button{min-height:44px}
-#fold{display:none}
-#hud{position:fixed;left:12px;bottom:12px;background:#15141299;padding:12px 16px;border-radius:10px;pointer-events:none}
-#h-t{font-size:44px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;font-stretch:78%}
-#hud dl{display:grid;grid-template-columns:auto auto;gap:1px 12px;margin:8px 0 0;justify-content:start}dt{color:#ddd9d0}dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}
-#load,#fail{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,80vw);text-align:center}#load b{display:block;height:3px;margin-top:10px;background:#ffffff26}#load i{display:block;height:100%;width:0;background:var(--hot)}#fail{background:#151412;padding:18px;border-radius:10px;font-size:16px}
-.five{display:grid;grid-template-columns:repeat(5,1fr)}.two{margin-top:4px}.five button{padding:0}
-.keys{color:var(--dim);font-size:13px;margin:14px 0 4px}
-.bar{display:flex;height:10px;border-radius:3px;overflow:hidden;gap:2px;margin:8px 0 6px}.bar i{background:#e8a33d;min-width:0}.bar i+i{background:#7db7d8}.bar i+i+i{background:#d8573a}
-.mk{display:grid;grid-template-columns:10px 1fr auto;gap:2px 8px;align-items:center;margin:0;font-size:13px}.mk i{width:10px;height:10px;border-radius:2px}.mk dt{color:var(--dim)}.note{color:var(--dim);font-size:13px;margin:8px 0 0}
-#fo{position:fixed;left:12px;top:12px;width:268px;background:var(--pan);border-radius:10px;padding:12px 14px}#fo h2{margin:0 0 8px;color:var(--ink)}
-#mapb{position:relative;margin:8px 0}#map{display:block;width:100%;aspect-ratio:1;border-radius:6px;cursor:crosshair}
-#map-k{position:absolute;left:8px;bottom:6px;width:calc(100% - 16px);font-size:12px;text-shadow:0 0 3px #000,0 0 3px #000}#map-b{display:block;height:3px;background:#fff;margin-top:2px;box-shadow:0 0 3px #000}#map-w{position:absolute;right:8px;top:8px;width:30px;height:30px}
-.lg{display:grid;grid-template-columns:repeat(5,1fr);font-size:12px;font-variant-numeric:tabular-nums}.lg span::before{content:'';display:block;height:6px;margin-bottom:2px;background:var(--c)}
-#fo dl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0 0;font-size:13px}#fo dd{text-align:right}
-.bare #panel,.bare #hud,.bare #fo{display:none}
-@media(max-width:760px){#panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:56vh}#fold{display:block}#act{grid-template-columns:1fr auto auto auto}.min #body{display:none}#hud{top:8px;left:8px;bottom:auto}#h-t{font-size:30px}#fo{display:none}}
-@media(max-height:760px){#hud dl{font-size:12px}#h-t{font-size:30px}#fo{width:220px}}
+button{font:inherit;color:var(--ink);background:var(--well);border:0;border-radius:3px;min-height:36px;padding:0 10px;cursor:pointer}
+button:hover{background:#1d2522}button[aria-pressed=true],button[aria-expanded=true]{background:var(--ink);color:#1f2825}:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+.pl{position:fixed;background:var(--steel);border-radius:5px;box-shadow:inset 0 1px 0 var(--edge)}
+h2{font-size:21px;font-weight:700;line-height:1.1;margin:0 0 12px}h3{font-size:15px;font-weight:600;color:var(--dim);margin:20px 0 6px}
+/* sections */
+#rail{left:var(--gap);top:var(--gap);padding:5px;display:grid;gap:3px}
+#rail button{width:66px;height:58px;display:grid;place-items:center;align-content:center;gap:3px;padding:0;background:none;font-size:14px;position:relative}
+#rail button:hover{background:var(--well)}#rail button[aria-expanded=true]{background:var(--ink)}
+#rail svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#rail .on::after{content:'';position:absolute;right:9px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--lamp);box-shadow:0 0 7px var(--lamp)}
+#draw{left:calc(var(--gap) + 82px);top:var(--gap);width:304px;max-height:calc(100% - 108px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;padding:16px}
+#draw section{display:none}#draw section.show{display:block}
+label{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin:10px 0 0}output{font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{grid-column:1/-1;width:100%;height:26px;margin:0;appearance:none;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:var(--well);border-radius:3px;box-shadow:inset 0 1px 2px #0006}input[type=range]::-moz-range-track{height:6px;background:var(--well);border-radius:3px}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:20px;margin-top:-7px;border-radius:2px;background:var(--ink);box-shadow:0 1px 3px #0008}
+input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radius:2px;background:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:3px}.seg button{flex:1 1 auto;padding:0 5px}
+.note{color:var(--dim);font-size:14px;line-height:1.35;margin:8px 0 0}.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14px}.keys dt{font-weight:600}.keys dd{margin:0;color:var(--dim)}
+#pre h3:first-child{margin-top:0}#pre button{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;width:100%;text-align:left;margin-bottom:2px;background:none}#pre button:hover{background:var(--well)}#pre button span{color:var(--dim);font-variant-numeric:tabular-nums}#pre button[aria-pressed=true]{background:var(--ink)}#pre button[aria-pressed=true] span{color:inherit}
+.big{font-size:34px;font-weight:700;line-height:1}
+.bar{display:flex;height:16px;gap:2px;margin:6px 0 8px}.bar i{min-width:0;background:var(--c)}.mk{display:grid;grid-template-columns:12px 1fr auto;gap:3px 8px;align-items:center;margin:0}.mk i{width:12px;height:12px;background:var(--c)}.mk dt{color:var(--dim)}.mk dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+/* map */
+#mapb{position:relative;margin:8px 0}#map{display:block;width:100%;aspect-ratio:1;border-radius:3px;cursor:crosshair}
+#map-k{position:absolute;left:8px;bottom:6px;width:calc(100% - 16px);font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000}#map-b{display:block;height:3px;background:#fff;margin-top:2px;box-shadow:0 0 3px #000}#map-w{position:absolute;right:8px;top:8px;width:30px;height:30px}
+.lg{display:grid;grid-template-columns:repeat(5,1fr);font-size:13px;font-variant-numeric:tabular-nums}.lg span::before{content:'';display:block;height:8px;margin-bottom:2px;background:var(--c)}.lg small{grid-column:1/-1;color:var(--dim);font-size:13px}
+.rd{display:grid;grid-template-columns:1fr auto;gap:5px 10px;margin:10px 0 0}.rd dt{color:var(--dim)}.rd dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+/* readings */
+#hud{right:var(--gap);top:var(--gap);width:236px;padding:12px 14px 14px}#hud h3{margin:14px 0 0}#hud>h3{margin-top:0}#hud .rd{margin-top:6px}#hud dd small{display:block;font-size:13px;font-weight:500;color:var(--lamp)}
+/* transport */
+#act{left:50%;bottom:var(--gap);transform:translateX(-50%);display:flex;align-items:stretch;gap:12px;padding:8px;max-width:calc(100% - 20px)}
+#act>div{display:flex;align-items:center;gap:3px}#act button{min-height:52px}#act .ic{width:44px;padding:0;display:grid;place-items:center}#act .ic svg{width:20px;height:20px;fill:currentColor}
+#go{background:var(--red);color:#fff;font-weight:700;font-size:20px;padding:0 22px;box-shadow:inset 0 -5px 0 #8d2016}#go:hover{background:#df4130}#go:active{box-shadow:inset 0 3px 0 #8d2016}
+#clk{min-width:92px;justify-content:center;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#act .sp{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:0 3px;width:218px}#act .sp>button{min-height:30px;width:34px;padding:0;font-size:20px}#act .sp output{text-align:center;line-height:30px;white-space:nowrap}#act .sp input{grid-column:1/-1;height:22px}#auto{width:auto!important;padding:0 9px!important;font-size:15px!important}
+#act .sp{grid-template-columns:auto 1fr auto auto}
+#load,#fail{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,80vw);text-align:center;font-size:18px}#load b{display:block;height:6px;margin-top:10px;background:var(--well)}#load i{display:block;height:100%;width:0;background:var(--lamp)}#fail{background:var(--steel);padding:18px;border-radius:5px}
+.bare .pl{display:none!important}
+@media(max-width:980px){#act .cm{display:none}#hud{width:206px;font-size:14px}}
+@media(max-width:640px){#rail{grid-auto-flow:column;right:var(--gap);top:auto;bottom:88px;justify-content:space-between}#rail button{width:60px;height:50px}#draw{left:var(--gap);right:var(--gap);width:auto;top:auto;bottom:158px;max-height:min(52vh,calc(100% - 240px))}#hud{left:var(--gap);right:auto;width:200px}.small{display:none!important}#act{left:var(--gap);right:var(--gap);transform:none;gap:6px;justify-content:space-between;max-width:none}#go{padding:0 12px;font-size:17px}#clk{min-width:64px;font-size:20px}#act .sp{width:104px}#act .sp button{display:none}#act .sp output{grid-column:1/-1}#step{display:none!important}.open #hud{display:none}}
+@media(prefers-reduced-motion:no-preference){#draw section.show{animation:in .16s ease-out}@keyframes in{from{opacity:0;transform:translateX(-8px)}}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="hud" hidden><div id="h-t"></div><dl><dt>Cloud top</dt><dd id="h-top"></dd><dt>Shock radius</dt><dd id="h-r"></dd><dt>Shock at camera</dt><dd id="h-a"></dd><dt>Peak at camera</dt><dd id="h-p"></dd><dt>Heat at camera</dt><dd id="h-q"></dd><dt>Blast wind</dt><dd id="h-w"></dd><dt>Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout here</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt>Speed</dt><dd id="h-s"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd><dt>Render</dt><dd id="h-f"></dd></dl></div>
-<div id="fo" hidden><h2>Fallout</h2><div class="seg"><button data-k="map" data-v="rate">Now</button><button data-k="map" data-v="dose">Dose so far</button><button data-k="map" data-v="two">2-day dose</button></div>
-<div id="mapb"><canvas id="map" width="240" height="240" aria-label="Fallout map. Click to stand there"></canvas><svg id="map-w" viewBox="0 0 30 30" aria-label="Wind"><path d="M3 15h20M17 8l8 7-8 7" fill="none" stroke="#000" stroke-width="5"/><path d="M3 15h20M17 8l8 7-8 7" fill="none" stroke="#fff" stroke-width="2"/></svg><div id="map-k"><span id="map-s"></span><i id="map-b"></i></div></div>
-<div class="lg" id="lg"></div><dl><dt>Deadly outdoors in 2 days</dt><dd id="f-a"></dd><dt id="f-r0">Reach of 1 R/h</dt><dd id="f-r"></dd><dt>Fallout on the ground</dt><dd id="f-g"></dd></dl><p class="note">Click the map to stand there.</p></div>
-<div id="panel"><div id="body">
-<select id="pre" aria-label="Scenario"></select>
-<h2>Weapon</h2>
-<label>Yield<output id="o-W"></output><input type="range" id="W" min="-2" max="5" step=".01"></label>
+<nav id="rail" class="pl" aria-label="Sections">
+<button data-s="pre"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Scenes</button>
+<button data-s="wep"><svg viewBox="0 0 24 24"><path d="M12 21c3.4 0 5-4 5-8.500S15 6 12 3C9 6 7 8 7 12.500S8.600 21 12 21zM7.500 16 5 19v2h14v-2l-2.500-3"/></svg>Weapon</button>
+<button data-s="plc"><svg viewBox="0 0 24 24"><path d="m2.500 19 6-10 4 6 2.500-3.500 6.500 7.500zM17.500 7.500a2 2 0 1 0 0-.1"/></svg>Place</button>
+<button data-s="fo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.800"/><path d="M12 7V3a9 9 0 0 1 7.800 4.500l-3.500 2A5 5 0 0 0 12 7zM16.300 14.500l3.500 2A9 9 0 0 1 12 21v-4a5 5 0 0 0 4.300-2.500zM7.700 14.500l-3.500 2a9 9 0 0 1 0-9l3.500 2a5 5 0 0 0 0 5z"/></svg>Fallout</button>
+<button data-s="view"><svg viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></svg>View</button>
+</nav>
+<div id="draw" class="pl" hidden>
+<section id="s-pre"><h2>Scenes</h2><div id="pre"></div></section>
+<section id="s-wep"><h2>Weapon</h2>
+<label><span style="align-self:end">Yield</span><output id="o-W" class="big"></output><input type="range" id="W" min="-2" max="5" step=".01"></label>
+<div class="bar" aria-hidden="true"><i id="b-fi" style="--c:#e9a63c"></i><i id="b-fu" style="--c:#8fc3d9"></i><i id="b-ja" style="--c:#dd6a4c"></i></div>
+<dl class="mk"><i style="--c:#e9a63c"></i><dt>Fission core</dt><dd id="m-fi"></dd><i style="--c:#8fc3d9"></i><dt>Fusion fuel</dt><dd id="m-fu"></dd><i style="--c:#dd6a4c"></i><dt>Jacket</dt><dd id="m-ja"></dd></dl>
 <label>Fusion share<output id="o-fu"></output><input type="range" id="fu" min="0" max="0.98" step=".01"></label>
-<label style="margin-bottom:4px">Jacket<output id="o-jk"></output></label>
+<h3>Jacket<output id="o-jk" hidden></output></h3>
 <div class="seg"><button data-k="jk" data-v="lead">Lead</button><button data-k="jk" data-v="uranium">Uranium</button><button data-k="jk" data-v="open">None</button><button data-k="jk" data-v="sodium">Sodium</button><button data-k="jk" data-v="gold">Gold</button><button data-k="jk" data-v="tantalum">Tantalum</button><button data-k="jk" data-v="cobalt">Cobalt</button></div>
-<div class="bar" aria-hidden="true"><i id="b-fi"></i><i id="b-fu"></i><i id="b-ja"></i></div>
-<dl class="mk"><i style="background:#e8a33d"></i><dt>Fission core</dt><dd id="m-fi"></dd><i style="background:#7db7d8"></i><dt>Fusion fuel</dt><dd id="m-fu"></dd><i style="background:#d8573a"></i><dt>Jacket</dt><dd id="m-ja"></dd></dl>
 <p class="note" id="m-n"></p>
-<label>Burst height<output id="o-h"></output><input type="range" id="h" min="-1" max="1" step=".005"></label>
+<h3>Where it goes off</h3>
+<div class="seg"><button data-hob="sub" id="hob-sub">Buried</button><button data-hob="surf">Surface</button><button data-hob="air">Airburst</button><button data-hob="high">High</button></div>
+<label>Height<output id="o-h"></output><input type="range" id="h" min="-1" max="1" step=".005"></label>
 <label>Warheads<output id="o-num"></output><input type="range" id="num" min="1" max="6" step="1"></label>
-<label id="l-spread">Spread<output id="o-spread"></output><input type="range" id="spread" min="300" max="20000" step="100"></label>
-<h2>Place</h2>
+<label id="l-spread">Spread<output id="o-spread"></output><input type="range" id="spread" min="300" max="20000" step="100"></label></section>
+<section id="s-plc"><h2>Place</h2>
 <div class="seg"><button data-k="env" data-v="0">Desert</button><button data-k="env" data-v="1">City</button><button data-k="env" data-v="2">Ocean</button><button data-k="env" data-v="3">Snow</button><button data-k="env" data-v="4">Forest</button></div>
 <label>Time of day<output id="o-tod"></output><input type="range" id="tod" min="0" max="24" step=".05"></label>
-<label>Humidity<output id="o-rh"></output><input type="range" id="rh" min="0" max="1" step=".01"></label>
-<label>Wind<output id="o-wind"></output><input type="range" id="wind" min="0" max="40" step=".5"></label>
-<label>Wind direction<output id="o-wdir"></output><input type="range" id="wdir" min="0" max="360" step="1"></label>
-<label style="margin-bottom:4px">Clouds<output></output></label>
+<h3>Clouds</h3>
 <div class="seg"><button data-k="cloud" data-v="clear">Clear</button><button data-k="cloud" data-v="thin">High</button><button data-k="cloud" data-v="heaps">Broken</button><button data-k="cloud" data-v="deck">Overcast</button><button data-k="cloud" data-v="rain">Rain</button></div>
-<h2>Fallout</h2>
-<label style="margin-bottom:4px">On the ground you are<output id="o-shel"></output></label>
+<label>Humidity<output id="o-rh"></output><input type="range" id="rh" min="0" max="1" step=".01"></label>
+<p class="note" style="margin-top:0">Above about 60%, the blast makes vapour rings and white ice caps.</p>
+<label>Wind<output id="o-wind"></output><input type="range" id="wind" min="0" max="40" step=".5"></label>
+<label>Blowing<output id="o-wdir"></output><input type="range" id="wdir" min="0" max="360" step="1"></label></section>
+<section id="s-fo"><h2>Fallout</h2>
+<div class="seg"><button data-k="map" data-v="rate">Now</button><button data-k="map" data-v="dose">Dose so far</button><button data-k="map" data-v="two">2-day dose</button></div>
+<div id="mapb"><canvas id="map" width="272" height="272" aria-label="Fallout map. Click to stand there"></canvas><svg id="map-w" viewBox="0 0 30 30" aria-label="Wind"><path d="M3 15h20M17 8l8 7-8 7" fill="none" stroke="#000" stroke-width="5"/><path d="M3 15h20M17 8l8 7-8 7" fill="none" stroke="#fff" stroke-width="2"/></svg><div id="map-k"><span id="map-s"></span><i id="map-b"></i></div></div>
+<div class="lg" id="lg"></div>
+<p class="note" id="f-n"></p>
+<dl class="rd" id="f-d"><dt>Deadly outdoors within 2 days</dt><dd id="f-a"></dd><dt>Reach of 1 R/h</dt><dd id="f-r"></dd><dt>Already on the ground</dt><dd id="f-g"></dd></dl>
+<h3>On the ground you are</h3>
 <div class="seg"><button data-k="shel" data-v="out">Outside</button><button data-k="shel" data-v="car">In a car</button><button data-k="shel" data-v="house">House</button><button data-k="shel" data-v="base">Basement</button><button data-k="shel" data-v="bunk">Shelter</button></div>
-<div class="seg two"><button data-k="paint" data-v="true">Paint the ground</button><button data-k="geiger" data-v="true">Geiger counter</button></div>
-<h2>Speed</h2>
-<label>Time<output id="o-spd"></output><input type="range" id="spd" min="-2" max="5" step=".01"></label>
-<div class="seg five"><button data-k="speed" data-v="0.05">0.05×</button><button data-k="speed" data-v="0.1">0.1×</button><button data-k="speed" data-v="0.25">0.25×</button><button data-k="speed" data-v="0.5">0.5×</button><button data-k="speed" data-v="1">1×</button><button data-k="speed" data-v="2">2×</button><button data-k="speed" data-v="5">5×</button><button data-k="speed" data-v="10">10×</button><button data-k="speed" data-v="20">20×</button><button data-k="speed" data-v="50">50×</button><button data-k="speed" data-v="200">200×</button><button data-k="speed" data-v="1000">1,000×</button><button data-k="speed" data-v="5000">5,000×</button><button data-k="speed" data-v="20000">20k×</button><button data-k="speed" data-v="100000">100k×</button></div>
-<p class="note">Above 100×, the first ten minutes still run as fast as the cloud can be simulated.</p>
-<div class="seg two"><button data-k="speed" data-v="auto">Auto</button><button id="step">Single step</button></div>
-<h2>Camera</h2>
+<p class="note" id="o-shel"></p>
+<div class="seg" style="margin-top:12px"><button data-k="paint" data-v="true">Paint the ground</button><button data-k="geiger" data-v="true">Geiger counter</button></div></section>
+<section id="s-view"><h2>View</h2>
 <div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button></div>
-<div class="seg two"><button id="center">Follow cloud</button></div>
+<p class="note" id="help"></p>
 <label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-1" max="2.5" step=".01"></label>
 <label>Field of view<output id="o-fov"></output><input type="range" id="fov" min="4" max="100" step="1"></label>
 <label>Exposure<output id="o-ev"></output><input type="range" id="ev" min="-4" max="4" step=".1"></label>
-<p class="keys" id="help"></p>
-<h2>Quality</h2>
+<h3>Quality</h3>
 <div class="seg"><button data-k="q" data-v="Low">Low</button><button data-k="q" data-v="Medium">Medium</button><button data-k="q" data-v="High">High</button><button data-k="q" data-v="Ultra">Ultra</button></div>
 <label>Resolution<output id="o-rs"></output><input type="range" id="rs" min=".4" max="1" step=".05"></label>
-<h2>Options</h2>
+<h3>Extras</h3>
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
-<p class="keys">Space detonate, R reset, P pause, . single step, [ ] speed, 1 2 3 camera, F follow or aim at the cloud, B or double-click to drop a bomb, N siren, H hide.<br>Burst v0.6.0</p>
-</div><div id="act"><button id="go">Detonate</button><button id="pause">Pause</button><button id="rst">Reset</button><button id="fold" aria-expanded="true">Panel</button></div></div>
+<h3>Keys</h3>
+<dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3</dt><dd>Orbit, ground, fly</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
+<p class="note">Burst v0.6.0, <span id="h-f"></span></p></section>
+</div>
+<aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
+<dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
+<div class="small"><h3>The cloud</h3><dl class="rd"><dt>Top</dt><dd id="h-top"></dd><dt>Shock front</dt><dd id="h-r"></dd></dl></div></aside>
+<div id="act" class="pl" role="toolbar" aria-label="Detonation and time"><button id="go">Detonate</button>
+<div><button id="pause" class="ic" aria-label="Pause"><svg viewBox="0 0 20 20"><path id="pp" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button><button id="step" class="ic" aria-label="Single step"><svg viewBox="0 0 20 20"><path d="M3 3l9 7-9 7zM13 3h3.500v14H13z"/></svg></button><button id="rst" class="ic" aria-label="Reset"><svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 1-6.700 5h2.500A4.700 4.700 0 1 0 10 5.300V8L5 4.200 10 .5z"/></svg></button></div>
+<div id="clk"><span id="h-t">0.00 s</span></div>
+<div class="sp"><button id="slow" aria-label="Slower">−</button><output id="o-spd"></output><button id="fast" aria-label="Faster">+</button><button id="auto" data-k="speed" data-v="auto">Auto</button><input type="range" id="spd" min="-2" max="5" step=".01" aria-label="Speed of time"></div>
+<div class="cm"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="center">Follow</button></div></div>
 <div id="load">Compiling shaders<b><i></i></b></div><div id="fail" hidden></div>
 <script>
 {
@@ -474,7 +502,7 @@ const R_SHAD=/*wgsl*/`
 @group(0) @binding(16) var smT:texture_depth_2d_array;
 @group(0) @binding(17) var smS:sampler_comparison;
 // shadow maps: 0 sun close by, 1 sun far, 2 the burst. 1 = lit
-fn smap(k:i32,p:vec3f,bias:f32,w:f32)->vec2f{let c=U.sm[k]*vec4f(p-vec3f(0,dot(p.xz,p.xz)/12.72e6,0),1.);let e=max(abs(c.x),abs(c.y));if(e>=.99){return vec2f(1.,0.);}
+fn smap(k:i32,p:vec3f,bias:f32,w:f32)->vec2f{let c=U.sm[k]*vec4f(p-vec3f(0,dot(p.xz,p.xz)/12.72e6,0),1.);let e=max(abs(c.x),abs(c.y));if(e>=.99||c.z>=.999||c.z<=0.){return vec2f(1.,0.);}
  let uv=vec2f(c.x*.5+.5,.5-c.y*.5);let t=w/2048.;let z=c.z-bias/12000.;var s=textureSampleCompareLevel(smT,smS,uv,k,z)*2.;
  s+=textureSampleCompareLevel(smT,smS,uv+vec2f(.95,.35)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(-.35,.95)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(-.95,-.35)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(.35,-.95)*t,k,z);
  s+=textureSampleCompareLevel(smT,smS,uv+vec2f(1.1,-1.2)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(-1.2,-1.1)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(1.2,1.1)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(-1.1,1.2)*t,k,z);
@@ -606,9 +634,11 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
  }else if(ty==2.){}
  else if(ty==3.){alb=mix(vec3f(.80,.84,.88),vec3f(.66,.72,.80),sat(a0.z*1.5-.4));alb*=.93+.12*(a1.z-.5)+.1*(a2.z-.5)+.08*a3.z;alb=mix(alb,vec3f(.14,.13,.13),smoothstep(.22,.5,slope+.1*(a1.x-.5)));}
  else{let fr=smoothstep(1.,14.,px);alb=mix(vec3f(.045,.075,.028),vec3f(.085,.11,.045),a1.x)*(.55+.9*a2.x)*mix(1.,1.75,fr);alb=mix(alb,vec3f(.15,.15,.075),fr*.55*smoothstep(.50,.66,a0.z*.6+a1.x*.4));let cp=nt(p/96.,.33).x*.5+nt(vec2f(p.x*.7+p.y*.7,p.y*.7-p.x*.7)/37.,.77).x*.5;alb*=mix(1.,.35+1.35*smoothstep(.30,.66,mix(.5,cp,lod(26.,px))),smoothstep(.15,1.,px));
-  let st=smoothstep(.42,.58,a1.z*.6+a2.z*.4);alb=mix(alb,alb*select(vec3f(.80,.86,.88),vec3f(1.20,1.10,.90),st>.5),.5*fr);alb=mix(alb,vec3f(.15,.17,.07),smoothstep(.62,.75,a0.x));alb=mix(alb,vec3f(.2,.19,.17),smoothstep(.3,.55,slope));}
+  let st=smoothstep(.42,.58,a1.z*.6+a2.z*.4);alb=mix(alb,alb*select(vec3f(.80,.86,.88),vec3f(1.20,1.10,.90),st>.5),.5*fr);alb=mix(alb,vec3f(.15,.17,.07),smoothstep(.62,.75,a0.x));alb=mix(alb,vec3f(.2,.19,.17),smoothstep(.3,.55,slope));
+  // from the edge of space a forest is nearly black-green
+  alb=mix(alb,vec3f(.050,.064,.040)*(.75+.5*a0.x),.85*smoothstep(25.,220.,px));}
  let a4=nt1(vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/3.7,.83,lod(.9,px));let a5=nt1(p/.83,.47,lod(.16,px));
- if(ty==1.&&plan<.5){let bb=(fract(p/110.+.5)-.5)*110.;let ee=min(abs(bb.x),abs(bb.y));let walk=smoothstep(9.95,10.05,ee)*smoothstep(13.05,12.95,ee);let f1=lod(2.,px);
+ if(ty==1.&&plan<.5&&dot(p,p)<5.2e7){let bb=(fract(p/110.+.5)-.5)*110.;let ee=min(abs(bb.x),abs(bb.y));let walk=smoothstep(9.95,10.05,ee)*smoothstep(13.05,12.95,ee);let f1=lod(2.,px);
   let jo=step(.97,max(fract(p.x/1.5),fract(p.y/1.5)));alb=mix(alb,vec3f(.30,.295,.28)*(1.-.35*jo*lod(.2,px)),walk*f1);alb*=1.-.6*f1*smoothstep(.12,.0,abs(ee-10.));
   let crk=smoothstep(.022,.0,abs(a4.z-.5))*lod(.3,px)*smoothstep(.52,.66,a2.z+.25*(a3.z-.5));alb*=1.-.32*crk*step(ee,10.);
   let am=max(abs(bb.x),abs(bb.y));let cr2=select(bb.x,bb.y,abs(bb.y)<abs(bb.x));let lnk=lod(1.5,px)*step(ee,9.);
@@ -899,7 +929,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(alt(p)-U.cl.y)/U.cl.z;if(h<=0.||h>=1.
     // where this gas was when the fluid was last solved
     vg=textureSampleLevel(vk,smpL,u0,0.).xyz;let pw=pl-vg*U.smp.w;if(late){vg=windP(p.y,U.lt2.zw);}let u=(pw-U.dom.xyz)/L;
     let s=vis(textureSampleLevel(ts,smpL,u,0.));let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
-    var l=bsp(u,U.sim.z*.5);l.z*=1.-.72*U.lt.w;l.x*=U.lt.z;l.y=mix(1.,l.y,U.lt.z);
+    var l=bsp(u,U.sim.z*.5);l.z*=1.-.60*U.lt.w;l.x*=U.lt.z;l.y=mix(1.,l.y,U.lt.z);
     let ed=smoothstep(.5,.43,length(u.xz-.5))*smoothstep(1.,.93,u.y)*smoothstep(-.001,.05,u.y+step(U.dom.y,1.));
     if(l.z*ed>.10){
      let n=nse(pw,u,1.);let dd=erB(l.z*ed,n.x,bt);
@@ -1732,12 +1762,12 @@ const tick=dt=>{S.t+=dt;S.dets.forEach(D=>D.t+=dt);debt+=dt;pump();foStep(dt);if
 function flush(){while(fx)slice()}
 function simStep(dt){tick(dt);flush();begin(debt);flush()}
 // ten minutes in, the cloud has stopped rising. From there it only drifts and thins, and the fallout parcels carry the story
-// the drifting cloud: distance the wind has run since, its own age, which never runs faster than 350 s per real second so that it is always seen to thin out
+// the drifting cloud: distance the wind has run since and its own age. The age never runs faster than 260 s per real second so that it is always seen to thin out
 const LT={x:0,z:0,age:0,px:0,pz:0},ltReset=()=>Object.assign(LT,{x:0,z:0,age:0,px:0,pz:0});
 const ltC=()=>{const s=FO.wv;FO.wv=[LT.x,LT.z];const c=windY(Math.max(top*.8,300));FO.wv=s;return c};
 const eT=()=>S.t-S.ep,late=()=>eT()>LATE;S.ep=0;
 function advance(dt){tick(dt);if(!S.dets.length)return;
-  if(late()){flush();debt=0;solved=S.t;const w=wind2();LT.x+=w[0]*dt;LT.z+=w[1]*dt;return}
+  if(late()){flush();debt=0;solved=S.t;return}
   const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
   if(debt>=due*4||due<=dt*1.2){flush();begin(debt);flush();return}
   if(fx)for(let n=clamp(Math.ceil(8.5*dt/Math.max(due,1e-6)),1,8);n&&fx;n--)slice();
@@ -1837,15 +1867,15 @@ function writeU(dt,to=G.U){
     u.set([k[0],k[1],k[2],gloom(), k[3],FO.rain,FO.ash,Math.min(FO.black,FO.rain>0?1:0), cp[0],cp[1],cp[2],cp[3]*lz>60?cp[3]*lz:0, FO.n||FO.dirty?1:0,S.paint?1:0,foLeft(),roundK(dt), ...FE,Math.random()*6.2832],o);
     const on=late()&&lastRed;if(on){const b=lastRed,h=LT.age/3600,sp=1+.9*h**.85,p=[1e9,1e9],q=[-1e9,-1e9],x0=dom.x,z0=dom.z,sv=FO.wv;FO.wv=[LT.x,LT.z];for(let i=0;i<=16;i++){const w=windY(b.y1*i/16);p[0]=Math.min(p[0],x0+(b.x0-x0)*sp+w[0]);q[0]=Math.max(q[0],x0+(b.x1-x0)*sp+w[0]);p[1]=Math.min(p[1],z0+(b.z0-z0)*sp+w[1]);q[1]=Math.max(q[1],z0+(b.z1-z0)*sp+w[1])}FO.wv=sv;
       const c=dt>1e-6?[(LT.x-LT.px)/dt,(LT.z-LT.pz)/dt]:[0,0];LT.px=LT.x;LT.pz=LT.z;
-      u.set([1,sp,Math.exp(-((LT.age/8200)**1.7)),Math.min(LT.age/10500,1), LT.x,LT.z,...c, p[0],Math.max(b.y0-dom.L/N*8,0),p[1],0, q[0],b.y1+dom.L/N*8,q[1],0],o+20)}else u.set([0,1,1,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],o+20)}
+      u.set([1,sp,Math.exp(-((LT.age/11500)**2)),Math.min(LT.age/14000,1), LT.x,LT.z,...c, p[0],Math.max(b.y0-dom.L/N*8,0),p[1],0, q[0],b.y1+dom.L/N*8,q[1],0],o+20)}else u.set([0,1,1,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],o+20)}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*20+51]=late()?0:Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
 // light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
 const SHL=[0,0,0];
 function shadowCams(u,sd){
   const c=last.c,o=132+MAXD*20,nr=near(),p=c.p,f=c.f;SHL.fill(0);u.fill(0,o,o+52);
   if(S.env!==1&&!(S.env===4&&nr))return;
-  const put=(i,d,q,r,bias)=>{const a=V.norm(V.cross(Math.abs(d[1])>.95?[1,0,0]:[0,1,0],d)),b=V.cross(d,a),tx=2*r/2048,x=Math.round(V.dot(a,q)/tx)*tx,y=Math.round(V.dot(b,q)/tx)*tx,Z=12000;
-    u.set([a[0]/r,b[0]/r,-d[0]/Z,0,a[1]/r,b[1]/r,-d[1]/Z,0,a[2]/r,b[2]/r,-d[2]/Z,0,-x/r,-y/r,.5+V.dot(d,q)/Z,1],o+i*16);u[o+48+i]=bias;SHL[i]=1};
+  const put=(i,d,q,r,bias)=>{const a=V.norm(V.cross(Math.abs(d[1])>.95?[1,0,0]:[0,1,0],d)),b=V.cross(d,a),tx=2*r/2048,x=Math.round(V.dot(a,q)/tx)*tx,y=Math.round(V.dot(b,q)/tx)*tx,Z=Math.max(12000,2.4*r/Math.max(d[1],.06)); // deep enough for a low sun raking across the whole square
+    u.set([a[0]/r,b[0]/r,-d[0]/Z,0,a[1]/r,b[1]/r,-d[1]/Z,0,a[2]/r,b[2]/r,-d[2]/Z,0,-x/r,-y/r,.5+V.dot(d,q)/Z,1],o+i*16);u[o+48+i]=bias*12000/Z;SHL[i]=1};
   const fl=V.norm([f[0],0,f[2]]),at=k=>[p[0]+fl[0]*k,0,p[2]+fl[2]*k],gy=groundY(p[0],p[2]),H=p[1]-gy,forest=S.env===4;
   if(sd[1]>.02){
     if(nr){const r=clamp(H*1.2,forest?60:75,260);put(0,sd,V.add(at(r*.7),[0,gy,0]),r,.08+r*.0012)}
@@ -1877,18 +1907,18 @@ function recenter(){if(S.cam==='orbit'){cam.gzoom=1;cam.gpan=[0,0,0];S.follow=tr
 function camera(dt){
   const D=S.dets[0],b=lastRed,ez=r=>1-Math.exp(-dt*r),k=ez(1.2),e=ez(14);
   if(S.follow||!D){
-    let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);if(S.cam==='orbit'&&D&&b&&late())want=Math.min(want+Math.hypot(...ltC())*1.05,420e3);
+    let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);if(S.cam==='orbit'&&D&&b&&late())want=Math.min(want+Math.hypot(...ltC())*1.9,480e3);
     cam.scale+=(want-cam.scale)*k;
     const ty=D?Math.max(b?b.y1*.46:0,Math.max(D.h,0)*.8):Math.max(S.h,0)*.6+S.dist*35;cam.ty+=(ty-cam.ty)*k;
-    if(b&&late()){const c=ltC(),q=.42*Math.exp(-((LT.age/9000)**4));cam.tx+=(dom.x+c[0]*q-cam.tx)*k;cam.tz+=(dom.z+c[1]*q-cam.tz)*k}else if(b){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}}
+    if(b&&late()){const c=ltC(),q=.5*Math.exp(-((LT.age/25000)**6));cam.tx+=(dom.x+c[0]*q-cam.tx)*k;cam.tz+=(dom.z+c[1]*q-cam.tz)*k}else if(b){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}}
   const ax=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0),az=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),ay=(K.KeyE?1:0)-(K.KeyQ?1:0),fast=K.ShiftLeft||K.ShiftRight?5:K.ControlLeft?.2:1;
   let p,f;
   if(S.cam==='orbit'){
     const r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)],q=[-Math.sin(cam.yaw),0,-Math.cos(cam.yaw)],sp=cam.scale*cam.gzoom*.7*fast*dt;
     if(ax||az||ay)cam.gpan=V.add(cam.gpan,V.add(V.add(V.mul(r,ax*sp),V.mul(q,az*sp)),[0,ay*sp,0]));
     cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.zoom+=(cam.gzoom-cam.zoom)*ez(9);cam.pan=cam.pan.map((x,i)=>x+(cam.gpan[i]-x)*e);
-    const d=cam.scale*cam.zoom,cp=Math.cos(cam.pitch),tg=V.add([cam.tx,cam.ty,cam.tz],cam.pan);
-    p=[tg[0]+Math.sin(cam.yaw)*cp*d,cam.ty*.35+cam.pan[1]+Math.sin(cam.pitch)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];
+    const pt=cam.pitch+(late()&&S.follow?.15*sstep(0,2400,LT.age)*sstep(.5,.1,cam.pitch):0),d=cam.scale*cam.zoom,cp=Math.cos(pt),tg=V.add([cam.tx,cam.ty,cam.tz],cam.pan);
+    p=[tg[0]+Math.sin(cam.yaw)*cp*d,cam.ty*.35+cam.pan[1]+Math.sin(pt)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];
     p[1]=Math.max(p[1],groundY(p[0],p[2])+(S.env===1?40:S.env===4?45:4));
     // never park the view inside a closed cloud deck: ease to just under it or just over it
     {const s=skyNow(),a=s[1]-130,b=s[1]+s[2]+130,y=p[1],g=s[3]>1&&S.follow&&y>a&&y<b?(y<(a+b)/2+(cam.av>0?-200:200)?a-y:b-y):0;cam.av=(cam.av||0)+(g-(cam.av||0))*ez(2.5);p[1]+=cam.av}
@@ -1924,7 +1954,7 @@ function camera(dt){
 /* ---------- frame ---------- */
 let hs=0;
 function render(dtR){
-  last.dtR=dtR;resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;if(late())LT.age=Math.min(eT()-LATE,LT.age+Math.min(dtR,.1)*350);writeU(ds);
+  last.dtR=dtR;resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;if(late()){const a=Math.min(eT()-LATE,LT.age+Math.min(dtR,.1)*260)-LT.age,w=wind2();LT.age+=a;LT.x+=w[0]*a;LT.z+=w[1]*a}writeU(ds);
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
   SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*20+i*16,132+MAXD*20+i*16+16),0);dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
@@ -2248,28 +2278,39 @@ const COMP=['east','southeast','south','southwest','west','northwest','north','n
 const SPD=[.01,.02,.05,.1,.25,.5,1,2,5,10,20,50,100,200,500,1000,2000,5000,20000,100000];
 function stepSpeed(d){const c=S.speed==='auto'?Math.max(rate,.01):+S.speed;S.speed=d>0?SPD.find(x=>x>c*1.02)??100000:[...SPD].reverse().find(x=>x<c*.98)??.01;sync()}
 const HELP={orbit:'Drag to turn, right-drag to pan, wheel to zoom, WASD and Q/E to move the pivot.',ground:'Drag to look, WASD to walk, wheel to zoom the lens, right-click to lock the mouse.',fly:'Drag to look, WASD and Q/E to fly, Shift faster, Ctrl slower, wheel sets speed, right-click to lock the mouse.'};
-const SL={W:{get:()=>Math.log10(S.W),set:v=>S.W=10**v,f:()=>fW(S.W)},h:{get:()=>h2s(S.h),set:v=>S.h=s2h(v),f:()=>fH(S.h)},num:{f:()=>S.num},spread:{f:()=>fD(S.spread)},tod:{f:()=>fT(S.tod)},rh:{f:()=>Math.round(S.rh*100)+'%'},wind:{f:()=>Math.round(S.wind)+' m/s'},wdir:{f:()=>'to the '+COMP[Math.round(S.wdir/45)%8]},fu:{set:v=>{const b=S.W/(1+S.fu*JACKET[S.jk].u);S.fu=v;S.W=Math.min(b*(1+v*JACKET[S.jk].u),1e5)},f:()=>Math.round(S.fu*100)+'%'},dist:{get:()=>Math.log10(S.dist),set:v=>S.dist=10**v,f:()=>fD(S.dist*1000)},fov:{get:()=>FOV[S.cam],set:v=>FOV[S.cam]=v,f:()=>Math.round(FOV[S.cam])+'°'},spd:{get:()=>Math.log10(S.speed==='auto'?Math.max(rate,.01):+S.speed),set:v=>S.speed=+(10**v).toPrecision(2),f:()=>S.speed==='auto'?'Auto':fS(+S.speed)},ev:{f:()=>(S.ev>0?'+':'')+S.ev.toFixed(1)+' EV'},rs:{f:()=>Math.round(S.rs*100)+'%'}};
+const SL={W:{get:()=>Math.log10(S.W),set:v=>S.W=10**v,f:()=>fW(S.W)},h:{get:()=>h2s(S.h),set:v=>S.h=s2h(v),f:()=>fH(S.h)},num:{f:()=>S.num},spread:{f:()=>fD(S.spread)},tod:{f:()=>fT(S.tod)},rh:{f:()=>Math.round(S.rh*100)+'%'},wind:{f:()=>Math.round(S.wind)+' m/s'},wdir:{f:()=>'to the '+COMP[Math.round(S.wdir/45)%8]},fu:{set:v=>{const b=S.W/(1+S.fu*JACKET[S.jk].u);S.fu=v;S.W=Math.min(b*(1+v*JACKET[S.jk].u),1e5)},f:()=>Math.round(S.fu*100)+'%'},dist:{get:()=>Math.log10(S.dist),set:v=>S.dist=10**v,f:()=>fD(S.dist*1000)},fov:{get:()=>FOV[S.cam],set:v=>FOV[S.cam]=v,f:()=>Math.round(FOV[S.cam])+'°'},spd:{get:()=>Math.log10(S.speed==='auto'?Math.max(rate,.01):+S.speed),set:v=>S.speed=+(10**v).toPrecision(2),f:()=>fS(S.speed==='auto'?Math.max(S.dets.length?rate:1,.01):+S.speed)},ev:{f:()=>(S.ev>0?'+':'')+S.ev.toFixed(1)+' EV'},rs:{f:()=>Math.round(S.rs*100)+'%'}};
 function sync(){for(const k in SL){const e=$('#'+k),s=SL[k];e.value=s.get?s.get():S[k];$('#o-'+k).textContent=s.f()}
   document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',String(S[b.dataset.k])===b.dataset.v));
-  $('#l-spread').hidden=S.num<2;{const m=makeup(),j=JACKET[S.jk];for(const k of['fi','fu','ja']){$('#b-'+k).style.flex=m[k]/S.W+' 0 0';$('#b-'+k).hidden=!m[k];$('#m-'+k).textContent=m[k]?fW(m[k]):'0'}$('#o-jk').textContent=j.n;$('#m-n').textContent=(S.fu||S.jk==='lead'?j.t:'Needs fusion to do much. '+j.t)+(S.h>0&&S.h>fireballR(S.W,S.h)*.9?' At this height little of it falls nearby.':'');$('#o-shel').textContent=S.shel==='out'?'':'cuts dose '+SHEL[S.shel][1]+'×';$('#f-r0').textContent='Reach of 1 R/h';}
-  $('#lg').innerHTML=[['0.1',-1],['1',0],['10',1],['100',2],['1000',3]].map(([t,l])=>`<span style="--c:rgb(${foCol(l)})">${S.map==='rate'?t:['1','10','100','1000','10k'][l+1]}</span>`).join('')+`<small style="grid-column:1/-1;color:var(--dim)">${S.map==='rate'?'R per hour, and up':'R in total, and up'}</small>`;FO.dirty=true;foT1=0;$('#help').textContent=HELP[S.cam];$('#center').textContent=S.cam==='orbit'?'Follow cloud':'Aim at cloud';$('#center').setAttribute('aria-pressed',S.cam==='orbit'?S.follow:cam.aim);last.sun=null;}
+  $('#l-spread').hidden=S.num<2;{const m=makeup(),j=JACKET[S.jk];for(const k of['fi','fu','ja']){$('#b-'+k).style.flex=m[k]/S.W+' 0 0';$('#b-'+k).hidden=!m[k];$('#m-'+k).textContent=m[k]?fW(m[k]):'0'}$('#o-jk').textContent=j.n;$('#m-n').textContent=(S.fu||S.jk==='lead'?j.t:'Needs fusion to do much. '+j.t)+(S.h>0&&S.h>fireballR(S.W,S.h)*.9?' At this height little of it falls nearby.':'');$('#o-shel').textContent=S.shel==='out'?'No protection.':'Cuts the dose to 1/'+SHEL[S.shel][1]+'.';$('#hob-sub').textContent=S.env===2?'Under water':'Buried';
+    document.querySelectorAll('[data-hob]').forEach(b=>b.setAttribute('aria-pressed',Math.abs(S.h-HOB[b.dataset.hob]())<.02*Math.max(Math.abs(S.h),1)));document.querySelectorAll('#pre button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===curPre));}
+  $('#lg').innerHTML=[['0.1',-1],['1',0],['10',1],['100',2],['1000',3]].map(([t,l])=>`<span style="--c:rgb(${foCol(l)})">${S.map==='rate'?t:['1','10','100','1000','10k'][l+1]}</span>`).join('')+`<small>${S.map==='rate'?'R per hour, and up':'R in total, and up'}</small>`;FO.dirty=true;foT1=0;$('#help').textContent=HELP[S.cam];$('#center').textContent=S.cam==='orbit'?'Follow':'Aim';$('#center').title=S.cam==='orbit'?'Keep the cloud in view':'Keep aiming at the cloud';$('#center').setAttribute('aria-pressed',S.cam==='orbit'?S.follow:cam.aim);last.sun=null;}
 for(const k in SL)$('#'+k).addEventListener('input',e=>{const v=+e.target.value;SL[k].set?SL[k].set(v):S[k]=v;if(k==='rs')save();sync()});
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;let v=b.dataset.v;if(v==='true')v=!S[k];else if(k==='env')v=+v;
   if(k==='jk'){const b=S.W/(1+S.fu*JACKET[S.jk].u);S.jk=v;S.W=Math.min(b*(1+S.fu*JACKET[v].u),1e5);sync();return}
   if(k==='cam'){setCam(v);sync();return}
   S[k]=v;if(k==='q'){save();reset();dyn=1}if(k==='env')reset();if(b.dataset.v==='true')b.setAttribute('aria-pressed',S[k]);sync()});
-const ps=$('#pre');PRE.forEach((p,i)=>ps.add(new Option(p.n,i)));
-function preset(i){const p=PRE[i];Object.assign(S,{W:p.W,h:p.h,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin'});const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:p.h>0?p.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;Object.assign(FOV,{orbit:46,ground:68,fly:60});ps.value=i;reset();sync()}
-ps.onchange=()=>preset(+ps.value);
-$('#go').onclick=()=>{if(S.dets.length)reset();detonate()};$('#rst').onclick=reset;$('#pause').onclick=()=>{S.paused=!S.paused;$('#pause').textContent=S.paused?'Resume':'Pause'};
-$('#fold').onclick=()=>{const p=document.body.classList.toggle('min');$('#fold').setAttribute('aria-expanded',!p)};
+// burst heights as people think of them. Airburst is the height that spreads 5 psi furthest
+const HOB={sub:()=>S.env===2?-10*Math.cbrt(S.W):-40*Math.cbrt(S.W),surf:()=>2,air:()=>200*Math.cbrt(S.W),high:()=>6e4};
+document.querySelectorAll('[data-hob]').forEach(b=>b.onclick=()=>{S.h=HOB[b.dataset.hob]();sync()});
+let curPre=0;
+const GROUPS=[['Tests',[0,4,5,6,10]],['City',[1,2,3,15,11]],['Forest and snow',[9,8,16,7]],['Weather',[13,14]],['Unusual weapons',[17,18,12]]];
+$('#pre').innerHTML=GROUPS.map(([n,l])=>`<h3>${n}</h3>`+l.map(i=>`<button data-i="${i}">${PRE[i].n}<span>${PRE[i].num?PRE[i].num+' × ':''}${fW(PRE[i].W)}</span></button>`).join('')).join('');
+$('#pre').onclick=e=>{const b=e.target.closest('button');if(b)preset(+b.dataset.i)};
+function preset(i){const p=PRE[i];Object.assign(S,{W:p.W,h:p.h,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin'});const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:p.h>0?p.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;Object.assign(FOV,{orbit:46,ground:68,fly:60});curPre=i;reset();sync()}
+// one drawer at a time, beside the rail. Setting up is over once it goes off, so those drawers get out of the way
+let open=null;
+function show(s){open=s;document.body.classList.toggle('open',!!s);$('#draw').hidden=!s;document.querySelectorAll('#draw section').forEach(e=>e.classList.toggle('show',e.id==='s-'+s));document.querySelectorAll('#rail button').forEach(b=>b.setAttribute('aria-expanded',b.dataset.s===s));if(s){$('#draw').scrollTop=0;foT1=0}}
+document.querySelectorAll('#rail button').forEach(b=>b.onclick=()=>show(open===b.dataset.s?null:b.dataset.s));
+const setPause=p=>{S.paused=p;$('#pp').setAttribute('d',p?'M4 3l13 7-13 7z':'M4 3h4v14H4zM12 3h4v14h-4z');$('#pause').setAttribute('aria-label',p?'Resume':'Pause')};
+$('#go').onclick=()=>{if(S.dets.length)reset();setPause(false);if(open!=='fo'&&open!=='view')show(null);detonate()};$('#rst').onclick=()=>{setPause(false);reset()};$('#pause').onclick=()=>setPause(!S.paused);
+$('#slow').onclick=()=>stepSpeed(-1);$('#fast').onclick=()=>stepSpeed(1);
 for(const k in SL)if(k==='dist')$('#dist').addEventListener('input',()=>{if(S.cam==='ground')cam.gp=spot(Math.atan2(cam.gp[0],cam.gp[1]))});
 $('#center').onclick=()=>{if(S.cam==='orbit'&&S.follow&&cam.gzoom===1&&!V.len(cam.gpan))S.follow=false;else if(S.cam!=='orbit'&&cam.aim)cam.aim=false;else recenter();sync()};
-$('#step').onclick=()=>{S.paused=true;$('#pause').textContent='Resume';stepOnce=true};
+$('#step').onclick=()=>{setPause(true);stepOnce=true};
 addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.metaKey||(e.ctrlKey&&!K.ControlLeft))return;
   const range=e.target.type==='range';if(range&&e.code.startsWith('Arrow'))return;K[e.code]=1;
   if(e.ctrlKey||e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();if(e.code==='Period'&&!e.ctrlKey)$('#step').click();if(e.repeat||e.ctrlKey)return;
-  const c={Space:()=>$('#go').click(),KeyR:reset,KeyP:()=>$('#pause').click(),KeyH:()=>document.body.classList.toggle('bare'),KeyF:()=>{recenter();sync()},KeyN:()=>{S.siren=!S.siren;sync()},KeyB:()=>dropAt(...(document.pointerLockElement?[cv.clientWidth/2,cv.clientHeight/2]:mouse)),BracketLeft:()=>stepSpeed(-1),BracketRight:()=>stepSpeed(1)}[e.code];
+  const c={Space:()=>$('#go').click(),KeyR:()=>$('#rst').click(),Escape:()=>show(null),KeyP:()=>$('#pause').click(),KeyH:()=>document.body.classList.toggle('bare'),KeyF:()=>{recenter();sync()},KeyN:()=>{S.siren=!S.siren;sync()},KeyB:()=>dropAt(...(document.pointerLockElement?[cv.clientWidth/2,cv.clientHeight/2]:mouse)),BracketLeft:()=>stepSpeed(-1),BracketRight:()=>stepSpeed(1)}[e.code];
   if(c)c();else if(/^Digit[123]$/.test(e.code)){setCam(['orbit','ground','fly'][e.code[5]-1]);sync()}});
 addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});
 const pts=new Map();let pinch=0,mouse=[0,0];
@@ -2286,13 +2327,23 @@ cv.oncontextmenu=e=>{e.preventDefault();if(S.cam==='orbit')return;if(document.po
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY,-240,240)*.0012))},{passive:false});
 function dropAt(sx,sy){const c=last.c;if(!c)return;const x=sx/cv.clientWidth*2-1,y=1-sy/cv.clientHeight*2,d=V.add(c.f,V.add(V.mul(c.r,x),V.mul(c.u,y)));if(d[1]>=-1e-4)return;const t=-c.p[1]/d[1],p=V.add(c.p,V.mul(d,t));if(Math.hypot(p[0],p[2])<2e5){audioInit();drop(p[0],p[2])}}
 cv.ondblclick=e=>{if(!document.pointerLockElement)dropAt(e.clientX,e.clientY)};
-function hud(){const D=S.dets[0];document.body.classList.toggle('live',!!D);if(!D){$('#hud').hidden=true;return}$('#hud').hidden=false;
-  const t=S.t,c=last.c?.p||[0,0,0];let dp=0,arr=1e9;for(const D of S.dets){const d=Math.hypot(c[0]-D.x,c[1]-D.h,c[2]-D.z);dp=Math.max(dp,tabAt(D.T,d,1));arr=Math.min(arr,tabAt(D.T,d,0)-D.t)}
-  $('#h-t').textContent=t<60?t.toFixed(t<10?2:1)+' s':fClock(t);{const r=FO.rate,d=FO.prompt+FO.dose,s=t>60&&FO.n;$('#h-n').textContent=fR(FO.prompt)+' R';for(const k of['g','g0','d','d0'])$('#h-'+k).hidden=!s&&!(k[0]==='d'&&d>1);$('#h-g').textContent=(r<.001?'none':fR(r)+' R/h')+(FO.arr?', arrived at '+fClock(FO.arr):'');$('#h-d').textContent=fR(d)+' R, '+harm(d);
-    const f=$('#fo');f.hidden=!s;if(s&&FO.stat){const q=x=>x<10?x.toFixed(1):Math.round(x).toLocaleString('en');$('#f-a').textContent=q(FO.stat.a)+' km²';$('#f-r').textContent=FO.stat.far?fD(FO.stat.far):'none';let g=0;for(let i=0;i<FO.n;i++)g+=1-FO.on[i];$('#f-g').textContent=Math.round(g/FN*100)+'%'}}
-  $('#h-top').textContent=top&&eT()<LATE+900?fD(top):'–';$('#h-r').textContent=fD(frontR(D.T,D.t));$('#h-p').textContent=(dp*14.7).toFixed(dp<.07?2:1)+' psi';$('#h-a').textContent=arr>0?'in '+arr.toFixed(arr<10?1:0)+' s':'passed';
-  const want=speedNow();const q=OB.q;$('#h-q').textContent=(q<10?q.toFixed(1):Math.round(q))+' cal/cm²'+(q>=8?', 3rd degree burns':q>=5?', 2nd degree burns':q>=2?', 1st degree burns':'');$('#h-w').textContent=Math.round(OB.wind*2.237)+' mph';$('#h-s').textContent=S.paused?'Paused':fS(Math.max(rate,.001))+(rate<want*.8?' of '+fS(want):'');$('#h-v').hidden=$('#h-v0').hidden=S.cam!=='fly';$('#h-v').textContent=fD(V.len(cam.vel))+'/s, '+fS(S.fly);$('#h-f').textContent=Math.round(1000/ema)+' fps';}
+// what a pressure, in psi, does to a town
+const wreck=p=>p<.15?'':p<1?'windows break':p<3?'houses damaged':p<5?'houses collapse':p<15?'most buildings fall':'nothing left standing';
+const val=(id,v,why)=>{const e=$(id),k=v+'|'+(why||'');if(e.dataset.v===k)return;e.dataset.v=k;e.textContent=v;if(why){const s=document.createElement('small');s.textContent=why;e.append(s)}};
+function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#hud').hidden=!has;$('#h-f').textContent=Math.round(1000/ema)+' fps at '+R.w+' × '+R.h;
+  $('#h-t').textContent=S.paused&&has?'Paused':t<60?t.toFixed(t<10?2:1)+' s':fClock(t);if(S.speed==='auto'){const v=has?Math.max(rate,.01):1;$('#o-spd').textContent=fS(v);$('#spd').value=Math.log10(v)}else{const w=+S.speed;$('#o-spd').textContent=has&&rate<w*.8&&!S.paused?fS(Math.max(rate,.01))+' of '+fS(w):fS(w)}
+  const s=has&&eT()>60&&FO.n>0||FO.ep.length>1;$('#f-d').hidden=!s;$('#rail [data-s=fo]').classList.toggle('on',s&&open!=='fo');$('#f-n').textContent=s?'Click the map to stand there.':has?'The first grains land about two minutes after the burst.':'Detonate something first. Bursts at the surface make the most fallout.';
+  if(!has)return;
+  const c=last.c?.p||[0,0,0];let dp=0,arr=1e9;for(const D of S.dets){const d=Math.hypot(c[0]-D.x,c[1]-D.h,c[2]-D.z);dp=Math.max(dp,tabAt(D.T,d,1));arr=Math.min(arr,tabAt(D.T,d,0)-D.t)}
+  const q=OB.q,psi=dp*14.7,r=FO.rate,d=FO.prompt+FO.dose,w=Math.round(OB.wind*2.237),vis=(k,on)=>{$('#h-'+k).hidden=$('#h-'+k+'0').hidden=!on};
+  val('#h-a',arr>0?'in '+arr.toFixed(arr<10?1:0)+' s':'has passed');val('#h-p',psi.toFixed(dp<.07?2:1)+' psi',wreck(psi));
+  val('#h-q',(q<10?q.toFixed(1):Math.round(q))+' cal/cm²',q>=8?'3rd degree burns':q>=5?'2nd degree burns':q>=2?'1st degree burns':'');
+  vis('w',w>0);val('#h-w',w+' mph');vis('n',FO.prompt>=1);val('#h-n',fR(FO.prompt)+' R');
+  vis('g',s);val('#h-g',r<.001?'none':fR(r)+' R/h',FO.arr?'came at '+fClock(FO.arr):'');vis('d',s||d>1);val('#h-d',fR(d)+' R',d>=50?harm(d):'');
+  vis('v',S.cam==='fly');val('#h-v',fD(V.len(cam.vel))+'/s');
+  val('#h-top',!late()?top?fD(top):'–':LT.age<24000?fD(top)+', drifting':'gone');val('#h-r',fD(frontR(D.T,D.t)));
+  if(s&&FO.stat){const n=x=>x<10?x.toFixed(1):Math.round(x).toLocaleString('en');$('#f-a').textContent=n(FO.stat.a)+' km²';$('#f-r').textContent=FO.stat.far?fD(FO.stat.far):'none';let g=0;for(let i=0;i<FO.n;i++)g+=1-FO.on[i];$('#f-g').textContent=Math.round(g/FN*100)+'%'}}
 $('#map').onclick=e=>{const r=e.target.getBoundingClientRect();if(!FO.mc)return;const x=FO.mc[0]+((e.clientX-r.left)/r.width-.5)*mapW,z=FO.mc[1]+((e.clientY-r.top)/r.height-.5)*mapW;S.dist=clamp(Math.hypot(x,z)/1000,.1,300);setCam('ground');cam.gp=[x,z];sync()};
 function fail(m){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.textContent=m}
-(async()=>{try{await initGPU();camera(0.01);preset(0);$('#load').hidden=true;window.__ready=1;if(!window.__manual)requestAnimationFrame(loop)}catch(e){console.error(e);window.__fail=String(e);fail(String(e).includes('nogpu')?'This needs WebGPU. Open it in current Chrome or Edge on a PC with graphics acceleration turned on.':'Could not start the renderer: '+(e.message||e))}})();
+(async()=>{try{await initGPU();camera(0.01);preset(0);if(innerWidth>640)show('pre');$('#load').hidden=true;window.__ready=1;if(!window.__manual)requestAnimationFrame(loop)}catch(e){console.error(e);window.__fail=String(e);fail(String(e).includes('nogpu')?'This needs WebGPU. Open it in current Chrome or Edge on a PC with graphics acceleration turned on.':'Could not start the renderer: '+(e.message||e))}})();
 }</script></body></html>

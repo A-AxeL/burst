@@ -35,7 +35,7 @@ const R_SHAD=/*wgsl*/`
 @group(0) @binding(16) var smT:texture_depth_2d_array;
 @group(0) @binding(17) var smS:sampler_comparison;
 // shadow maps: 0 sun close by, 1 sun far, 2 the burst. 1 = lit
-fn smap(k:i32,p:vec3f,bias:f32,w:f32)->vec2f{let c=U.sm[k]*vec4f(p-vec3f(0,dot(p.xz,p.xz)/12.72e6,0),1.);let e=max(abs(c.x),abs(c.y));if(e>=.99){return vec2f(1.,0.);}
+fn smap(k:i32,p:vec3f,bias:f32,w:f32)->vec2f{let c=U.sm[k]*vec4f(p-vec3f(0,dot(p.xz,p.xz)/12.72e6,0),1.);let e=max(abs(c.x),abs(c.y));if(e>=.99||c.z>=.999||c.z<=0.){return vec2f(1.,0.);}
  let uv=vec2f(c.x*.5+.5,.5-c.y*.5);let t=w/2048.;let z=c.z-bias/12000.;var s=textureSampleCompareLevel(smT,smS,uv,k,z)*2.;
  s+=textureSampleCompareLevel(smT,smS,uv+vec2f(.95,.35)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(-.35,.95)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(-.95,-.35)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(.35,-.95)*t,k,z);
  s+=textureSampleCompareLevel(smT,smS,uv+vec2f(1.1,-1.2)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(-1.2,-1.1)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(1.2,1.1)*t,k,z)+textureSampleCompareLevel(smT,smS,uv+vec2f(-1.1,1.2)*t,k,z);
@@ -167,9 +167,11 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
  }else if(ty==2.){}
  else if(ty==3.){alb=mix(vec3f(.80,.84,.88),vec3f(.66,.72,.80),sat(a0.z*1.5-.4));alb*=.93+.12*(a1.z-.5)+.1*(a2.z-.5)+.08*a3.z;alb=mix(alb,vec3f(.14,.13,.13),smoothstep(.22,.5,slope+.1*(a1.x-.5)));}
  else{let fr=smoothstep(1.,14.,px);alb=mix(vec3f(.045,.075,.028),vec3f(.085,.11,.045),a1.x)*(.55+.9*a2.x)*mix(1.,1.75,fr);alb=mix(alb,vec3f(.15,.15,.075),fr*.55*smoothstep(.50,.66,a0.z*.6+a1.x*.4));let cp=nt(p/96.,.33).x*.5+nt(vec2f(p.x*.7+p.y*.7,p.y*.7-p.x*.7)/37.,.77).x*.5;alb*=mix(1.,.35+1.35*smoothstep(.30,.66,mix(.5,cp,lod(26.,px))),smoothstep(.15,1.,px));
-  let st=smoothstep(.42,.58,a1.z*.6+a2.z*.4);alb=mix(alb,alb*select(vec3f(.80,.86,.88),vec3f(1.20,1.10,.90),st>.5),.5*fr);alb=mix(alb,vec3f(.15,.17,.07),smoothstep(.62,.75,a0.x));alb=mix(alb,vec3f(.2,.19,.17),smoothstep(.3,.55,slope));}
+  let st=smoothstep(.42,.58,a1.z*.6+a2.z*.4);alb=mix(alb,alb*select(vec3f(.80,.86,.88),vec3f(1.20,1.10,.90),st>.5),.5*fr);alb=mix(alb,vec3f(.15,.17,.07),smoothstep(.62,.75,a0.x));alb=mix(alb,vec3f(.2,.19,.17),smoothstep(.3,.55,slope));
+  // from the edge of space a forest is nearly black-green
+  alb=mix(alb,vec3f(.050,.064,.040)*(.75+.5*a0.x),.85*smoothstep(25.,220.,px));}
  let a4=nt1(vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/3.7,.83,lod(.9,px));let a5=nt1(p/.83,.47,lod(.16,px));
- if(ty==1.&&plan<.5){let bb=(fract(p/110.+.5)-.5)*110.;let ee=min(abs(bb.x),abs(bb.y));let walk=smoothstep(9.95,10.05,ee)*smoothstep(13.05,12.95,ee);let f1=lod(2.,px);
+ if(ty==1.&&plan<.5&&dot(p,p)<5.2e7){let bb=(fract(p/110.+.5)-.5)*110.;let ee=min(abs(bb.x),abs(bb.y));let walk=smoothstep(9.95,10.05,ee)*smoothstep(13.05,12.95,ee);let f1=lod(2.,px);
   let jo=step(.97,max(fract(p.x/1.5),fract(p.y/1.5)));alb=mix(alb,vec3f(.30,.295,.28)*(1.-.35*jo*lod(.2,px)),walk*f1);alb*=1.-.6*f1*smoothstep(.12,.0,abs(ee-10.));
   let crk=smoothstep(.022,.0,abs(a4.z-.5))*lod(.3,px)*smoothstep(.52,.66,a2.z+.25*(a3.z-.5));alb*=1.-.32*crk*step(ee,10.);
   let am=max(abs(bb.x),abs(bb.y));let cr2=select(bb.x,bb.y,abs(bb.y)<abs(bb.x));let lnk=lod(1.5,px)*step(ee,9.);
@@ -460,7 +462,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(alt(p)-U.cl.y)/U.cl.z;if(h<=0.||h>=1.
     // where this gas was when the fluid was last solved
     vg=textureSampleLevel(vk,smpL,u0,0.).xyz;let pw=pl-vg*U.smp.w;if(late){vg=windP(p.y,U.lt2.zw);}let u=(pw-U.dom.xyz)/L;
     let s=vis(textureSampleLevel(ts,smpL,u,0.));let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
-    var l=bsp(u,U.sim.z*.5);l.z*=1.-.72*U.lt.w;l.x*=U.lt.z;l.y=mix(1.,l.y,U.lt.z);
+    var l=bsp(u,U.sim.z*.5);l.z*=1.-.60*U.lt.w;l.x*=U.lt.z;l.y=mix(1.,l.y,U.lt.z);
     let ed=smoothstep(.5,.43,length(u.xz-.5))*smoothstep(1.,.93,u.y)*smoothstep(-.001,.05,u.y+step(U.dom.y,1.));
     if(l.z*ed>.10){
      let n=nse(pw,u,1.);let dd=erB(l.z*ed,n.x,bt);
