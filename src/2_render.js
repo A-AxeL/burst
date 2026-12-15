@@ -73,7 +73,7 @@ const bR=vec3f(5.8e-6,13.5e-6,33.1e-6);const bO=vec3f(.45e-6,1.1e-6,.06e-6);
   let Tv=exp(-(bR*od.x+bM*1.1*od.y+bO*od.z));
   let ms=exp(-bR*s.x*.35)*smoothstep(-.12,.12,sun.y)*.07;
   L+=T*(bR*q.x*pR+bM*q.y*pM)+Tv*(bR*q.x+bM*q.y)*ms;}
- var c=L*U.sunD.w*vec3f(1.05,.95,1.02);
+ var c=L*U.sunD.w*vec3f(1.02,.99,1.);
  if(U.sunC0.w>.5){c+=vec3f(.0011,.0016,.0030)*(1.+1.5*exp(-abs(e)*5.));}
  textureStore(o,id.xy,vec4f(c,1));}`;
 W_R.fs=/*wgsl*/`@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32((i&1)*4)-1.,f32((i&2)*2)-1.,0.,1.);}`;
@@ -88,10 +88,10 @@ W_R.sky=W_R.fs+R_SKY+R_SHK+/*wgsl*/`
   let md=acos(clamp(mu,-1.,1.));c+=hi*smoothstep(.0052,.0047,md)*vec3f(.55,.53,.48)*(.6+.6*vn3(d*260.));c+=hi*.004*exp(-md*18.);
  }else{c+=hi*smoothstep(.99998,.99999,mu)*U.sunC0.xyz*900.;}
  // high thin cloud, swept clear by the shock
- let H=9500.;if(U.m1.z>0.&&d.y>.01&&U.cam.y<H){let t=(H-U.cam.y)/d.y;let p=U.cam.xyz+d*t;
+ let H=9500.;if(U.sunC1.w>0.&&d.y>.01&&U.cam.y<H){let t=(H-U.cam.y)/d.y;let p=U.cam.xyz+d*t;
   let w=textureSampleLevel(nz,smpR,vec3f(p.x/52000.,.3,p.z/30000.),0.).z;
   var k=textureSampleLevel(nz,smpR,vec3f(p.x/19000.+w*.9,.7,p.z/8200.+w*.5),0.).z*.65+textureSampleLevel(nz,smpR,vec3f(p.x/5200.+w,.1,p.z/2100.+w),0.).z*.35;
-  k=smoothstep(.62-.22*U.m1.z,.82,k)*exp(-t/90000.);
+  k=smoothstep(.62-.22*U.sunC1.w,.82,k)*exp(-t/90000.);
   for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];let s=shkAt(i,distance(p,D.p.xyz));let b=D.p.w-s.x;if(b>0.){k*=1.-sat(b*.5)*sat(s.y*9.);}}
   let lit=U.sunC1.xyz*(.05+.16*pow(sat(mu),6.)+.6*pow(sat(mu),90.))+U.amb.xyz*.5;c=mix(c,lit,k*.75);}
  return vec4f(min(c,vec3f(3e4)),1);}`;
@@ -161,7 +161,7 @@ fn lod(s:f32,px:f32)->f32{return smoothstep(.5,.12,px/s);}
   let E=U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh+U.amb.xyz*PI*(.5+.5*n.y)*(.6+.4*sh)+fireAt(i.p,n,.05);
   c=alb/PI*E+em;}
  if(U.m1.w>.5&&U.sim.w>.5){let L=array<vec2f,4>(vec2f(1.38,0.),vec2f(.345,.33),vec2f(.138,.66),vec2f(.069,1.));
-  for(var k=0;k<4;k++){let w=fwidth(mdp);let e=abs(mdp-L[k].x)/max(w,1e-6);c=mix(c,mix(vec3f(1.,.12,.05),vec3f(1.,.85,.3),L[k].y)*1.2/max(U.post.w,1e-5)*.35,smoothstep(1.8,.8,e)*.9);}}
+  for(var k=0;k<4;k++){let w=fwidth(mdp);let e=abs(mdp-L[k].x)/max(w,1e-6);c=mix(c,mix(vec3f(1.,.12,.05),vec3f(1.,.85,.3),L[k].y)*8.,smoothstep(1.8,.8,e)*.9);}}
  return vec4f(min(aerial(c,d,dist,i.p.y),vec3f(3e4)),1);}`;
 W_R.bld=R_SKY+R_FIRE+R_SHK+R_SHAD+/*wgsl*/`
 struct I{p:vec4f,s:vec4f};
@@ -259,7 +259,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);
     let dn=erode(b0*.55,n)*30.*U.dom.w*U.sim.z/(U.m0.w*Rd);r.d+=dn;r.alb+=dn*select(dustCol(),vec3f(.92),U.env.x==2.);}}
   if(D.b.w>0.){let dv=p-D.p.xyz;let dd=length(dv)/R;
    if(dd<.97&&p.y>0.){let s=p/(R*.55+400.);let n=textureSampleLevel(nz,smpR,s,0.).z;let hy=.55+.45*sin(p.y/(260.+.06*R)+n*7.);
-    let sh=smoothstep(.97,.92,dd)*smoothstep(.45,.80,dd);let dn=D.b.w*sh*sat((n-.38)*2.6+.45)*hy*exp(-max(p.y-2500.,0.)/2600.)*U.m1.y/R;r.d+=dn;r.alb+=dn*vec3f(.98);}}
+    let sh=smoothstep(.97,.92,dd)*smoothstep(.45,.80,dd);let dn=D.b.w*sh*sat((n-.38)*2.6+.45)*hy*exp(-max(p.y-2500.,0.)/2600.)*abs(U.m1.y)/R;r.d+=dn;r.alb+=dn*vec3f(.98);}}
   if(D.p.y>45e3){let dd=distance(p,D.p.xyz)/max(R,1.);let k=exp(-pow((dd-.93)/.05,2.))*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
  }
  if(r.d>0.){r.alb/=r.d;}return r;}
@@ -297,8 +297,9 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);
     st=max(h*.62,t*.0016);
     let s=vis(textureSampleLevel(ts,smpL,u,0.));let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
     let l=textureSampleLevel(lt,smpL,u,0.);
-    if(l.z>.10){
-     let n=nse(p,u,1.);let dd=erB(l.z,n.x,bt);
+    let ed=smoothstep(.5,.43,length(u.xz-.5))*smoothstep(1.,.93,u.y)*smoothstep(-.001,.05,u.y+step(U.dom.y,1.));
+    if(l.z*ed>.10){
+     let n=nse(p,u,1.);let dd=erB(l.z*ed,n.x,bt);
      if(dd>.001){dn=dd;
       od1=l.x;sv=l.y;gw=textureSampleLevel(gl,smpL,u,0.).xyz;
       let q=p+U.sunD.xyz*h*1.5;let uq=(q-U.dom.xyz)/L;let l2=textureSampleLevel(lt,smpL,uq,0.).z;

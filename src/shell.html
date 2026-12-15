@@ -26,12 +26,13 @@ button:hover,select:hover{background:#ffffff2b}:focus-visible{outline:2px solid 
 #h-t{font-size:44px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;font-stretch:78%}
 #hud dl{display:grid;grid-template-columns:auto auto;gap:1px 12px;margin:8px 0 0;justify-content:start}dt{color:#ddd9d0}dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}
 #load,#fail{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,80vw);text-align:center}#load b{display:block;height:3px;margin-top:10px;background:#ffffff26}#load i{display:block;height:100%;width:0;background:var(--hot)}#fail{background:#151412;padding:18px;border-radius:10px;font-size:16px}
+.five{display:grid;grid-template-columns:repeat(5,1fr)}.two{margin-top:4px}.five button{padding:0}
 .keys{color:var(--dim);font-size:13px;margin:14px 0 4px}
 .bare #panel,.bare #hud{display:none}
 @media(max-width:760px){#panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:56vh}#fold{display:block}#act{grid-template-columns:1fr auto auto auto}.min #body{display:none}#hud{top:8px;left:8px;bottom:auto}#h-t{font-size:30px}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="hud" hidden><div id="h-t"></div><dl><dt>Cloud top</dt><dd id="h-top"></dd><dt>Shock radius</dt><dd id="h-r"></dd><dt>Shock at camera</dt><dd id="h-a"></dd><dt>Peak at camera</dt><dd id="h-p"></dd><dt>Speed</dt><dd id="h-s"></dd><dt>Render</dt><dd id="h-f"></dd></dl></div>
+<div id="hud" hidden><div id="h-t"></div><dl><dt>Cloud top</dt><dd id="h-top"></dd><dt>Shock radius</dt><dd id="h-r"></dd><dt>Shock at camera</dt><dd id="h-a"></dd><dt>Peak at camera</dt><dd id="h-p"></dd><dt>Speed</dt><dd id="h-s"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd><dt>Render</dt><dd id="h-f"></dd></dl></div>
 <div id="panel"><div id="body">
 <select id="pre" aria-label="Scenario"></select>
 <h2>Weapon</h2>
@@ -44,18 +45,23 @@ button:hover,select:hover{background:#ffffff2b}:focus-visible{outline:2px solid 
 <label>Time of day<output id="o-tod"></output><input type="range" id="tod" min="0" max="24" step=".05"></label>
 <label>Humidity<output id="o-rh"></output><input type="range" id="rh" min="0" max="1" step=".01"></label>
 <label>Wind<output id="o-wind"></output><input type="range" id="wind" min="0" max="40" step=".5"></label>
+<h2>Speed</h2>
+<label>Time<output id="o-spd"></output><input type="range" id="spd" min="-2" max="2" step=".01"></label>
+<div class="seg five"><button data-k="speed" data-v="0.05">0.05×</button><button data-k="speed" data-v="0.1">0.1×</button><button data-k="speed" data-v="0.25">0.25×</button><button data-k="speed" data-v="0.5">0.5×</button><button data-k="speed" data-v="1">1×</button><button data-k="speed" data-v="2">2×</button><button data-k="speed" data-v="5">5×</button><button data-k="speed" data-v="10">10×</button><button data-k="speed" data-v="20">20×</button><button data-k="speed" data-v="50">50×</button></div>
+<div class="seg two"><button data-k="speed" data-v="auto">Auto</button><button id="step">Single step</button></div>
 <h2>Camera</h2>
 <div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button></div>
+<div class="seg two"><button id="center">Follow cloud</button></div>
 <label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-1" max="2.5" step=".01"></label>
+<label>Field of view<output id="o-fov"></output><input type="range" id="fov" min="4" max="100" step="1"></label>
 <label>Exposure<output id="o-ev"></output><input type="range" id="ev" min="-4" max="4" step=".1"></label>
-<h2>Speed</h2>
-<div class="seg"><button data-k="speed" data-v="0.1">0.1×</button><button data-k="speed" data-v="1">1×</button><button data-k="speed" data-v="auto">Auto</button><button data-k="speed" data-v="5">5×</button><button data-k="speed" data-v="20">20×</button></div>
+<p class="keys" id="help"></p>
 <h2>Quality</h2>
 <div class="seg"><button data-k="q" data-v="Low">Low</button><button data-k="q" data-v="Medium">Medium</button><button data-k="q" data-v="High">High</button><button data-k="q" data-v="Ultra">Ultra</button></div>
 <label>Resolution<output id="o-rs"></output><input type="range" id="rs" min=".4" max="1" step=".05"></label>
 <h2>Options</h2>
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button></div>
-<p class="keys">Space detonate, R reset, P pause, H hide. Double-click the ground to drop another. Fly: WASD, Q, E, Shift.<br>Burst v__VERSION__</p>
+<p class="keys">Space detonate, R reset, P pause, . single step, [ ] speed, 1 2 3 camera, F follow or aim at the cloud, B or double-click to drop a bomb, H hide.<br>Burst v__VERSION__</p>
 </div><div id="act"><button id="go">Detonate</button><button id="pause">Pause</button><button id="rst">Reset</button><button id="fold" aria-expanded="true">Panel</button></div></div>
 <div id="load">Compiling shaders<b><i></i></b></div><div id="fail" hidden></div>
 <script>

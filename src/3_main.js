@@ -46,16 +46,18 @@ const PRE=[
  {n:'20 ton tactical',W:.02,h:4,env:0,tod:13,rh:.3,wind:3,cam:'ground',d:.45},
 ];
 const QUAL={Low:{N:96,v:.4,st:110},Medium:{N:128,v:.5,st:150},High:{N:160,v:.5,st:200},Ultra:{N:224,v:.66,st:280}};
-const S={W:21,h:30,env:0,tod:7.6,rh:.35,wind:6,num:1,spread:3000,speed:'auto',paused:false,cam:'orbit',dist:9,rings:false,sound:true,q:'High',rs:1,ev:0,
+const S={W:21,h:30,env:0,tod:7.6,rh:.35,wind:6,num:1,spread:3000,speed:'auto',paused:false,follow:true,fly:1,cam:'orbit',dist:9,rings:false,sound:true,q:'High',rs:1,ev:0,
  dets:[],queue:[],t:0,cirrus:.35};
-const cam={yaw:.6,pitch:.07,zoom:1,ox:0,oy:0,p:[0,50,9000],fy:0,fp:0,eye:2,scale:9000,ty:800,tx:0,tz:0,shake:0};
+const FOV={orbit:46,ground:68,fly:60};
+// yaw/pitch/zoom/pan drive orbit, fy/fp drive ground and fly; g* are the goals the view eases toward
+const cam={yaw:.6,pitch:.07,zoom:1,pan:[0,0,0],gyaw:.6,gpitch:.07,gzoom:1,gpan:[0,0,0],fy:0,fp:0,gfy:0,gfp:0,aim:true,p:[0,50,9000],vel:[0,0,0],gp:[0,0],fov:46,scale:9000,ty:800,tx:0,tz:0,shake:0,bl:0,bp:[0,0,0],bf:[0,0,1]};
 try{const s=JSON.parse(localStorage.getItem('burst')||'{}');if(QUAL[s.q])S.q=s.q;if(s.rs)S.rs=clamp(+s.rs,.4,1)}catch{}
 const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const save=()=>{try{localStorage.setItem('burst',JSON.stringify({q:S.q,rs:S.rs}))}catch{}};
 
 /* ---------- gpu ---------- */
 let dev,ctx,fmt,G={},N=160,cv=$('#c');
-const ubuf=new Float32Array(4*(28+MAXD*5));
+const ubuf=new Float32Array(4*(29+MAXD*5));
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
 function mod(code,label){return dev.createShaderModule({code:W_COMMON+code,label});}
@@ -145,7 +147,7 @@ function drop(x,z,W=S.W,h=S.h){
   if(S.dets.length>=MAXD)S.dets.shift();
   const D=makeDet(W,x,z,h),first=!S.dets.length;S.dets.push(D);
   const R=D.type>1?Math.max(D.Rc*.95,D.H*.16):D.Rf;
-  let y0=0;if(first){if(h>6*R)y0=h-3.2*R;dom.x=x;dom.z=z;dom.y=y0;dom.L=Math.max(7.5*R,(D.type>1?D.H*1.4:0),h+4*R-y0);if(S.queue.length){const q=S.queue,b=k=>[Math.min(x,...q.map(p=>p[k])),Math.max(x,...q.map(p=>p[k]))],u=b('x'),v=b('z');dom.x=(u[0]+u[1])/2;dom.z=(v[0]+v[1])/2;dom.L=Math.max(dom.L,u[1]-u[0]+6.5*R,v[1]-v[0]+6.5*R)}Object.assign(dom,{ox:dom.x,oz:dom.z,oy:dom.y,oL:dom.L});phi=.5;fA=fB=4.6/dom.L;rA=rB=1;}
+  let y0=0;if(first){if(h>6*R)y0=h-3.2*R;dom.x=x;dom.z=z;dom.y=y0;dom.L=Math.max((window.__LR??7.5)*R,(D.type>1?D.H*1.4:0),window.__LR?0:h+4*R-y0);if(S.queue.length){const q=S.queue,b=k=>[Math.min(x,...q.map(p=>p[k])),Math.max(x,...q.map(p=>p[k]))],u=b('x'),v=b('z');dom.x=(u[0]+u[1])/2;dom.z=(v[0]+v[1])/2;dom.L=Math.max(dom.L,u[1]-u[0]+6.5*R,v[1]-v[0]+6.5*R)}Object.assign(dom,{ox:dom.x,oz:dom.z,oy:dom.y,oL:dom.L});phi=.5;fA=fB=4.6/dom.L;rA=rB=1;}
   else{const a=Math.min(dom.x-dom.L/2,x-3*R),b=Math.max(dom.x+dom.L/2,x+3*R),c=Math.min(dom.z-dom.L/2,z-3*R),d=Math.max(dom.z+dom.L/2,z+3*R);dom.L=Math.max(b-a,d-c,h+4*R-dom.y,dom.L);dom.x=(a+b)/2;dom.z=(c+d)/2;if(h-3*R<dom.y)dom.y=Math.max(0,h-3*R);}
   const buf=new Float32Array(MAXD*128);S.dets.forEach((D,i)=>buf.set(D.T,i*128));dev.queue.writeBuffer(G.shk,0,buf);}
 function detonate(){audioInit();const n=S.num;if(n===1)return drop(0,0);
@@ -155,8 +157,8 @@ function pump(){while(S.queue.length&&S.queue[0].t<=S.t+1e-6){const q=S.queue.sh
 function speedNow(){if(S.speed!=='auto')return+S.speed;const D=S.dets[0];if(!D)return 1;const k=Math.sqrt(D.Rf/300),t=S.dets[S.dets.length-1].t;return clamp(.35+t/(5.5*Math.max(k,.5)**.6),.35,26*Math.max(k,.35))}
 function domStep(dt){
   Object.assign(dom,{ox:dom.gx??dom.x,oz:dom.gz??dom.z,oy:dom.gy??dom.y,oL:dom.gL??dom.L});
-  if(lastRed){const b=lastRed,w=Math.max(b.x1-b.x0,b.z1-b.z0),need=Math.max((b.y1-dom.y)*1.16,w*1.2);
-    if(need>dom.L)dom.L*=1+clamp((need/dom.L-1)*.2,0,.02);
+  if(lastRed){const b=lastRed,w=Math.max(b.x1-b.x0,b.z1-b.z0),low=S.dets.some(D=>D.type>1),ahead=umax*dt*8,need=Math.max((b.y1-dom.y+ahead)*1.14,(w+2*ahead)*(low?1.34:1.22));
+    if(need>dom.L)dom.L*=1+clamp((need/dom.L-1)*.3,0,.05);
     const k=.04,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;dom.x+=clamp((cx-dom.x)*k,-dom.L*.004,dom.L*.004);dom.z+=clamp((cz-dom.z)*k,-dom.L*.004,dom.L*.004);
     if(dom.y>0){const ny=Math.max(0,b.y0-dom.L*.12);if(b.y0-dom.y>dom.L*.2)dom.y+=Math.min((ny-dom.y)*.03,dom.L*.004)}}
   Object.assign(dom,{gx:dom.x,gz:dom.z,gy:dom.y,gL:dom.L});}
@@ -184,7 +186,7 @@ function simStep(dt){
   dev.queue.submit([e.finish()]);sw=b;
   if(rb){rb.busy=true;const g=gen,n=N/8,d={x:dom.x-dom.L/2,y:dom.y,z:dom.z-dom.L/2,L:dom.L};rb.b.mapAsync(1).then(()=>{const r=new Uint32Array(rb.b.getMappedRange()).slice();rb.b.unmap();rb.busy=false;if(g!==gen)return;
     umax=Math.max(r[6]/16,4);const k=d.L/n;if(r[3]){if(!r[1]){r[0]=r[4]=n*.6;r[1]=r[5]=n*.6}lastRed={x0:d.x+(n-r[0])*k,x1:d.x+r[1]*k,y0:d.y+(n-r[2])*k,y1:d.y+r[3]*k,z0:d.z+(n-r[4])*k,z1:d.z+r[5]*k};top=lastRed.y1-k*.4}
-    const s=r[8];if(s>0){fire.p=[d.x+(r[9]*4/s+.5)*k,d.y+(r[10]*4/s+.5)*k,d.z+(r[11]*4/s+.5)*k];fire.I=s/16*k*k*.3}else fire.I=0;},()=>{rb.busy=false});}}
+    const s=r[8];if(s>0){fire.p=[d.x+(r[9]*4/s+.5)*k,d.y+(r[10]*4/s+.5)*k,d.z+(r[11]*4/s+.5)*k];fire.I=s/4*k*k*.3}else fire.I=0;},()=>{rb.busy=false});}}
 
 /* ---------- uniforms ---------- */
 let frame=0,pvp=new Float32Array(16),last={};
@@ -193,32 +195,69 @@ function writeU(dt){
   const set=(i,a,w)=>{u[i*4]=a[0];u[i*4+1]=a[1];u[i*4+2]=a[2];u[i*4+3]=w};
   u.set(c.vp,0);set(4,c.r,c.tx);set(5,c.u,c.ty);set(6,c.f,c.near);u.set(pvp,28);
   set(11,c.p,performance.now()/1000%1000);set(12,c.p,frame);u.set([R.w,R.h,R.vw,R.vh],52);
-  set(14,s.d,s.E);set(15,s.c0,s.night?1:0);set(16,s.c1,0);set(17,s.am,[.35,.18,.08,.8,.1][S.env]);
+  set(14,s.d,s.E);set(15,s.c0,s.night?1:0);set(16,s.c1,S.cirrus);set(17,s.am,[.35,.18,.08,.8,.1][S.env]);
   const h=dom.L/N;set(18,[dom.x-dom.L/2,dom.y,dom.z-dom.L/2],h);set(19,[dom.ox-dom.oL/2,dom.oy,dom.oz-dom.oL/2],dom.oL/N);
   u.set([dt,S.t,N,S.dets.length, S.env,S.rh,S.wind*.8,S.wind*.6],80);
   const wA=1-Math.abs(2*phi-1);let W=0;S.dets.forEach(D=>W=Math.max(W,D.W));const cool=.15/(6.5*Math.max(W,.005)**.4);
   u.set([fA,wA,rA,fB, 1-wA,rB,cool,window.__N2??.35e-5],88);
   set(24,fire.p,fire.I);
+  const mR=S.dets.reduce((m,D)=>Math.max(m,D.Rf),1),vm=S.dets.reduce((m,D)=>Math.max(m,4.5*Math.sqrt(9.8*D.Rf)+20,D.type>1?D.V*1.8:0),20);
   let ref=0;S.dets.forEach(D=>{const dp=tabAt(D.T,frontR(D.T,D.t),1);ref=Math.max(ref,clamp(dp*3,0,1)*(D.type<2?1:.5))});
-  const K=window.__K??150;u.set([S.ev,last.dtR??.016,ref,.05, dom.L*.02,5.5*Math.max(1,dom.L/(7.5*S.dets.reduce((m,D)=>Math.max(m,D.Rf),1)))**1.8,QUAL[S.q].st,K, 11500,9*dom.L/K,S.cirrus,S.rings?1:0],100);
-  for(let i=0;i<MAXD;i++){const D=S.dets[i],o=112+i*20;if(!D){u.fill(0,o,o+20);u[o+3]=-1;continue}
+  const K=window.__K??150;u.set([S.ev,last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, 11500,(S.dets.some(D=>D.type>1)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR),S.rings?1:0, window.__MO??1e-5,0,0,0],100);
+  for(let i=0;i<MAXD;i++){const D=S.dets[i],o=116+i*20;if(!D){u.fill(0,o,o+20);u[o+3]=-1;continue}
     const tau=D.t/D.tmax,t2=tau*tau,P=D.type<2&&tau<60?D.Pmax*(2*t2/(1+t2*t2)+.5*Math.exp(-((tau/.04)**2)))*Math.exp(-Math.max(0,tau-1.2)/2.6):0,f=Math.min(D.t/D.ts,1)**.4,Rs=frontR(D.T,D.t),dp=tabAt(D.T,Rs,1);
     const wl=D.h<20000?clamp((S.rh-.55)/.3,0,1)*sstep(.75,.35,dp)*sstep(.045,.10,dp):0;
     u.set([D.x,D.h,D.z,D.t, D.W,D.Rf,Rs,D.Rd, P*.35/(4*Math.PI)/100,D.type,D.type===3?D.vent:D.couple,wl, D.crater,D.dust,D.ts,D.seed, D.Rf*f,D.type<2&&D.t<D.ts*1.3?2.4+5.2*Math.sqrt(P/D.Pmax)+2.5*Math.exp(-tau*9):0,D.type<2?D.Rfire:D.V,D.type<2?0:D.Rc],o);}
   dev.queue.writeBuffer(G.U,0,u);}
+// CPU copy of the terrain shader, so the camera stays above ground
+const fr=x=>x-Math.floor(x),hh=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1031),c=a;const d=a*(b+33.33)+b*(c+33.33)+c*(a+33.33);a+=d;b+=d;c+=d;return fr((a+b)*c)};
+const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=x-i,g=y-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return mix(mix(hh(i,j),hh(i+1,j),f),mix(hh(i,j+1),hh(i+1,j+1),f),g)};
+function groundY(x,z){if(S.env===2)return 0;const r=Math.hypot(x,z),R0=S.env===1?34000:26000,A=[2300,1300,0,2900,900][S.env];
+  const oct=(x,y,n,f)=>{for(let i=0;i<n;i++){f(x,y);[x,y]=[1.6*x-1.2*y,1.2*x+1.6*y]}};
+  const m=sstep(R0,R0*2.2,r*(.8+.45*vn(x/21000+3,z/21000+3)));let h=0;
+  if(m>0){let p=x/17000+5,q=z/17000+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=1-Math.abs(vn(p,q)*2-1);s+=a*n*n*w;w=clamp(n*n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}h=m*A*s*1.25+m*130}
+  else if(S.env!==1&&r>1500){let p=x/1800,q=z/1800,a=.5,s=0;for(let i=0;i<4;i++){s+=a*vn(p,q);a*=.5;[p,q]=[1.6*p-1.2*q+9.1,1.2*p+1.6*q+9.1]}h=sstep(1500,9000,r)*22*(s-.5)}
+  return h;}
+const dirOf=(y,p)=>[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const eyeH=()=>[2,32,9,2,34][S.env];
+function setCam(m){ // keep the current viewpoint where the new mode allows it, ease the rest
+  if(last.c){cam.bl=1;cam.bp=last.c.p.slice();cam.bf=last.c.f.slice()}
+  const p=cam.p,f=last.c?.f||[0,0,-1],was=S.cam;S.cam=m;cam.vel=[0,0,0];
+  if(m==='fly'){cam.gfy=cam.fy=Math.atan2(f[0],f[2]);cam.gfp=cam.fp=Math.asin(clamp(f[1],-1,1));cam.aim=false}
+  if(m==='ground'){const a=was==='orbit'?cam.yaw:Math.atan2(p[0],p[2]);cam.gp=[Math.sin(a)*S.dist*1000,Math.cos(a)*S.dist*1000];cam.aim=true}
+  if(m==='orbit'){const d=[p[0]-cam.tx,p[1]-cam.ty*.35-8,p[2]-cam.tz];cam.gyaw=cam.yaw=Math.atan2(d[0],d[2]);cam.gpitch=cam.pitch=clamp(Math.asin(clamp(d[1]/(V.len(d)||1),-1,1)),-.02,1.5);cam.gzoom=cam.zoom=1;cam.gpan=[0,0,0];cam.pan=[0,0,0];S.follow=true}
+}
+function recenter(){if(S.cam==='orbit'){cam.gzoom=1;cam.gpan=[0,0,0];S.follow=true}else cam.aim=true;}
 function camera(dt){
-  const D=S.dets[0],Rf=D?(D.type>1?D.H*.5:D.Rf):0,b=lastRed;
-  let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1-Math.max(dom.y*.0,0),(b.x1-b.x0)*.95)*1.75);
-  const k=1-Math.exp(-dt*1.2);cam.scale+=(want-cam.scale)*k;
-  const ty=D?Math.max(b?(b.y1)*.46:0,Math.max(D.h,0)*.8):Math.max(S.h,0)*.6+S.dist*35;cam.ty+=(ty-cam.ty)*k;
-  if(b&&S.cam!=='fly'){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}
+  const D=S.dets[0],b=lastRed,ez=r=>1-Math.exp(-dt*r),k=ez(1.2),e=ez(14);
+  if(S.follow||!D){
+    let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);
+    cam.scale+=(want-cam.scale)*k;
+    const ty=D?Math.max(b?b.y1*.46:0,Math.max(D.h,0)*.8):Math.max(S.h,0)*.6+S.dist*35;cam.ty+=(ty-cam.ty)*k;
+    if(b){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}}
+  const ax=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0),az=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),ay=(K.KeyE?1:0)-(K.KeyQ?1:0),fast=K.ShiftLeft||K.ShiftRight?5:K.ControlLeft?.2:1;
   let p,f;
-  if(S.cam==='orbit'){const d=cam.scale*cam.zoom,cp=Math.cos(cam.pitch);const tg=[cam.tx,cam.ty,cam.tz];p=[tg[0]+Math.sin(cam.yaw)*cp*d,tg[1]*.35+Math.sin(cam.pitch)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];p[1]=Math.max(p[1],S.env===1?40:S.env===4?45:4);f=V.norm(V.sub(tg,p));cam.p=p}
-  else if(S.cam==='ground'){const d=S.dist*1000;p=[Math.sin(cam.yaw)*d,(S.env===1?32:S.env===4?34:S.env===2?9:2)+cam.eye,Math.cos(cam.yaw)*d];const g=V.norm(V.sub([cam.tx,cam.ty,cam.tz],p));const y=Math.atan2(g[0],g[2])+cam.ox,e=clamp(Math.asin(g[1])+cam.oy+.02,-1.5,1.5);f=[Math.sin(y)*Math.cos(e),Math.sin(e),Math.cos(y)*Math.cos(e)];cam.p=p}
-  else{f=[Math.sin(cam.fy)*Math.cos(cam.fp),Math.sin(cam.fp),Math.cos(cam.fy)*Math.cos(cam.fp)];const r=V.norm(V.cross(f,[0,1,0])),sp=(30+cam.p[1]*.8)*(K.ShiftLeft?5:1)*dt;let m=[0,0,0];if(K.KeyW)m=V.add(m,f);if(K.KeyS)m=V.sub(m,f);if(K.KeyD)m=V.add(m,r);if(K.KeyA)m=V.sub(m,r);if(K.KeyE)m[1]+=1;if(K.KeyQ)m[1]-=1;cam.p=V.add(cam.p,V.mul(m,sp));cam.p[1]=clamp(cam.p[1],2,3e5);p=cam.p}
+  if(S.cam==='orbit'){
+    const r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)],q=[-Math.sin(cam.yaw),0,-Math.cos(cam.yaw)],sp=cam.scale*cam.gzoom*.7*fast*dt;
+    if(ax||az||ay)cam.gpan=V.add(cam.gpan,V.add(V.add(V.mul(r,ax*sp),V.mul(q,az*sp)),[0,ay*sp,0]));
+    cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.zoom+=(cam.gzoom-cam.zoom)*ez(9);cam.pan=cam.pan.map((x,i)=>x+(cam.gpan[i]-x)*e);
+    const d=cam.scale*cam.zoom,cp=Math.cos(cam.pitch),tg=V.add([cam.tx,cam.ty,cam.tz],cam.pan);
+    p=[tg[0]+Math.sin(cam.yaw)*cp*d,cam.ty*.35+cam.pan[1]+Math.sin(cam.pitch)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];
+    p[1]=Math.max(p[1],groundY(p[0],p[2])+(S.env===1?40:S.env===4?45:4));f=V.norm(V.sub(tg,p))}
+  else{
+    const walk=S.cam==='ground',f0=dirOf(cam.fy,cam.fp),fl=walk?V.norm([f0[0],0,f0[2]]):f0,r=V.norm(V.cross(f0,[0,1,0]));
+    const base=walk?Math.max(8,S.dist*60):(25+Math.max(cam.p[1]-groundY(cam.p[0],cam.p[2]),0)*.8)*S.fly;
+    let m=V.add(V.mul(fl,az),V.mul(r,ax));if(!walk)m[1]+=ay;const n=V.len(m);m=n>1?V.mul(m,1/n):m;
+    const gv=V.mul(m,base*fast),a=ez(n?7:10);cam.vel=cam.vel.map((x,i)=>x+(gv[i]-x)*a);
+    if(walk){cam.gp[0]+=cam.vel[0]*dt;cam.gp[1]+=cam.vel[2]*dt;if(n){S.dist=clamp(Math.hypot(...cam.gp)/1000,.1,300);$('#dist').value=Math.log10(S.dist);$('#o-dist').textContent=fD(S.dist*1000)}p=[cam.gp[0],groundY(...cam.gp)+eyeH(),cam.gp[1]]}
+    else{p=V.add(cam.p,V.mul(cam.vel,dt));p[1]=clamp(p[1],groundY(p[0],p[2])+2,4e5)}
+    if(cam.aim){const g=V.norm(V.sub([cam.tx,Math.max(cam.ty,eyeH()+S.dist*40),cam.tz],p));cam.gfy=cam.fy+wrap(Math.atan2(g[0],g[2])-cam.fy);cam.gfp=Math.asin(clamp(g[1],-1,1))+.02}
+    const q=cam.aim?ez(5):ez(26);cam.fy+=(cam.gfy-cam.fy)*q;cam.fp+=(cam.gfp-cam.fp)*q;f=dirOf(cam.fy,cam.fp)}
+  cam.p=p;
+  if(cam.bl>0){cam.bl=Math.max(0,cam.bl-dt/.7);const q=cam.bl*cam.bl*(3-2*cam.bl);p=V.add(V.mul(p,1-q),V.mul(cam.bp,q));f=V.norm(V.add(V.mul(f,1-q+1e-3),V.mul(cam.bf,q)))}
   for(const D of S.dets)if(!D.heard){const d=Math.hypot(p[0]-D.x,p[1]-D.h,p[2]-D.z),a=tabAt(D.T,d,0);if(D.t>=a){D.heard=true;const dp=tabAt(D.T,d,1);cam.shake=Math.min(1,cam.shake+dp*5+.03);boom(dp,d,D.W)}}
-  cam.shake*=Math.exp(-dt*1.1);const q=performance.now()/1000,sh=CALM?0:cam.shake*.022;f=V.norm(V.add(f,[Math.sin(q*31)*sh+Math.sin(q*17)*sh,Math.sin(q*37+1)*sh+Math.sin(q*23)*sh,Math.sin(q*29+2)*sh]));
-  const r=V.norm(V.cross(f,[0,1,0])),u=V.cross(r,f),fov=S.cam==='ground'?68:46,ty2=Math.tan(fov*Math.PI/360),tx=ty2*R.w/R.h,near=.5,X=1/tx,Y=1/ty2;
+  cam.shake*=Math.exp(-dt*1.1);const tq=performance.now()/1000,sh=CALM?0:cam.shake*.022;f=V.norm(V.add(f,[Math.sin(tq*31)*sh+Math.sin(tq*17)*sh,Math.sin(tq*37+1)*sh+Math.sin(tq*23)*sh,Math.sin(tq*29+2)*sh]));
+  const r=V.norm(V.cross(f,[0,1,0])),u=V.cross(r,f),ty2=Math.tan((cam.fov+=(FOV[S.cam]-cam.fov)*ez(8))*Math.PI/360),tx=ty2*R.w/R.h,near=.5,X=1/tx,Y=1/ty2;
   const v=[r[0]*X,u[0]*Y,0,f[0], r[1]*X,u[1]*Y,0,f[1], r[2]*X,u[2]*Y,0,f[2], -V.dot(r,p)*X,-V.dot(u,p)*Y,near,-V.dot(f,p)];
   if(last.c)pvp.set(last.c.vp);else pvp.set(v);
   last.c={vp:v,r:V.mul(r,tx),u:V.mul(u,ty2),f,p,tx,ty:ty2,near};}
@@ -242,11 +281,14 @@ function render(dtR){
   for(let i=R.bl.length-2;i>=0;i--)fs(P.up,R.bl[i],{0:U,1:R.bl[i+1],2:G.sC},'load');
   fs(P.post,(R.out??ctx.getCurrentTexture().createView()),{0:U,1:R.hdr,2:R.bl[0],3:G.sC,4:G.exp});
   dev.queue.submit([e.finish()]);frame++;}
-let dyn=1,ema=16,pt=0,acc=0,fps=0,busy=0,hudT=0;
+let dyn=1,ema=16,pt=0,acc=0,fps=0,busy=0,hudT=0,rate=0,stepOnce=false;
 function loop(now){
   if(!window.__manual)requestAnimationFrame(loop);
   if(busy>2)return;const dt=Math.min((now-pt)/1000||.016,.1);pt=now;ema=mix(ema,dt*1000,.06);
   if(S.autoRes!==false&&S.t>1.5){if(ema>26&&dyn>.5){dyn=Math.max(.5,dyn-.1);ema=18}else if(ema<9&&dyn<1){dyn=Math.min(1,dyn+.1);ema=16}}
-  if((S.dets.length||S.queue.length)&&!S.paused){acc+=dt;if(acc>=1/64){const want=Math.min(acc,.05)*speedNow(),cap=3.2*dom.L/N/umax;simStep(Math.min(want,S.dets[0]?.t<S.dets[0]?.ts?Math.min(cap,S.dets[0].ts/14):cap));acc=0}}
+  if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)){acc+=dt;if(acc>=1/64||stepOnce){
+    let want=stepOnce?Math.max(speedNow()/30,.002):Math.min(acc,.05)*speedNow();const t0=S.t,real=acc,maxN=ema<19?4:ema<26?2:1;
+    for(let i=0;i<maxN&&want>1e-6;i++){const young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),d=Math.min(want,3.2*dom.L/N/umax,young);simStep(d);want-=d}
+    if(!stepOnce)rate=mix(rate,(S.t-t0)/Math.max(real,1e-3),.15);acc=0;stepOnce=false}}
   render(dt);busy++;dev.queue.onSubmittedWorkDone().then(()=>busy--);
   if(now-hudT>120){hudT=now;hud()}}

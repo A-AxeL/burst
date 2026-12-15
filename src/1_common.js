@@ -6,7 +6,7 @@ struct Uni{
  cam:vec4f,pcam:vec4f,res:vec4f,
  sunD:vec4f,sunC0:vec4f,sunC1:vec4f,amb:vec4f,
  dom:vec4f,domO:vec4f,sim:vec4f,env:vec4f,nA:vec4f,nB:vec4f,
- fire:vec4f,post:vec4f,m0:vec4f,m1:vec4f,
+ fire:vec4f,post:vec4f,m0:vec4f,m1:vec4f,sim2:vec4f,
  det:array<Det,${MAXD}>
 };
 @group(0) @binding(0) var<uniform> U:Uni;
@@ -71,8 +71,10 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
  let e=.25/N;
  if(all(uq>vec3f(-e))&&all(uq<vec3f(1.+e))){v=cr(tv,uq,N).xyz;s=cr(ts,uq,N);}
  s=vec4f(s.x,max(s.yzw,vec3f(0)));
- let moist=smoothstep(.02,.15,s.y+s.z)*smoothstep(1.1,.6,s.w);
- s.x-=v.y*dt*N2g(p.y)*mix(1.,.55,moist*U.env.y);
+ let moist=smoothstep(.06,.5,(s.y+s.z)*U.m0.y)*smoothstep(1.1,.6,s.w);
+ // rising cloud is heated by condensation, so inside it the lower air acts unstable up to the tropopause
+ let tr=smoothstep(U.m1.x-1500.,U.m1.x+2500.,p.y);
+ s.x-=v.y*dt*mix(N2g(p.y),mix(-U.sim2.x*(.75+.7*U.env.y),4.2e-5,tr),moist);
  s.w=s.w/pow(1.+3.*U.nB.z*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*U.nB.z*.35);
  let rh=U.env.y;
  let lcl=mix(4200.,500.,rh);
@@ -119,8 +121,8 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
  }
  v.y+=9.8*clamp(s.x,-.5,.95)*dt;
  s.x=clamp(s.x,-.5,.97);
- let uu=(vec3f(id)+.5)/N;let b=min(min(min(uu.x,1.-uu.x),min(uu.z,1.-uu.z)),1.-uu.y);
- let sp=smoothstep(.07,0.,b);v=mix(v,wnd,sp*.35);s=mix(s,vec4f(0),sp*.1);
+ let uu=(vec3f(id)+.5)/N;let b=min(.5-length(uu.xz-.5),1.-uu.y);
+ let sp=smoothstep(.06,0.,b);v=mix(v,wnd,1.-exp(-sp*dt*6.));s=mix(s,vec4f(0),1.-exp(-sp*dt*2.5));
  textureStore(ov,id,vec4f(v,0));textureStore(os,id,s);
 }`;
 const W_LD=`fn ld(t:texture_3d<f32>,p:vec3i)->vec3f{return textureLoad(t,clamp(p,vec3i(0),vec3i(i32(U.sim.z)-1)),0).xyz;}`;
@@ -142,7 +144,9 @@ fn c(p:vec3i)->f32{return textureLoad(tc,clamp(p,vec3i(0),vec3i(i32(U.sim.z)-1))
  let g=vec3f(c(i+vec3i(1,0,0))-c(i-vec3i(1,0,0)),c(i+vec3i(0,1,0))-c(i-vec3i(0,1,0)),c(i+vec3i(0,0,1))-c(i-vec3i(0,0,1)));
  let n=g/(length(g)+1e-4);
  // w is curl*h, so this is eps*h*(n x curl)
- v+=min(U.sim.x*.22*w.w/U.dom.w,.12)*cross(n,w.xyz/(w.w+1e-5))*w.w;
+ let rate=min(w.w/U.dom.w,U.m1.z)*.22;
+ v+=min(U.sim.x*rate,.05)*cross(n,w.xyz/(w.w+1e-5))*w.w;
+ let sp=length(v);v*=min(1.,U.post.w/max(sp,1e-3));
  textureStore(o,id,vec4f(v,0));}`;
 W_SIM.div=W_LD+/*wgsl*/`
 @group(0) @binding(1) var tv:texture_3d<f32>;
@@ -156,22 +160,28 @@ W_SIM.div=W_LD+/*wgsl*/`
 
  if(id.y==0u&&U.dom.y<1.){for(var k=0;k<i32(U.sim.w);k++){if(U.det[k].b.y>1.5){d-=nozzle(p,k)*max(U.det[k].d.z-9.8*U.det[k].p.w,0.);}}}
  textureStore(o,id,vec4f(d));}`;
-const W_PG=`fn pg(t0:vec3i,n:i32)->f32{var p=t0;if(p.y<0&&U.dom.y<1.){p.y=0;}if(any(p<vec3i(0))||any(p>=vec3i(n))){return 0.;}`;
+// Pressure boundary: zero on the wall face itself (odd mirror), closed ground (even mirror).
+// The wall must sit in the same place on every multigrid level or the V-cycle slowly diverges.
+const W_PG=`fn pg(t0:vec3i,n:i32)->f32{var p=t0;var sg=1.;
+ if(p.y<0){p.y=0;if(U.dom.y>=1.){sg=-sg;}}if(p.y>=n){p.y=n-1;sg=-sg;}
+ if(p.x<0){p.x=0;sg=-sg;}if(p.x>=n){p.x=n-1;sg=-sg;}if(p.z<0){p.z=0;sg=-sg;}if(p.z>=n){p.z=n-1;sg=-sg;}`;
 W_SIM.smooth=/*wgsl*/`
 override RB:i32=0;
 @group(0) @binding(1) var pr:texture_storage_3d<r32float,read_write>;
 @group(0) @binding(2) var rh:texture_3d<f32>;
-${W_PG} return textureLoad(pr,p).x;}
+${W_PG} return sg*textureLoad(pr,p).x;}
 @compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let n=i32(textureDimensions(rh).x);let i=vec3i(id);if(any(i>=vec3i(n))||((i.x+i.y+i.z)&1)!=RB){return;}
  let s=pg(i+vec3i(1,0,0),n)+pg(i-vec3i(1,0,0),n)+pg(i+vec3i(0,1,0),n)+pg(i-vec3i(0,1,0),n)+pg(i+vec3i(0,0,1),n)+pg(i-vec3i(0,0,1),n);
- textureStore(pr,i,vec4f((s-textureLoad(rh,i,0).x)/6.));}`;
+ let e=vec3i(n-1);let c=select(vec3f(0),vec3f(1),i==vec3i(0))+select(vec3f(0),vec3f(1),i==e);
+ var k=-c.x-c.y-c.z;if(i.y==0&&U.dom.y<1.){k+=2.;} // mirrored neighbours are this cell, so they belong in the diagonal
+ textureStore(pr,i,vec4f((s-k*textureLoad(pr,i).x-textureLoad(rh,i,0).x)/(6.-k)));}`;
 W_SIM.restrict=/*wgsl*/`
 @group(0) @binding(1) var pr:texture_3d<f32>;
 @group(0) @binding(2) var rh:texture_3d<f32>;
 @group(0) @binding(3) var cr:texture_storage_3d<r32float,write>;
 @group(0) @binding(4) var cp:texture_storage_3d<r32float,write>;
-${W_PG} return textureLoad(pr,p,0).x;}
+${W_PG} return sg*textureLoad(pr,p,0).x;}
 fn rs(i:vec3i,n:i32)->f32{
  let s=pg(i+vec3i(1,0,0),n)+pg(i-vec3i(1,0,0),n)+pg(i+vec3i(0,1,0),n)+pg(i-vec3i(0,1,0),n)+pg(i+vec3i(0,0,1),n)+pg(i-vec3i(0,0,1),n);
  return textureLoad(rh,i,0).x-(s-6.*pg(i,n));}
@@ -182,7 +192,7 @@ fn rs(i:vec3i,n:i32)->f32{
 W_SIM.prolong=/*wgsl*/`
 @group(0) @binding(1) var pr:texture_storage_3d<r32float,read_write>;
 @group(0) @binding(2) var cp:texture_3d<f32>;
-${W_PG} return textureLoad(cp,p,0).x;}
+${W_PG} return sg*textureLoad(cp,p,0).x;}
 @compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let i=vec3i(id);let n=i32(textureDimensions(cp).x);if(any(i>=vec3i(n*2))){return;}
  let c=i/2;let d=(i&vec3i(1))*2-1;var a=0.;
@@ -192,14 +202,15 @@ W_SIM.project=/*wgsl*/`
 @group(0) @binding(1) var tv:texture_3d<f32>;
 @group(0) @binding(2) var pr:texture_3d<f32>;
 @group(0) @binding(3) var o:texture_storage_3d<rgba16float,write>;
-${W_PG} return textureLoad(pr,p,0).x;}
+${W_PG} return sg*textureLoad(pr,p,0).x;}
 @compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let n=i32(U.sim.z);let i=vec3i(id);if(any(i>=vec3i(n))){return;}
  let g=vec3f(pg(i+vec3i(1,0,0),n)-pg(i-vec3i(1,0,0),n),pg(i+vec3i(0,1,0),n)-pg(i-vec3i(0,1,0),n),pg(i+vec3i(0,0,1),n)-pg(i-vec3i(0,0,1),n));
  // collocated grid: damp the odd-even mode, more strongly at the ground
  let m=i32(U.sim.z)-1;var av=vec3f(0);for(var k=0;k<6;k++){var o=vec3i(0);o[k/2]=(k&1)*2-1;var q=i+o;var f=vec3f(1);if(q.y<0&&U.dom.y<1.){f.y=-1.;}av+=f*textureLoad(tv,clamp(q,vec3i(0),vec3i(m)),0).xyz/6.;}
- let vv=mix(textureLoad(tv,i,0).xyz,av,select(.02,.14,i.y<5&&U.dom.y<1.));
- textureStore(o,id,vec4f(clamp(vv-.5*g,vec3f(-3000.),vec3f(3000.)),0));}`;
+ let kd=U.sim.x*sqrt(9.8/U.dom.w);
+ let vv=mix(textureLoad(tv,i,0).xyz,av,select(min(kd*.12,.03),min(kd,.2),i.y<5&&U.dom.y<1.));
+ textureStore(o,id,vec4f(clamp(vv-.5*g,vec3f(-U.post.w),vec3f(U.post.w)),0));}`;
 // advected noise coordinates, two phases
 W_SIM.disp=/*wgsl*/`
 override PH:i32=0;
@@ -232,10 +243,10 @@ W_SIM.reduce=/*wgsl*/`
 @group(0) @binding(2) var<storage,read_write> b:array<atomic<u32>,16>;
 @compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let n=textureDimensions(t).x;if(any(id>=vec3u(n))){return;}
- let o=textureLoad(t,id,0);_=U.sim.x;
+ let o=textureLoad(t,id,0);
  atomicMax(&b[6],u32(o.w*16.));
- if(o.x>.012){atomicMax(&b[2],n-id.y);atomicMax(&b[3],id.y+1);if(id.y>0u){atomicMax(&b[0],n-id.x);atomicMax(&b[1],id.x+1);atomicMax(&b[4],n-id.z);atomicMax(&b[5],id.z+1);}}
- let e=u32(min(o.z,2000.)*16.);if(e>0){atomicAdd(&b[8],e);atomicAdd(&b[9],e*id.x/4);atomicAdd(&b[10],e*id.y/4);atomicAdd(&b[11],e*id.z/4);}
+ if(o.x>.07){atomicMax(&b[2],n-id.y);atomicMax(&b[3],id.y+1);if(id.y>0u||U.m1.y<0.){atomicMax(&b[0],n-id.x);atomicMax(&b[1],id.x+1);atomicMax(&b[4],n-id.z);atomicMax(&b[5],id.z+1);}}
+ let e=u32(min(o.z,1000.)*4.);if(e>0){atomicAdd(&b[8],e);atomicAdd(&b[9],e*id.x/4);atomicAdd(&b[10],e*id.y/4);atomicAdd(&b[11],e*id.z/4);}
 }`;
 W_SIM.light=/*wgsl*/`
 @group(0) @binding(1) var smp:sampler;

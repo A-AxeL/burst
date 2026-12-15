@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1 (2026-12-14)
+
+Fixed
+
+- Ultra turned the cloud into a growing cube. The pressure solver slowly diverged because the walls of the grid sat in a different place on each multigrid level. High had the same fault, growing slower
+- Large buried and underwater bursts were cut off by the simulation box. The ground layer now counts when the grid grows, and the edge fades in a circle
+- Clouds stopped far too low. Condensation now heats the rising cloud. Measured top: 21 kt 10.6 km, 1 Mt 18.6 km
+- Purple tint on haze and shaded ground
+- Turbulence and damping no longer depend on frame rate
+
+Added
+
+- Speed slider 0.01x to 100x, ten presets, single step, measured speed on the HUD
+- Cameras: eased motion and transitions, orbit pan, ground walking and lens zoom, fly speed, mouse lock, field of view, follow/aim toggle, terrain collision
+
+
 ## 0.1.0 (2026-12-14)
 
 First playable version.
@@ -13,6 +29,5 @@ First playable version.
 
 Known limits
 
-- Frame rate not measured on real graphics hardware
 - The shock front is computed from blast curves, not by the fluid solver
 - Detonations past the sixth replace the oldest
