@@ -7,7 +7,7 @@ fn skyUV(d:vec3f)->vec2f{let e=asin(clamp(d.y,-1.,1.))/(PI*.5);
 fn skyL(d:vec3f)->vec3f{return textureSampleLevel(skyT,smpL,skyUV(d),0.).xyz;}
 const BR=vec3f(5.8e-6,13.5e-6,33.1e-6);
 fn extT(dist:f32,ya:f32,yb:f32)->vec3f{
- let hz=1.+3.*U.env.y*U.env.y;
+ let hz=.6+1.7*U.env.y*U.env.y;
  let a=min(ya,yb);let dy=max(abs(yb-ya),20.);let b=a+dy;
  let r=8000.*(exp(-max(a,0.)/8000.)-exp(-max(b,0.)/8000.))/dy;let m=1300.*(exp(-max(a,0.)/1300.)-exp(-max(b,0.)/1300.))/dy;
  return exp(-dist*(BR*r+vec3f(5.5e-6)*hz*m));}
@@ -20,7 +20,7 @@ fn fireAt(p:vec3f,n:vec3f,wrap:f32)->vec3f{var s=vec3f(0);
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.b.x<=0.){continue;}
   let v=vec3f(D.p.x,max(D.p.y,D.d.x*.45),D.p.z)-p;let d2=dot(v,v)+D.d.x*D.d.x*.3;let l=v/sqrt(d2);
   s+=FC*D.b.x/d2*sat((dot(n,l)+wrap)/(1.+wrap));}
- if(U.fire.w>0.){let v=U.fire.xyz-p;let d2=dot(v,v)+U.dom.w*U.dom.w*40.;s+=vec3f(1.,.45,.14)*U.fire.w/d2*sat((dot(n,v/sqrt(d2))+wrap)/(1.+wrap));}
+ if(U.fire.w>0.){let v=U.fire.xyz-p;let d2=dot(v,v)+U.sim2.y*U.sim2.y;s+=vec3f(1.,.45,.14)*U.fire.w/d2*sat((dot(n,v/sqrt(d2))+wrap)/(1.+wrap));}
  return s;}
 `;
 const R_SHK=/*wgsl*/`
@@ -41,7 +41,7 @@ fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
  if(t==2.){let q=p-vec2f(2600.,-1800.);let a=atan2(q.y,q.x);let rr=length(q);let R=9500.*(.8+.35*vn2(vec2f(cos(a),sin(a))*1.7+4.));
   let w=700.*(.35+1.1*vn2(vec2f(cos(a),sin(a))*9.));let e=(rr-R)/w;
   h=mix(-60.,-16.,smoothstep(1.2,-1.5,e))+ (18.5+6.*(vn2(p/160.)-.5))*exp(-e*e)*smoothstep(.36,.6,vn2(vec2f(cos(a),sin(a))*6.+20.))+10.*exp(-e*e*.4);}
- else{let R0=select(26000.,34000.,t==1.);let m=smoothstep(R0,R0*2.2,r*(.8+.45*vn2(p/21000.+3.)));
+ else{let R0=select(26000.,34000.,t==1.)*U.sim2.z;let m=smoothstep(R0,R0*2.2,r*(.8+.45*vn2(p/21000.+3.)));
   let A=select(select(select(2300.,2900.,t==3.),900.,t==4.),1300.,t==1.);
   h=m*A*ridg(p/17000.+5.)*1.25+m*120.*fb(p/2600.);h+=smoothstep(1500.,9000.,r)*(1.-m)*select(22.,0.,t==1.)*(fb(p/1800.)-.5);}
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.c.x<=0.){continue;}let q=length(p-D.p.xz)/D.c.x;
@@ -99,7 +99,7 @@ W_R.ter=R_SKY+R_FIRE+R_SHK+R_SHAD+R_TER+/*wgsl*/`
 @group(0) @binding(3) var nz:texture_3d<f32>;
 @group(0) @binding(4) var smpR:sampler;
 struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f};
-fn cv(p:vec2f)->f32{let d=p-U.cam.xz;return dot(d,d)/12.72e6;}
+fn cv(p:vec2f)->f32{return dot(p,p)/12.72e6;}
 @vertex fn vs(@builtin(vertex_index) vi:u32)->V{
  let S=512u;let cell=vi/6u;let k=vi%6u;let o=array<vec2u,6>(vec2u(0,0),vec2u(1,0),vec2u(0,1),vec2u(0,1),vec2u(1,0),vec2u(1,1))[k];
  let ri=cell/S+o.x;let a=f32((cell%S+o.y)%S)/f32(S)*2.*PI;
@@ -153,7 +153,7 @@ fn lod(s:f32,px:f32)->f32{return smoothstep(.5,.12,px/s);}
   let E=U.sunC0.xyz*sat(U.sunD.y)*sh+U.amb.xyz*PI+fireAt(i.p,up,0.);
   c=body/PI*E*(1.-F)+refl*F;
   let hv=normalize(U.sunD.xyz-d);let al=a*3.+.004;let nh=sat(dot(n,hv));c+=U.sunC0.xyz*sh*F*min(al/(PI*pow(nh*nh*(al-1.)+1.,2.)),60.)*.25;
-  for(var k=0;k<=i32(U.sim.w);k++){var lp=U.fire.xyz;var I=U.fire.w;var col=vec3f(1.,.45,.14);var sz=U.dom.w*6.;
+  for(var k=0;k<=i32(U.sim.w);k++){var lp=U.fire.xyz;var I=U.fire.w;var col=vec3f(1.,.45,.14);var sz=U.sim2.y;
    if(k<i32(U.sim.w)){lp=vec3f(U.det[k].p.x,max(U.det[k].p.y,U.det[k].d.x*.5),U.det[k].p.z);I=U.det[k].b.x;col=FC;sz=U.det[k].d.x;}
    if(I>0.){let lv=lp-i.p;let l2=dot(lv,lv);let h2=normalize(lv/sqrt(l2)-d);let al2=al*2.+min(sz*sz/l2*.12,.2);let nh2=sat(dot(n,h2));c+=col*I/l2*F*min(al2/(PI*pow(nh2*nh2*(al2-1.)+1.,2.)),50.)*.25;}}
  }else{
@@ -197,7 +197,7 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
   var sc=mix(vec3f(1.),vec3f(.75,.5,.75),sat(tt));if(s.y>6.){sc*=sat(1.-tt*3.);}
   P=cp+rot(lc*sc,kx,an);n=rot(n,kx,an);
  }
- P.y=max(P.y,-60.);let dd=P.xz-U.cam.xz;
+ P.y=max(P.y,-60.);let dd=P.xz;
  var O:V;O.q=U.vp*vec4f(P-vec3f(0,dot(dd,dd)/12.72e6,0),1);O.p=P;O.n=n;O.l=lc+vec3f(0,ct.y,0);O.m=vec4f(sd,dmg,burn,select(off,2.,tree));
  O.z=vec4f(f32(ax),h11(floor(J.p.x/19.)*3.3+floor(J.p.z/19.)*8.9),H,0.);return O;}
 @fragment fn fs(i:V)->@location(0) vec4f{
@@ -240,6 +240,12 @@ fn nse(p:vec3f,u:vec3f,f:f32)->vec4f{
  var A=textureSampleLevel(nz,smpR,a,0.);var B=textureSampleLevel(nz,smpR,b,0.);
  if(f>.01){A=mix(A,vec4f(A.x*.66+.34*textureSampleLevel(nz,smpR,a*4.7,0.).x,A.yzw),f);B=mix(B,vec4f(B.x*.66+.34*textureSampleLevel(nz,smpR,b*4.7,0.).x,B.yzw),f);}
  return mix(B,A,U.nA.y);}
+fn bsp(u:vec3f,n:f32)->vec4f{let x=u*n-.5;let i=floor(x);let f=x-i;let f2=f*f;let f3=f2*f;
+ let w0=(1.-f)*(1.-f)*(1.-f)/6.;let w1=(4.-6.*f2+3.*f3)/6.;let w3=f3/6.;let g0=w0+w1;let g1=1.-g0;
+ let a=(i-.5+w1/g0)/n;let b=(i+1.5+w3/g1)/n;
+ let z0=mix(mix(textureSampleLevel(lt,smpL,vec3f(b.x,b.y,a.z),0.),textureSampleLevel(lt,smpL,vec3f(a.x,b.y,a.z),0.),g0.x),mix(textureSampleLevel(lt,smpL,vec3f(b.x,a.y,a.z),0.),textureSampleLevel(lt,smpL,vec3f(a.x,a.y,a.z),0.),g0.x),g0.y);
+ let z1=mix(mix(textureSampleLevel(lt,smpL,vec3f(b.x,b.y,b.z),0.),textureSampleLevel(lt,smpL,vec3f(a.x,b.y,b.z),0.),g0.x),mix(textureSampleLevel(lt,smpL,vec3f(b.x,a.y,b.z),0.),textureSampleLevel(lt,smpL,vec3f(a.x,a.y,b.z),0.),g0.x),g0.y);
+ return mix(z1,z0,g0.z);}
 fn erB(b:f32,n:f32,m:f32)->f32{ // b: widened occupancy 0..1, carved by billow noise
  let k=.08+(1.-sat((n-.24)/.46))*.84;return sat((b-k)*9.)*max(min(m,1.7),.22)*smoothstep(0.,.04,b);}
 fn erode(b:f32,n:f32)->f32{
@@ -251,16 +257,16 @@ struct S{d:f32,alb:vec3f,e:vec3f};
 fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}let R=D.a.z;
   let q=p.xz-D.p.xz;let rr=length(q);
-  if(D.a.w>0.){let Rd=D.a.w;let ef=sqrt(max(R*R-D.p.y*D.p.y,0.));let Ro=min(ef,Rd*(1.-.25*exp(-max(ef-Rd,0.)/Rd)));let b=Ro-rr;
-   if(b>0.&&p.y<Rd*.14){let w=b/Rd;let fr=rr/Rd;let toe=exp(-w*w*60.);let H=Rd*(1.+.9*step(abs(U.env.x-1.),.5))*(.012+.07*toe*smoothstep(0.,.06,w)*(1.2-fr)+.05*(1.-exp(-w*3.))*(1.-fr*.8)+.02*smoothstep(0.,1.,D.p.w*U.nB.z));
+  if(D.a.w>0.&&D.p.w*U.nB.z<.75){let Rd=D.a.w;let ef=sqrt(max(R*R-D.p.y*D.p.y,0.));let Ro=min(ef,Rd*(1.-.25*exp(-max(ef-Rd,0.)/Rd)));let b=Ro-rr;
+   if(b>0.&&p.y<Rd*.3){let w=b/Rd;let fr=rr/Rd;let toe=exp(-w*w*60.);let H=Rd*(1.+.9*step(abs(U.env.x-1.),.5))*(.012+.07*toe*smoothstep(0.,.06,w)*(1.2-fr)+.05*(1.-exp(-w*3.))*(1.-fr*.8)+.02*smoothstep(0.,1.,D.p.w*U.nB.z));
     let dir=q/max(rr,1.);let s=vec3f(q.x-dir.x*Ro*.5,p.y*1.8-Ro*.14,q.y-dir.y*Ro*.5)/(Rd*.31);
     let n=textureSampleLevel(nz,smpR,s,0.).x*.6+textureSampleLevel(nz,smpR,s*3.7,0.).x*.4;let big=textureSampleLevel(nz,smpR,vec3f(q/(Rd*1.9),D.c.w*.1),0.).z;
-    let y=p.y/(H*(.45+1.1*big));let b0=(1.-smoothstep(.1,1.2,y))*smoothstep(0.,.03,w)*D.c.y*exp(-D.p.w*U.nB.z*.8)*smoothstep(1.08,.40,fr+(big-.5)*.9)*smoothstep(1.,.82,fr);
-    let dn=erode(b0*.55,n)*30.*U.dom.w*U.sim.z/(U.m0.w*Rd);r.d+=dn;r.alb+=dn*select(dustCol(),vec3f(.92),U.env.x==2.);}}
+    let y=p.y/(H*(.45+1.1*big));let age=D.p.w*U.nB.z;let b0=(1.-smoothstep(.1,1.2,y))*smoothstep(.3,.18,p.y/Rd)*smoothstep(0.,.03,w)*D.c.y*smoothstep(.75,.12,age)*smoothstep(1.08,.40,fr+(big-.5)*.9)*smoothstep(1.,.82,fr);
+    let dn=erode(b0*.55,n)*smoothstep(0.,.12,b0)*30.*U.dom.w*U.sim.z/(U.m0.w*Rd);r.d+=dn;r.alb+=dn*select(dustCol(),vec3f(.92),U.env.x==2.);}}
   if(D.b.w>0.){let dv=p-D.p.xyz;let dd=length(dv)/R;
    if(dd<.97&&p.y>0.){let s=p/(R*.55+400.);let n=textureSampleLevel(nz,smpR,s,0.).z;let hy=.55+.45*sin(p.y/(260.+.06*R)+n*7.);
     let sh=smoothstep(.97,.92,dd)*smoothstep(.45,.80,dd);let dn=D.b.w*sh*sat((n-.38)*2.6+.45)*hy*exp(-max(p.y-2500.,0.)/2600.)*abs(U.m1.y)/R;r.d+=dn;r.alb+=dn*vec3f(.98);}}
-  if(D.p.y>45e3){let dd=distance(p,D.p.xyz)/max(R,1.);let k=exp(-pow((dd-.93)/.05,2.))*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
+  if(D.p.y>45e3){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.93)/.05;let k=exp(-kx*kx)*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
  }
  if(r.d>0.){r.alb/=r.d;}return r;}
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
@@ -273,12 +279,12 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);
  if(U.sim.w<.5){textureStore(o,id.xy,vec4f(0,0,0,1));textureStore(od,id.xy,vec4f(999.,min(sd,6e6)/100.,0,0));return;}
  let iv=1./(d+vec3f(1e-7));let a=(U.dom.xyz-ro)*iv;let b=(U.dom.xyz+L-ro)*iv;
  var d0=max(max(min(a.x,b.x),min(a.y,b.y)),max(min(a.z,b.z),0.));var d1=min(min(max(a.x,b.x),max(a.y,b.y)),max(a.z,b.z));if(d1<=d0){d0=1e9;d1=-1.;}
- var x0=1e9;var x1=-1.;var ast=1e9;var ft=1e9;var fe=vec3f(0);var fa=0.;
+ var xi:array<vec3f,12>;var xn=0;var x0=1e9;var x1=-1.;var ft=1e9;var fe=vec3f(0);var fa=0.;
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}let oc=ro-D.p.xyz;
-  if(D.a.w>0.){let Rd=D.a.w;let q=oc.xz;let A=dot(d.xz,d.xz)+1e-9;let B=dot(q,d.xz);let k=B*B-A*(dot(q,q)-Rd*Rd);let top=Rd*.14;
+  if(D.a.w>0.&&D.p.w*U.nB.z<.75){let Rd=D.a.w;let q=oc.xz;let A=dot(d.xz,d.xz)+1e-9;let B=dot(q,d.xz);let k=B*B-A*(dot(q,q)-Rd*Rd);let top=Rd*.3;
    let yt=(top-ro.y)/(d.y+1e-7);let yb=(0.-ro.y)/(d.y+1e-7);let y0=max(min(yt,yb),0.);let y1=max(yt,yb);
-   if(k>0.&&D.c.y>0.){let s=sqrt(k);let t0=max((-B-s)/A,y0);let t1=min((-B+s)/A,y1);if(t1>t0){x0=min(x0,t0);x1=max(x1,t1);ast=min(ast,Rd*.02);}}}
-  if(D.b.w>0.||D.p.y>45e3){let B=dot(oc,d);let k=B*B-dot(oc,oc)+D.a.z*D.a.z;if(k>0.){let s=sqrt(k);x0=min(x0,max(-B-s,0.));x1=max(x1,-B+s);ast=min(ast,D.a.z*.05);}}
+   if(k>0.&&D.c.y>0.){let s=sqrt(k);let t0=max((-B-s)/A,y0);let t1=min((-B+s)/A,y1);if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,Rd*.022);xn++;}}}
+  if(D.b.w>0.||D.p.y>45e3){let B=dot(oc,d);let k=B*B-dot(oc,oc)+D.a.z*D.a.z;if(k>0.){let s=sqrt(k);let t0=max(-B-s,0.);let t1=-B+s;if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,D.a.z*.05);xn++;}}}
   if(D.d.y>0.){let R=D.d.x;let B=dot(oc,d);let k=B*B-dot(oc,oc)+R*R;if(k>0.){let t=max(-B-sqrt(k),0.);if(t<ft&&-B+sqrt(k)>0.){let p=(oc+d*t)/R;
     let n=vn3(p*5.+D.c.w)*.6+vn3(p*13.+D.c.w)*.4;let mu=sat(-dot(p,d));ft=t;fa=sat(D.c.z*1.25/max(D.p.w,1e-4)-1.)*smoothstep(0.,.12,mu);fa=min(fa,1.);
     fe=bb(D.d.y)*min(emis(D.d.y*(.86+.28*n)*(.75+.25*sqrt(mu))),2.5e4);}}}
@@ -296,7 +302,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);
    if(c.x<.004){st=h*5.;}else{
     st=max(h*.62,t*.0016);
     let s=vis(textureSampleLevel(ts,smpL,u,0.));let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
-    let l=textureSampleLevel(lt,smpL,u,0.);
+    let l=bsp(u,U.sim.z*.5);
     let ed=smoothstep(.5,.43,length(u.xz-.5))*smoothstep(1.,.93,u.y)*smoothstep(-.001,.05,u.y+step(U.dom.y,1.));
     if(l.z*ed>.10){
      let n=nse(p,u,1.);let dd=erB(l.z*ed,n.x,bt);
@@ -310,11 +316,16 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);
       em=ec*min(emis(Te),6e3)*(1.-.0*dd);
      }}}
   }
-  if(t>=x0&&t<=x1){let a=aux(p);st=min(st,max(ast*select(3.,1.,a.d>0.||any(a.e>vec3f(0))),t*.006)*(1.+f32(i)*.012));if(a.d>0.||any(a.e>vec3f(0))){
+  // dust rings and shells: step only as finely as the ones this point is inside
+  var ast=1e9;var nx=1e9;for(var k=0;k<xn;k++){let q=xi[k];if(t>=q.x&&t<=q.y){ast=min(ast,q.z);}else if(t<q.x){nx=min(nx,q.x-t+1.);}}
+  if(ast<1e8){let a=aux(p);let some=a.d>0.||any(a.e>vec3f(0));st=min(st,max(ast*select(3.,1.,some),t*.005));if(some){
     if(a.d>0.){let nd=dn+a.d;alb=(alb*dn+a.alb*a.d)/nd;if(dn<.001){od1=a.d*.9;sv=.8;}dn=nd;}
     C+=T*a.e*st;}}
-  if(!ind&&t<d0){st=min(st,d0-t+h*.3);}else if(!ind&&t<x0){st=min(st,x0-t+1.);}
-  if(!ind&&st>1e8){st=h*4.;}
+  // a ray that starts on the box wall can round to just outside it: always creep in, never leap ahead
+  if(!ind&&d1>d0&&t<d0+h){st=min(st,max(d0-t,0.)+h*.3);}
+  st=min(st,nx);if(st>1e8){st=h*4.;}
+  // whatever happens, the remaining samples must reach the far side
+  let fr=f32(i)/f32(steps);st=max(st,(te-t)/f32(steps-i)*smoothstep(.45,.85,fr));
   if(first){st*=ign;first=false;if(dn>0.){t+=max(st,h*.05);continue;}}
   if(ft<=t+st&&fa>0.){C+=T*fe*fa;md+=T*fa*ft;mw+=T*fa;T*=1.-fa;fa=0.;if(T<.012){break;}}
   if(dn>.0005){
@@ -359,7 +370,7 @@ W_R.comp=W_R.fs+R_FIRE+/*wgsl*/`
 @group(0) @binding(3) var dp:texture_2d<f32>;
 @group(0) @binding(4) var sm:sampler;
 @group(0) @binding(5) var dep:texture_depth_multisampled_2d;
-fn air(d:vec3f,m:f32,lp:vec3f)->f32{let v=lp-U.cam.xyz;let b=dot(v,d);let h=sqrt(max(dot(v,v)-b*b,900.));return (atan((m-b)/h)+atan(b/h))/h;}
+fn air(d:vec3f,m:f32,lp:vec3f,r:f32)->f32{let v=lp-U.cam.xyz;let b=dot(v,d);let h=sqrt(max(dot(v,v)-b*b,0.)+r*r);return (atan((m-b)/h)+atan(b/h))/h;}
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{
  var uv=q.xy/U.res.xy;let nd=vec2f(uv.x*2.-1.,1.-uv.y*2.);let rd=U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y;let rl=length(rd);let d=rd/rl;
  let z0=textureLoad(dep,vec2i(q.xy),0);let sd=select(1e9,U.cf.w/max(z0,1e-12)*rl,z0>1e-9);
@@ -377,8 +388,8 @@ fn air(d:vec3f,m:f32,lp:vec3f)->f32{let v=lp-U.cam.xyz;let b=dot(v,d);let h=sqrt
  a/=w;md=md/w*100.;c=c*a.w+a.xyz;
  // air lit by the burst
  let lim=mix(md,min(sd,3e5),a.w);let dens=exp(-max(U.cam.y,0.)/9000.);let bs=(vec3f(5.8e-6,13.5e-6,33.1e-6)+vec3f(7e-6)*(1.+4.*U.env.y*U.env.y))*dens/(4.*PI);
- for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.b.x>0.){c+=.55*FC*bs*D.b.x*air(d,lim,vec3f(D.p.x,max(D.p.y,D.d.x*.5),D.p.z));}}
- if(U.fire.w>0.){c+=vec3f(1.,.45,.14)*bs*U.fire.w*air(d,lim,U.fire.xyz);}
+ for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.b.x>0.){c+=.55*FC*bs*D.b.x*air(d,lim,vec3f(D.p.x,max(D.p.y,D.d.x*.5),D.p.z),D.d.x*1.4+30.);}}
+ if(U.fire.w>0.){c+=vec3f(1.,.45,.14)*bs*U.fire.w*air(d,lim,U.fire.xyz,U.sim2.y);}
  return vec4f(min(c,vec3f(4e4)),1);}`;
 W_R.expo=/*wgsl*/`
 @group(0) @binding(1) var t:texture_2d<f32>;

@@ -9,4 +9,6 @@ sheet.jpg
 /hq.sh
 /t.sh
 /sheet.py
-dist/test.html
+dist/*
+!dist/index.html
+/d[0-9].jpg

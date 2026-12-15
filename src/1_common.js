@@ -246,7 +246,7 @@ W_SIM.reduce=/*wgsl*/`
  let o=textureLoad(t,id,0);
  atomicMax(&b[6],u32(o.w*16.));
  if(o.x>.07){atomicMax(&b[2],n-id.y);atomicMax(&b[3],id.y+1);if(id.y>0u||U.m1.y<0.){atomicMax(&b[0],n-id.x);atomicMax(&b[1],id.x+1);atomicMax(&b[4],n-id.z);atomicMax(&b[5],id.z+1);}}
- let e=u32(min(o.z,1000.)*4.);if(e>0){atomicAdd(&b[8],e);atomicAdd(&b[9],e*id.x/4);atomicAdd(&b[10],e*id.y/4);atomicAdd(&b[11],e*id.z/4);}
+ let e=u32(min(o.z,400.)*8.);let g=e>>2u;if(g>0u){atomicAdd(&b[8],g);atomicAdd(&b[9],(e*(id.x*2u+1u))>>5u);atomicAdd(&b[10],(e*(id.y*2u+1u))>>5u);atomicAdd(&b[11],(e*(id.z*2u+1u))>>5u);}
 }`;
 W_SIM.light=/*wgsl*/`
 @group(0) @binding(1) var smp:sampler;

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.2 (2026-12-14)
+
+Fixed
+
+- Clouds turned see-through in a cylinder shape wherever a dust ring was behind them. Rays starting on the wall of the simulation box could round to just outside it and leap to the next dust ring, skipping the cloud
+- A glowing ball flew around as a fireball faded. The light's position was rounded badly at low brightness; it is now precise, eased, and as wide as the glow
+- Dust rings had a flat lid and hung around for minutes
+- Rays could run out of samples with several bombs on screen
+- Ground curved away from the camera while clouds did not, so distant clouds floated
+
+Changed
+
+- Smoother cloud surfaces, more samples per ray
+- Clearer air, so distant clouds wash out less
+- Mountains stand further back for large yields
+
+
 ## 0.1.1 (2026-12-14)
 
 Fixed

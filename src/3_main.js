@@ -45,7 +45,7 @@ const PRE=[
  {n:'Six-warhead salvo',W:150,h:700,env:1,tod:19.0,rh:.5,wind:5,cam:'orbit',d:11,num:6,spread:3600},
  {n:'20 ton tactical',W:.02,h:4,env:0,tod:13,rh:.3,wind:3,cam:'ground',d:.45},
 ];
-const QUAL={Low:{N:96,v:.4,st:110},Medium:{N:128,v:.5,st:150},High:{N:160,v:.5,st:200},Ultra:{N:224,v:.66,st:280}};
+const QUAL={Low:{N:96,v:.4,st:150},Medium:{N:128,v:.5,st:210},High:{N:160,v:.5,st:290},Ultra:{N:224,v:.66,st:400}};
 const S={W:21,h:30,env:0,tod:7.6,rh:.35,wind:6,num:1,spread:3000,speed:'auto',paused:false,follow:true,fly:1,cam:'orbit',dist:9,rings:false,sound:true,q:'High',rs:1,ev:0,
  dets:[],queue:[],t:0,cirrus:.35};
 const FOV={orbit:46,ground:68,fly:60};
@@ -140,7 +140,7 @@ function sunState(){
 
 /* ---------- simulation ---------- */
 const dom={x:0,z:0,y:0,L:2000,ox:0,oz:0,oy:0,oL:2000};
-let sw=0,sd=0,sg=0,phi=.5,fA=1,fB=1,rA=1,rB=1,umax=50,top=0,fire={p:[0,0,0],I:0},gen=0,lastRed=null;
+let sw=0,sd=0,sg=0,phi=.5,fA=1,fB=1,rA=1,rB=1,umax=50,top=0,fire={p:[0,0,0],I:0,r:100},gen=0,lastRed=null;
 const clearSim=()=>{allocSim();sw=sd=sg=0}; // new textures start zeroed
 function reset(){S.dets=[];S.queue=[];S.t=0;top=0;fire.I=0;umax=50;gen++;lastRed=null;cam.shake=0;clearSim();frame=0;hud();}
 function drop(x,z,W=S.W,h=S.h){
@@ -186,9 +186,13 @@ function simStep(dt){
   dev.queue.submit([e.finish()]);sw=b;
   if(rb){rb.busy=true;const g=gen,n=N/8,d={x:dom.x-dom.L/2,y:dom.y,z:dom.z-dom.L/2,L:dom.L};rb.b.mapAsync(1).then(()=>{const r=new Uint32Array(rb.b.getMappedRange()).slice();rb.b.unmap();rb.busy=false;if(g!==gen)return;
     umax=Math.max(r[6]/16,4);const k=d.L/n;if(r[3]){if(!r[1]){r[0]=r[4]=n*.6;r[1]=r[5]=n*.6}lastRed={x0:d.x+(n-r[0])*k,x1:d.x+r[1]*k,y0:d.y+(n-r[2])*k,y1:d.y+r[3]*k,z0:d.z+(n-r[4])*k,z1:d.z+r[5]*k};top=lastRed.y1-k*.4}
-    const s=r[8];if(s>0){fire.p=[d.x+(r[9]*4/s+.5)*k,d.y+(r[10]*4/s+.5)*k,d.z+(r[11]*4/s+.5)*k];fire.I=s/4*k*k*.3}else fire.I=0;},()=>{rb.busy=false});}}
+    // brightness-weighted centre of the hot gas, eased so the light never jumps
+    const s=r[8],I=s/2*k*k*.3,w=I?clamp(I/(I+fire.I*4+1),.05,1):0;if(s>8){const q=[d.x+r[9]*4/s*k,d.y+r[10]*4/s*k,d.z+r[11]*4/s*k];fire.p=fire.I>0?fire.p.map((x,i)=>x+(q[i]-x)*w*.35):q}
+    fire.I+=(I-fire.I)*.3;if(fire.I<1)fire.I=0;fire.r=Math.max(mix(fire.r,lastRed?(lastRed.y1-lastRed.y0)*.22:0,.05),k*1.5);},()=>{rb.busy=false});}}
 
 /* ---------- uniforms ---------- */
+// mountains stand further back for bursts big enough to reach them
+const farK=()=>clamp(Math.cbrt(Math.max(S.W,...S.dets.map(D=>D.W))/1000),1,4);
 let frame=0,pvp=new Float32Array(16),last={};
 function writeU(dt){
   const u=ubuf,s=last.sun??(last.sun=sunState()),c=last.c;if(!c)return;
@@ -203,7 +207,7 @@ function writeU(dt){
   set(24,fire.p,fire.I);
   const mR=S.dets.reduce((m,D)=>Math.max(m,D.Rf),1),vm=S.dets.reduce((m,D)=>Math.max(m,4.5*Math.sqrt(9.8*D.Rf)+20,D.type>1?D.V*1.8:0),20);
   let ref=0;S.dets.forEach(D=>{const dp=tabAt(D.T,frontR(D.T,D.t),1);ref=Math.max(ref,clamp(dp*3,0,1)*(D.type<2?1:.5))});
-  const K=window.__K??150;u.set([S.ev,last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, 11500,(S.dets.some(D=>D.type>1)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR),S.rings?1:0, window.__MO??1e-5,0,0,0],100);
+  const K=window.__K??150;u.set([S.ev,last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, 11500,(S.dets.some(D=>D.type>1)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR),S.rings?1:0, window.__MO??1e-5,fire.r,farK(),0],100);
   for(let i=0;i<MAXD;i++){const D=S.dets[i],o=116+i*20;if(!D){u.fill(0,o,o+20);u[o+3]=-1;continue}
     const tau=D.t/D.tmax,t2=tau*tau,P=D.type<2&&tau<60?D.Pmax*(2*t2/(1+t2*t2)+.5*Math.exp(-((tau/.04)**2)))*Math.exp(-Math.max(0,tau-1.2)/2.6):0,f=Math.min(D.t/D.ts,1)**.4,Rs=frontR(D.T,D.t),dp=tabAt(D.T,Rs,1);
     const wl=D.h<20000?clamp((S.rh-.55)/.3,0,1)*sstep(.75,.35,dp)*sstep(.045,.10,dp):0;
@@ -212,12 +216,12 @@ function writeU(dt){
 // CPU copy of the terrain shader, so the camera stays above ground
 const fr=x=>x-Math.floor(x),hh=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1031),c=a;const d=a*(b+33.33)+b*(c+33.33)+c*(a+33.33);a+=d;b+=d;c+=d;return fr((a+b)*c)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=x-i,g=y-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return mix(mix(hh(i,j),hh(i+1,j),f),mix(hh(i,j+1),hh(i+1,j+1),f),g)};
-function groundY(x,z){if(S.env===2)return 0;const r=Math.hypot(x,z),R0=S.env===1?34000:26000,A=[2300,1300,0,2900,900][S.env];
+function groundY(x,z){const r=Math.hypot(x,z),drop=r*r/12.72e6;if(S.env===2)return -drop;const R0=(S.env===1?34000:26000)*farK(),A=[2300,1300,0,2900,900][S.env];
   const oct=(x,y,n,f)=>{for(let i=0;i<n;i++){f(x,y);[x,y]=[1.6*x-1.2*y,1.2*x+1.6*y]}};
   const m=sstep(R0,R0*2.2,r*(.8+.45*vn(x/21000+3,z/21000+3)));let h=0;
   if(m>0){let p=x/17000+5,q=z/17000+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=1-Math.abs(vn(p,q)*2-1);s+=a*n*n*w;w=clamp(n*n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}h=m*A*s*1.25+m*130}
   else if(S.env!==1&&r>1500){let p=x/1800,q=z/1800,a=.5,s=0;for(let i=0;i<4;i++){s+=a*vn(p,q);a*=.5;[p,q]=[1.6*p-1.2*q+9.1,1.2*p+1.6*q+9.1]}h=sstep(1500,9000,r)*22*(s-.5)}
-  return h;}
+  return h-drop;}
 const dirOf=(y,p)=>[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const eyeH=()=>[2,32,9,2,34][S.env];
 function setCam(m){ // keep the current viewpoint where the new mode allows it, ease the rest
