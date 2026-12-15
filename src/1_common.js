@@ -9,7 +9,9 @@ struct Uni{
  fire:vec4f,post:vec4f,m0:vec4f,m1:vec4f,sim2:vec4f,obs0:vec4f,obs1:vec4f,obs2:vec4f,obs3:vec4f,
  det:array<Det,${MAXD}>, sm:array<mat4x4f,3>, smp:vec4f,
  // cl: cover, base, depth, gloom. cl2: kind (1 heaps, 2 deck), rain, ash, black. cap: x, z, top, radius. fo: any, paint, puffs, -. fo2: grid half widths
- cl:vec4f,cl2:vec4f,cap:vec4f,fo:vec4f,fo2:vec4f
+ cl:vec4f,cl2:vec4f,cap:vec4f,fo:vec4f,fo2:vec4f,
+ // the cloud after the fluid has stopped. lt: on, spread, what is left, how broken up. lt2: wind run so far, wind run per second of this frame. rb0, rb1: the box that holds it
+ lt:vec4f,lt2:vec4f,rb0:vec4f,rb1:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
@@ -37,8 +39,12 @@ fn bb(T:f32)->vec3f{
  return c/max(dot(c,vec3f(.2126,.7152,.0722)),.05);}
 // the real cloud stays optically thick as it spreads: scale material with growth
 fn vis(s:vec4f)->vec4f{let g=U.m0.y;let m=(s.y+s.z)*g;let k=g/(1.+m*.35);return vec4f(s.x,s.y*k,s.z*k,s.w);}
-fn windAt(y:f32)->vec3f{let s=pow(clamp(max(y,0.)/1500.,0.02,6.),.35);let a=y/9000.;
- let c=cos(a*.8);let d=sin(a*.8);return vec3f(U.env.z*c-U.env.w*d,0.,U.env.z*d+U.env.w*c)*s;}
+fn windAt(y:f32)->vec3f{return windP(y,U.env.zw);}
+// the same profile applied to any wind at 1500 m, or to the distance such a wind has covered
+fn windP(y:f32,w:vec2f)->vec3f{let s=pow(clamp(max(y,0.)/1500.,0.02,6.),.35);let a=y/9000.;
+ let c=cos(a*.8);let d=sin(a*.8);return vec3f(w.x*c-w.y*d,0.,w.x*d+w.y*c)*s;}
+// where in the last solved fluid box a point of the old, drifting, sheared and spread-out cloud came from
+fn lateP(p:vec3f)->vec3f{if(U.lt.x<.5){return p;}let c=U.dom.xz+.5*U.dom.w*U.sim.z;let q=(p.xz-c-windP(p.y,U.lt2.xy).xz)/U.lt.y+c;return vec3f(q.x,p.y,q.y);}
 /* the weather already there, and what the blast does to it */
 // overpressure in atmospheres at d metres from a burst of W kt (Brode)
 fn dpB(W:f32,d:f32)->f32{let z=max(d/pow(.875e6*max(W,1e-5),.3333),.6);return .975/z+1.455/(z*z)+5.85/(z*z*z);}
@@ -293,7 +299,8 @@ W_SIM.reduce=/*wgsl*/`
  let n=textureDimensions(t).x;if(any(id>=vec3u(n))){return;}
  let o=textureLoad(t,id,0);
  atomicMax(&b[6],u32(o.w*16.));
- if(o.x>.07){atomicMax(&b[2],n-id.y);atomicMax(&b[3],id.y+1);if(id.y>0u||U.m1.y<0.){atomicMax(&b[0],n-id.x);atomicMax(&b[1],id.x+1);atomicMax(&b[4],n-id.z);atomicMax(&b[5],id.z+1);}}
+ // in 64ths of a cell, by how full the outermost cell is, so the edges glide instead of jumping a cell at a time
+ if(o.x>.07){let f=u32(64.*sat((o.x-.07)/.55));atomicMax(&b[2],(n-1u-id.y)*64u+f);atomicMax(&b[3],id.y*64u+f);if(id.y>0u||U.m1.y<0.){atomicMax(&b[0],(n-1u-id.x)*64u+f);atomicMax(&b[1],id.x*64u+f);atomicMax(&b[4],(n-1u-id.z)*64u+f);atomicMax(&b[5],id.z*64u+f);}}
  let e=u32(min(o.z,400.)*8.);let g=e>>2u;if(g>0u){atomicAdd(&b[8],g);atomicAdd(&b[9],(e*(id.x*2u+1u))>>5u);atomicAdd(&b[10],(e*(id.y*2u+1u))>>5u);atomicAdd(&b[11],(e*(id.z*2u+1u))>>5u);}
 }`;
 W_SIM.light=/*wgsl*/`

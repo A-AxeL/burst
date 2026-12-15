@@ -120,7 +120,7 @@ fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=
  if(a3==0u){n=vec3f(sg,0,0);q=vec3f(sg,k.y,-k.x*sg);}else if(a3==1u){n=vec3f(0,sg,0);q=vec3f(k.x*sg,sg,-k.y);}else{n=vec3f(0,0,sg);q=vec3f(k.x*sg,k.y,sg);}
  if(!hi&&car&&abs(s+.5)<12.){return O;}
  var c=vec3f(0);var h=vec3f(0);var mat=0.;
- if(car){let van=step(.86,r2);
+ if(hi){}else if(car){let van=step(.86,r2);
   if(pt==0u){c=vec3f(0,.60,0);h=vec3f(.91,.33,2.2);mat=1.;if(q.y>0.){h.x=.83;if(van<.5){h.z=2.12;if(q.z>0.){c.y-=.13;}else{c.y-=.04;}}}else{h.z=2.1;}}
   else if(pt==1u){c=vec3f(0,1.17+.18*van,-.15+.1*van);h=vec3f(.76,.28+.2*van,1.12+.75*van);mat=2.;if(q.y>0.){h.x*=.82;h.z*=mix(.62,.92,van);}}
   else{let w=pt-2u;if(w>3u){return O;}c=vec3f(f32(w&1u)*1.6-.8,.33,f32(w>>1u)*2.7-1.35);h=vec3f(.125,.34,.34);mat=3.;if(a3!=0u){h.y*=.72;h.z*=.72;}}
@@ -141,7 +141,7 @@ fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=
   if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));
    if(m>0.){let e=1.-exp(-b.t*(1.2-.4*sat(m)));let go=min(m*95.,120.)*(.5+r3)*e;let roll=go/1.35;let qt=select(PI*.5,PI,r>.60);let fin=round(min(m*95.,120.)*(.5+r3)/1.35/qt)*qt;let a=mix(roll,fin,smoothstep(.75,.98,e));
     let cg=vec3f(0,.75,0);L=rot3(L-cg,kx,a);N=rot3(N,kx,a);let sw=min(m*6.,1.6)*(r2-.5)*e;L=rot3(L,vec3f(0,1,0),sw);N=rot3(N,vec3f(0,1,0),sw);
-    let hop=min(m*22.,14.)*r2;let th=b.t*1.3;let air=max(hop*th*2.-4.9*th*th,0.);let cq=select(0.,sat(m*5.)*(1.-exp(-b.t*2.5))*(.55+.6*r3),hi);let rest=select(.70-.40*cq,.75,cos(a)>0.)*abs(cos(a))+(.76-.34*cq)*abs(sin(a));L+=vec3f(b.o.x*go,rest-.03-.12*cq+air,b.o.y*go);}
+    let hop=min(m*22.,14.)*r2;let th=b.t*1.3;let air=max(hop*th*2.-4.9*th*th,0.);let cq=select(0.,sat(m*5.)*(1.-exp(-b.t*2.5))*(.55+.6*r3),hi);let rest=select(.70-.40*cq,.75,cos(a)>0.)*abs(cos(a))+(.86-.36*cq)*abs(sin(a));L+=vec3f(b.o.x*go,rest-.03-.12*cq+air,b.o.y*go);}
    else{let a=b.dp*2.2*exp(-b.t*1.6)*sin(b.t*9.);L=rot3(L,kx,a);N=rot3(N,kx,a);}}
  }else{if(ax==1u){L=vec3f(L.z,L.y,L.x);N=vec3f(N.z,N.y,N.x);}
   if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));let y=sat(L.y/8.);let a=sat((b.dp-.05)*4.5)*1.45*(1.-exp(-b.t*2.4))*smoothstep(0.,.35,y+.12*r)+b.dp*.8*exp(-b.t)*sin(b.t*11.)*y*y;L=rot3(L,kx,a);N=rot3(N,kx,a);}}
