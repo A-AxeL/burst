@@ -1,0 +1,279 @@
+const MAXD=6;
+const W_COMMON=/*wgsl*/`
+struct Det{p:vec4f,a:vec4f,b:vec4f,c:vec4f,d:vec4f};
+struct Uni{
+ vp:mat4x4f, cr:vec4f,cu:vec4f,cf:vec4f, pvp:mat4x4f,
+ cam:vec4f,pcam:vec4f,res:vec4f,
+ sunD:vec4f,sunC0:vec4f,sunC1:vec4f,amb:vec4f,
+ dom:vec4f,domO:vec4f,sim:vec4f,env:vec4f,nA:vec4f,nB:vec4f,
+ fire:vec4f,post:vec4f,m0:vec4f,m1:vec4f,
+ det:array<Det,${MAXD}>
+};
+@group(0) @binding(0) var<uniform> U:Uni;
+const PI=3.14159265;
+fn sat(x:f32)->f32{return clamp(x,0.,1.);}
+fn h11(p0:f32)->f32{var p=fract(p0*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+fn h13(p:vec3f)->f32{var q=fract(p*.1031);q+=dot(q,q.zyx+31.32);return fract((q.x+q.y)*q.z);}
+fn h12(p:vec2f)->f32{var q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+fn vn3(p:vec3f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h13(i),h13(i+vec3f(1,0,0)),f.x),mix(h13(i+vec3f(0,1,0)),h13(i+vec3f(1,1,0)),f.x),f.y),
+ mix(mix(h13(i+vec3f(0,0,1)),h13(i+vec3f(1,0,1)),f.x),mix(h13(i+vec3f(0,1,1)),h13(i+vec3f(1,1,1)),f.x),f.y),f.z);}
+fn vn2(p:vec2f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(h12(i),h12(i+vec2f(1,0)),f.x),mix(h12(i+vec2f(0,1)),h12(i+vec2f(1,1)),f.x),f.y);}
+fn emis(T:f32)->f32{return 2.2*pow(max(T,0.)/2.,5.)*smoothstep(.65,1.1,T);}
+fn bb(T:f32)->vec3f{
+ let t=clamp(T,.8,12.);
+ let r=1.;let g=sat(.39*log(t*10.)-.632);let b=select(select(sat(.543*log(t*10.-10.)-1.196),0.,t<1.9),1.,t>=6.6);
+ var c=vec3f(r,pow(g,2.2),pow(b,2.2));
+ if(t>6.6){c.x=pow(sat(1.293*pow(t*10.-60.,-.1332)),2.2);c.y=pow(sat(1.13*pow(t*10.-60.,-.0755)),2.2);}
+ return c/max(dot(c,vec3f(.2126,.7152,.0722)),.05);}
+// the real cloud stays optically thick as it spreads: scale material with growth
+fn vis(s:vec4f)->vec4f{let g=U.m0.y;let m=(s.y+s.z)*g;let k=g/(1.+m*.35);return vec4f(s.x,s.y*k,s.z*k,s.w);}
+fn windAt(y:f32)->vec3f{let s=pow(clamp(max(y,0.)/1500.,0.02,6.),.35);let a=y/9000.;
+ let c=cos(a*.8);let d=sin(a*.8);return vec3f(U.env.z*c-U.env.w*d,0.,U.env.z*d+U.env.w*c)*s;}
+// rising column / ejecta fan of a buried or submerged burst
+fn nozzle(p:vec3f,i:i32)->f32{let D=U.det[i];if(D.b.y<1.5||D.p.w<0.||D.p.w>D.c.z){return 0.;}
+ let t=D.p.w;let q=p.xz-D.p.xz;let rr=length(q);let a=normalize(q+.01);let H=D.d.z*D.d.z/19.6;let y=max(p.y,0.);
+ let earth=D.b.y>2.5;let n=vn3(vec3f(a*select(3.5,6.,earth),D.c.w));let n2=vn3(vec3f(a*11.,D.c.w+y/D.d.w*.6));
+ let top=(D.d.z*t-4.9*t*t)*select(.80+.28*n,.45+.75*n*n+.2*n2,earth)+U.dom.w;
+ let r0=D.d.w*(.55+.45*sat(t*.8))*select(1.+.45*smoothstep(.55,1.1,y/H),.7+1.5*y/H*(.6+.8*n2),earth)*(.9+.2*n2);
+ let x=rr/r0;return smoothstep(1.12,.86,x)*(.35+.65*smoothstep(.2,.75,x))*smoothstep(top+U.dom.w,top-U.dom.w,y);}
+`;
+const W_SIM={};
+W_SIM.advect=/*wgsl*/`
+@group(0) @binding(1) var smp:sampler;
+@group(0) @binding(2) var tv:texture_3d<f32>;
+@group(0) @binding(3) var ts:texture_3d<f32>;
+@group(0) @binding(4) var ov:texture_storage_3d<rgba16float,write>;
+@group(0) @binding(5) var os:texture_storage_3d<rgba16float,write>;
+fn cr(t:texture_3d<f32>,u:vec3f,N:f32)->vec4f{
+ let x=u*N-.5;let b=floor(x);let f=x-b;
+ let w0=f*(-.5+f*(1.-.5*f));let w1=1.+f*f*(-2.5+1.5*f);let w2=f*(.5+f*(2.-1.5*f));let w3=f*f*(-.5+.5*f);
+ let w=w1+w2;let c=(b+.5+w2/w)/N;let a=(b-.5)/N;let d=(b+2.5)/N;
+ let s0=textureSampleLevel(t,smp,c,0.);
+ let s1=textureSampleLevel(t,smp,vec3f(a.x,c.yz),0.);let s2=textureSampleLevel(t,smp,vec3f(d.x,c.yz),0.);
+ let s3=textureSampleLevel(t,smp,vec3f(c.x,a.y,c.z),0.);let s4=textureSampleLevel(t,smp,vec3f(c.x,d.y,c.z),0.);
+ let s5=textureSampleLevel(t,smp,vec3f(c.xy,a.z),0.);let s6=textureSampleLevel(t,smp,vec3f(c.xy,d.z),0.);
+ let k0=w.x*w.y*w.z;let k1=w0.x*w.y*w.z;let k2=w3.x*w.y*w.z;let k3=w.x*w0.y*w.z;let k4=w.x*w3.y*w.z;let k5=w.x*w.y*w0.z;let k6=w.x*w.y*w3.z;
+ let r=(s0*k0+s1*k1+s2*k2+s3*k3+s4*k4+s5*k5+s6*k6)/(k0+k1+k2+k3+k4+k5+k6);
+ let mn=min(s0,min(min(min(s1,s2),min(s3,s4)),min(s5,s6)));let mx=max(s0,max(max(max(s1,s2),max(s3,s4)),max(s5,s6)));
+ return clamp(r,mn,mx);}
+fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.,y));}
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let N=U.sim.z;if(any(vec3f(id)>=vec3f(N))){return;}
+ let dt=U.sim.x;let h=U.dom.w;let p=U.dom.xyz+(vec3f(id)+.5)*h;let LO=U.domO.w*N;
+ let u0=(p-U.domO.xyz)/LO;
+ var v1=textureSampleLevel(tv,smp,u0,0.).xyz;
+ v1=textureSampleLevel(tv,smp,(p-.5*dt*v1-U.domO.xyz)/LO,0.).xyz;
+ var q=p-dt*v1;if(U.dom.y<1.){q.y=max(q.y,h*.5);}
+ let uq=(q-U.domO.xyz)/LO;
+ let wnd=windAt(p.y);var v=wnd;var s=vec4f(0);
+ let e=.25/N;
+ if(all(uq>vec3f(-e))&&all(uq<vec3f(1.+e))){v=cr(tv,uq,N).xyz;s=cr(ts,uq,N);}
+ s=vec4f(s.x,max(s.yzw,vec3f(0)));
+ let moist=smoothstep(.02,.15,s.y+s.z)*smoothstep(1.1,.6,s.w);
+ s.x-=v.y*dt*N2g(p.y)*mix(1.,.55,moist*U.env.y);
+ s.w=s.w/pow(1.+3.*U.nB.z*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*U.nB.z*.35);
+ let rh=U.env.y;
+ let lcl=mix(4200.,500.,rh);
+ s.z+=dt*moist*max(v.y,0.)*2.2e-4*rh*smoothstep(lcl*.7,lcl*1.6,p.y)*step(s.z,1.4)*sat(s.x*40.+.4);
+ s.z*=exp(-dt*(1.-rh)*.004);s.y*=exp(-dt*.0006);
+ let nD=i32(U.sim.w);
+ for(var i=0;i<nD;i++){
+  let D=U.det[i];let t=D.p.w;if(t<0.){continue;}
+  let rv=p-D.p.xyz;let rr=length(rv.xz);let Rf=D.a.y;
+  if(D.b.y<1.5){
+   if(t<D.c.z+dt){
+    let dir=normalize(rv+vec3f(.001));
+    let n=vn3(dir*2.6+D.c.w)*.6+vn3(dir*6.+D.c.w*2.)*.4;
+    let R=D.d.x*(.93+.14*n);let dd=length(rv);let m=smoothstep(R+h,R-h,dd);
+    s.x=mix(s.x,max(s.x,.94-.1*n),m);s.w=max(s.w,m*(5.2+1.6*n));
+    let gnd=D.b.z;
+    s.y=max(s.y,m*(.45+gnd*1.1*smoothstep(.75,.1,p.y/(R+1.))));
+    v=mix(v,wnd+dir*D.d.x*.12/max(D.c.z,.05)*min(dd/R,1.)*step(D.p.y,4e4)+(vec3f(vn3(p/Rf*4.),vn3(p/Rf*4.+7.),vn3(p/Rf*4.+13.))-.5)*Rf*.06,m*.7);
+   }
+  }else{
+   let k=nozzle(p,i);
+   if(k>0.){let V=max(D.d.z-9.8*t,0.)*mix(1.,.55,sat(p.y*19.6/(D.d.z*D.d.z)));let e=D.b.y>2.5;let rd=rv.xz/max(D.d.w,1.);
+    v=mix(v,vec3f(rd.x*select(.06,.30,e),1.,rd.y*select(.06,.30,e))*V*(.8+.4*vn3(p/D.d.w*4.)),sat(k*1.6));
+    if(e){s.y=mix(s.y,1.6,sat(k*2.));s.w=max(s.w,k*2.4*D.b.z*smoothstep(1.2,.2,t));}else{s.z=mix(s.z,1.6,sat(k*2.));}
+    s.x=mix(s.x,-.22,sat(k*2.));}
+  }
+  // afterwind lofts loose surface
+  if(p.y<4.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(4.*h,1.2*h,p.y);
+   let uh=length(v.xz-wnd.xz)+max(v.y,0.);let ur=.10*sqrt(9.8*Rf);
+   if(D.a.w>0.&&rr<D.a.z){// ground heated by the flash keeps feeding the stem
+    s.x=max(s.x,.5*lay*D.c.y*(1.-D.b.z)*smoothstep(1.5*Rf,.3*Rf,rr)*exp(-t*U.nB.z*5.)*(.6+.8*vn2(p.xz/Rf*3.+t*.05)));
+    let q=lay*lay*.45*D.c.y*smoothstep(D.a.w*.85,D.a.w*.25,rr)*(.4+1.2*vn2(p.xz/Rf*5.+3.))*exp(-t*U.nB.z*.8);if(U.env.x==2.){s.z=max(s.z,q*.6);}else{s.y=max(s.y,q);}}
+   let m=smoothstep(.5,2.2,uh/ur)*smoothstep(2.9*Rf,1.2*Rf,rr)*D.c.y*(.4+1.2*vn2(p.xz/Rf*7.+t*.1));
+   let a=lay*lay*m*dt*ur/h*2.2;
+   if(U.env.x==2.){s.z=min(s.z+a*.7,max(s.z,1.1));}else{s.y=min(s.y+a,max(s.y,1.9));}
+  }
+ }
+ // burning city / forest
+ if((U.env.x==1.||U.env.x==4.)&&p.y<h*3.&&U.dom.y<1.&&nD>0){
+  for(var i=0;i<nD;i++){let D=U.det[i];if(D.p.w<2.||D.b.y>1.5){continue;}
+   let g=max(h*2.,90.);let c=floor(p.xz/g);let r=length(p.xz-D.p.xz);
+   let on=step(.72,h12(c+D.c.w))*smoothstep(min(D.d.z,4.*D.a.y),min(D.d.z,4.*D.a.y)*.4,r)*smoothstep(2.,25.,D.p.w)*smoothstep(1500.,500.,D.p.w);
+   let ly=smoothstep(3.*h,h,p.y);s.x=max(s.x,on*.05*ly);s.y=max(s.y,on*.28*ly);}
+ }
+ v.y+=9.8*clamp(s.x,-.5,.95)*dt;
+ s.x=clamp(s.x,-.5,.97);
+ let uu=(vec3f(id)+.5)/N;let b=min(min(min(uu.x,1.-uu.x),min(uu.z,1.-uu.z)),1.-uu.y);
+ let sp=smoothstep(.07,0.,b);v=mix(v,wnd,sp*.35);s=mix(s,vec4f(0),sp*.1);
+ textureStore(ov,id,vec4f(v,0));textureStore(os,id,s);
+}`;
+const W_LD=`fn ld(t:texture_3d<f32>,p:vec3i)->vec3f{return textureLoad(t,clamp(p,vec3i(0),vec3i(i32(U.sim.z)-1)),0).xyz;}`;
+W_SIM.curl=W_LD+/*wgsl*/`
+@group(0) @binding(1) var tv:texture_3d<f32>;
+@group(0) @binding(2) var o:texture_storage_3d<rgba16float,write>;
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let i=vec3i(id);if(any(id>=vec3u(u32(U.sim.z)))){return;}
+ let x=ld(tv,i+vec3i(1,0,0))-ld(tv,i-vec3i(1,0,0));let y=ld(tv,i+vec3i(0,1,0))-ld(tv,i-vec3i(0,1,0));let z=ld(tv,i+vec3i(0,0,1))-ld(tv,i-vec3i(0,0,1));
+ let w=.5*vec3f(y.z-z.y,z.x-x.z,x.y-y.x);textureStore(o,id,vec4f(w,length(w)));}`;
+W_SIM.conf=/*wgsl*/`
+@group(0) @binding(1) var tv:texture_3d<f32>;
+@group(0) @binding(2) var tc:texture_3d<f32>;
+@group(0) @binding(3) var o:texture_storage_3d<rgba16float,write>;
+fn c(p:vec3i)->f32{return textureLoad(tc,clamp(p,vec3i(0),vec3i(i32(U.sim.z)-1)),0).w;}
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let i=vec3i(id);if(any(id>=vec3u(u32(U.sim.z)))){return;}
+ var v=textureLoad(tv,i,0).xyz;let w=textureLoad(tc,i,0);
+ let g=vec3f(c(i+vec3i(1,0,0))-c(i-vec3i(1,0,0)),c(i+vec3i(0,1,0))-c(i-vec3i(0,1,0)),c(i+vec3i(0,0,1))-c(i-vec3i(0,0,1)));
+ let n=g/(length(g)+1e-4);
+ // w is curl*h, so this is eps*h*(n x curl)
+ v+=min(U.sim.x*.22*w.w/U.dom.w,.12)*cross(n,w.xyz/(w.w+1e-5))*w.w;
+ textureStore(o,id,vec4f(v,0));}`;
+W_SIM.div=W_LD+/*wgsl*/`
+@group(0) @binding(1) var tv:texture_3d<f32>;
+@group(0) @binding(2) var o:texture_storage_3d<r32float,write>;
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let i=vec3i(id);if(any(id>=vec3u(u32(U.sim.z)))){return;}
+ let c=ld(tv,i);var yb=ld(tv,i-vec3i(0,1,0)).y;if(i.y==0&&U.dom.y<1.){yb=-c.y;}
+ var d=.5*(ld(tv,i+vec3i(1,0,0)).x-ld(tv,i-vec3i(1,0,0)).x+ld(tv,i+vec3i(0,1,0)).y-yb+ld(tv,i+vec3i(0,0,1)).z-ld(tv,i-vec3i(0,0,1)).z);
+ let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;d-=h*clamp(c.y,-160.,160.)/8500.*smoothstep(48e3,26e3,py);
+ let p=U.dom.xyz+(vec3f(id)+.5)*h;
+
+ if(id.y==0u&&U.dom.y<1.){for(var k=0;k<i32(U.sim.w);k++){if(U.det[k].b.y>1.5){d-=nozzle(p,k)*max(U.det[k].d.z-9.8*U.det[k].p.w,0.);}}}
+ textureStore(o,id,vec4f(d));}`;
+const W_PG=`fn pg(t0:vec3i,n:i32)->f32{var p=t0;if(p.y<0&&U.dom.y<1.){p.y=0;}if(any(p<vec3i(0))||any(p>=vec3i(n))){return 0.;}`;
+W_SIM.smooth=/*wgsl*/`
+override RB:i32=0;
+@group(0) @binding(1) var pr:texture_storage_3d<r32float,read_write>;
+@group(0) @binding(2) var rh:texture_3d<f32>;
+${W_PG} return textureLoad(pr,p).x;}
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let n=i32(textureDimensions(rh).x);let i=vec3i(id);if(any(i>=vec3i(n))||((i.x+i.y+i.z)&1)!=RB){return;}
+ let s=pg(i+vec3i(1,0,0),n)+pg(i-vec3i(1,0,0),n)+pg(i+vec3i(0,1,0),n)+pg(i-vec3i(0,1,0),n)+pg(i+vec3i(0,0,1),n)+pg(i-vec3i(0,0,1),n);
+ textureStore(pr,i,vec4f((s-textureLoad(rh,i,0).x)/6.));}`;
+W_SIM.restrict=/*wgsl*/`
+@group(0) @binding(1) var pr:texture_3d<f32>;
+@group(0) @binding(2) var rh:texture_3d<f32>;
+@group(0) @binding(3) var cr:texture_storage_3d<r32float,write>;
+@group(0) @binding(4) var cp:texture_storage_3d<r32float,write>;
+${W_PG} return textureLoad(pr,p,0).x;}
+fn rs(i:vec3i,n:i32)->f32{
+ let s=pg(i+vec3i(1,0,0),n)+pg(i-vec3i(1,0,0),n)+pg(i+vec3i(0,1,0),n)+pg(i-vec3i(0,1,0),n)+pg(i+vec3i(0,0,1),n)+pg(i-vec3i(0,0,1),n);
+ return textureLoad(rh,i,0).x-(s-6.*pg(i,n));}
+@compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let n=i32(textureDimensions(rh).x);let i=vec3i(id)*2;if(any(i>=vec3i(n))){return;}
+ var a=0.;for(var k=0;k<8;k++){a+=rs(i+vec3i(k&1,(k>>1)&1,k>>2),n);}
+ textureStore(cr,id,vec4f(a*.5));textureStore(cp,id,vec4f(0));}`;
+W_SIM.prolong=/*wgsl*/`
+@group(0) @binding(1) var pr:texture_storage_3d<r32float,read_write>;
+@group(0) @binding(2) var cp:texture_3d<f32>;
+${W_PG} return textureLoad(cp,p,0).x;}
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let i=vec3i(id);let n=i32(textureDimensions(cp).x);if(any(i>=vec3i(n*2))){return;}
+ let c=i/2;let d=(i&vec3i(1))*2-1;var a=0.;
+ for(var k=0;k<8;k++){let o=vec3i(k&1,(k>>1)&1,k>>2);let w=select(vec3f(.75),vec3f(.25),o==vec3i(1));a+=w.x*w.y*w.z*pg(c+o*d,n);}
+ textureStore(pr,i,vec4f(textureLoad(pr,i).x+a*step(0.,U.sim.x)));}`;
+W_SIM.project=/*wgsl*/`
+@group(0) @binding(1) var tv:texture_3d<f32>;
+@group(0) @binding(2) var pr:texture_3d<f32>;
+@group(0) @binding(3) var o:texture_storage_3d<rgba16float,write>;
+${W_PG} return textureLoad(pr,p,0).x;}
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let n=i32(U.sim.z);let i=vec3i(id);if(any(i>=vec3i(n))){return;}
+ let g=vec3f(pg(i+vec3i(1,0,0),n)-pg(i-vec3i(1,0,0),n),pg(i+vec3i(0,1,0),n)-pg(i-vec3i(0,1,0),n),pg(i+vec3i(0,0,1),n)-pg(i-vec3i(0,0,1),n));
+ // collocated grid: damp the odd-even mode, more strongly at the ground
+ let m=i32(U.sim.z)-1;var av=vec3f(0);for(var k=0;k<6;k++){var o=vec3i(0);o[k/2]=(k&1)*2-1;var q=i+o;var f=vec3f(1);if(q.y<0&&U.dom.y<1.){f.y=-1.;}av+=f*textureLoad(tv,clamp(q,vec3i(0),vec3i(m)),0).xyz/6.;}
+ let vv=mix(textureLoad(tv,i,0).xyz,av,select(.02,.14,i.y<5&&U.dom.y<1.));
+ textureStore(o,id,vec4f(clamp(vv-.5*g,vec3f(-3000.),vec3f(3000.)),0));}`;
+// advected noise coordinates, two phases
+W_SIM.disp=/*wgsl*/`
+override PH:i32=0;
+@group(0) @binding(1) var smp:sampler;
+@group(0) @binding(2) var tv:texture_3d<f32>;
+@group(0) @binding(3) var td:texture_3d<f32>;
+@group(0) @binding(4) var o:texture_storage_3d<rgba16float,write>;
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let N=U.sim.z*.5;if(any(vec3f(id)>=vec3f(N))){return;}
+ let rst=select(U.nB.y,U.nA.z,PH==0);if(rst>.5){textureStore(o,id,vec4f(0));return;}
+ let h=U.dom.w*2.;let p=U.dom.xyz+(vec3f(id)+.5)*h;let LO=U.domO.w*U.sim.z;let dt=U.sim.x;
+ let v=textureSampleLevel(tv,smp,(p-U.dom.xyz)/(U.dom.w*U.sim.z),0.).xyz;
+ let u=(p-dt*v-U.domO.xyz)/LO;var d=vec3f(0);
+ if(all(u>=vec3f(0))&&all(u<=vec3f(1))){d=textureSampleLevel(td,smp,u,0.).xyz;}
+ textureStore(o,id,vec4f(d+v*dt,0));}`;
+W_SIM.occ=/*wgsl*/`
+@group(0) @binding(1) var smp:sampler;
+@group(0) @binding(2) var tv:texture_3d<f32>;
+@group(0) @binding(3) var ts:texture_3d<f32>;
+@group(0) @binding(4) var o:texture_storage_3d<rgba16float,write>;
+@compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let N=U.sim.z;if(any(vec3f(id)*8.>=vec3f(N))){return;}
+ var m=0.;var w=0.;var e=0.;var u=0.;
+ for(var k=0;k<125;k++){let q=(vec3f(id)*8.+vec3f(f32(k%5),f32((k/5)%5),f32(k/25))*2.5-1.)/N;
+  let s=vis(textureSampleLevel(ts,smp,q,0.));m=max(m,s.y+s.z+.5*smoothstep(.7,2.,s.w));w=max(w,s.w);e+=emis(s.w);}
+ for(var k=0;k<8;k++){let q=(vec3f(id)*8.+vec3f(f32(k&1),f32((k>>1)&1),f32(k>>2))*4.+2.)/N;u=max(u,length(textureSampleLevel(tv,smp,q,0.).xyz));}
+ textureStore(o,id,vec4f(m,w,e/125.,u));}`;
+W_SIM.reduce=/*wgsl*/`
+@group(0) @binding(1) var t:texture_3d<f32>;
+@group(0) @binding(2) var<storage,read_write> b:array<atomic<u32>,16>;
+@compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let n=textureDimensions(t).x;if(any(id>=vec3u(n))){return;}
+ let o=textureLoad(t,id,0);_=U.sim.x;
+ atomicMax(&b[6],u32(o.w*16.));
+ if(o.x>.012){atomicMax(&b[2],n-id.y);atomicMax(&b[3],id.y+1);if(id.y>0u){atomicMax(&b[0],n-id.x);atomicMax(&b[1],id.x+1);atomicMax(&b[4],n-id.z);atomicMax(&b[5],id.z+1);}}
+ let e=u32(min(o.z,2000.)*16.);if(e>0){atomicAdd(&b[8],e);atomicAdd(&b[9],e*id.x/4);atomicAdd(&b[10],e*id.y/4);atomicAdd(&b[11],e*id.z/4);}
+}`;
+W_SIM.light=/*wgsl*/`
+@group(0) @binding(1) var smp:sampler;
+@group(0) @binding(2) var ts:texture_3d<f32>;
+@group(0) @binding(3) var o:texture_storage_3d<rgba16float,write>;
+fn den(u:vec3f)->f32{let s=vis(textureSampleLevel(ts,smp,u,0.));return (s.y+s.z)*smoothstep(0.,.12,s.y+s.z);}
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let N=U.sim.z*.5;if(any(vec3f(id)>=vec3f(N))){return;}
+ let u=(vec3f(id)+.5)/N;let L=U.sim.z*U.dom.w;
+ var a=0.;var st=.009;var t=st*(.6+.5*h13(vec3f(id)));
+ for(var i=0;i<22;i++){let q=u+U.sunD.xyz*t;if(any(q<vec3f(0))||any(q>vec3f(1))){break;}a+=den(q)*st;st*=1.13;t+=st;if(a>.1){break;}}
+ var s=0.;st=.02;t=st;
+ for(var i=0;i<7;i++){let q=u+vec3f(.25*f32((i&1)*2-1),1.,.25*f32((i&2)-1))*t;if(q.y>1.){break;}s+=den(q)*st;st*=1.35;t+=st;}
+ var bl=0.;var ws=0.;for(var i=0;i<27;i++){let c=vec3f(f32(i%3),f32((i/3)%3),f32(i/9))-1.;let w=1.-.28*dot(c,c);let q=vis(textureSampleLevel(ts,smp,u+c*1.15/N,0.));bl+=w*smoothstep(0.,.5,q.y+q.z+.55*smoothstep(.7,2.4,q.w));ws+=w;}
+ let K=U.m0.w;textureStore(o,id,vec4f(min(a*K,40.),exp(-s*K*.22),bl/ws,0.));}`;
+W_SIM.glow=/*wgsl*/`
+@group(0) @binding(1) var smp:sampler;
+@group(0) @binding(2) var ts:texture_3d<f32>;
+@group(0) @binding(3) var tg:texture_3d<f32>;
+@group(0) @binding(4) var o:texture_storage_3d<rgba16float,write>;
+fn g(p:vec3i,n:i32)->vec3f{if(any(p<vec3i(0))||any(p>=vec3i(n))){return vec3f(0);}return textureLoad(tg,p,0).xyz;}
+@compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let n=i32(textureDimensions(tg).x);let i=vec3i(id);if(any(i>=vec3i(n))){return;}
+ var e=vec3f(0);var d=0.;
+ for(var k=0;k<8;k++){let s=vis(textureSampleLevel(ts,smp,(vec3f(id)+.25+.5*vec3f(f32(k&1),f32((k>>1)&1),f32(k>>2)))/f32(n),0.));d+=s.y+s.z;e+=min(emis(s.w),400.)*bb(s.w);}
+ d/=8.;e/=8.;let tr=exp(-d*U.m0.w/f32(n)*.16)*.975;
+ let a=(g(i+vec3i(1,0,0),n)+g(i-vec3i(1,0,0),n)+g(i+vec3i(0,1,0),n)+g(i-vec3i(0,1,0),n)+g(i+vec3i(0,0,1),n)+g(i-vec3i(0,0,1),n))/6.;
+ textureStore(o,id,vec4f(a*tr+e*.16,0));}`;
+W_SIM.noise=/*wgsl*/`
+@group(0) @binding(1) var o:texture_storage_3d<rgba8unorm,write>;
+fn hv(p:vec3f,f:f32)->vec3f{let q=p-floor(p/f)*f;return vec3f(h13(q+3.1),h13(q*1.7+11.3),h13(q*2.3+27.9));}
+fn wor(p:vec3f,f:f32)->f32{let x=p*f;let i=floor(x);let r=x-i;var d=9.;
+ for(var k=0;k<27;k++){let c=vec3f(f32(k%3),f32((k/3)%3),f32(k/9))-1.;let q=c+hv(i+c,f)-r;d=min(d,dot(q,q));}return 1.-sqrt(d);}
+fn per(p:vec3f,f:f32)->f32{let x=p*f;let i=floor(x);let r=x-i;let w=r*r*r*(r*(r*6.-15.)+10.);var a=0.;
+ for(var k=0;k<8;k++){let c=vec3f(f32(k&1),f32((k>>1)&1),f32(k>>2));let g=hv(i+c,f)*2.-1.;let m=mix(1.-w,w,c);a+=m.x*m.y*m.z*dot(g,r-c);}return a;}
+@compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let n=f32(textureDimensions(o).x);if(any(vec3f(id)>=vec3f(n))){return;}
+ let p=(vec3f(id)+.5+U.sim.x*0.)/n;
+ let a=wor(p,4.);let b=wor(p,8.);let c=wor(p,16.);let d=wor(p,30.);
+ let f=per(p,4.)+.5*per(p,8.)+.25*per(p,16.)+.12*per(p,32.);
+ textureStore(o,id,vec4f(a*.58+b*.28+c*.14,b*.55+c*.3+d*.15,f*.6+.5,c*.6+d*.4));}`;

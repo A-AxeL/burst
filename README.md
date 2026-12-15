@@ -1,0 +1,24 @@
+# Burst
+
+Nuclear explosion sandbox. WebGPU, no dependencies. Open `dist/index.html` in Chrome or Edge.
+
+## Layout
+
+- `src/1_common.js` shared shader code and the fluid solver
+- `src/2_render.js` sky, terrain, buildings, cloud ray march, post
+- `src/3_main.js` blast physics, scenarios, quality presets, GPU setup, frame loop
+- `src/4_ui.js` sound, controls, HUD
+- `src/5_test.js` test hooks, not in the release build
+- `src/shell.html` page and styles
+
+## Build
+
+`sh build.sh` writes `dist/index.html`. The version comes from `VERSION`.
+
+## Release
+
+1. Bump `VERSION`: +0.0.1 for a small change, +0.1.0 for a big one.
+2. Add an entry to `CHANGELOG.md`.
+3. Build, commit, tag `vX.Y.Z`.
+
+To go back to an old version: `git checkout vX.Y.Z`.
