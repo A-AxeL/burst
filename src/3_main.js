@@ -123,9 +123,17 @@ function resize(){
 
 /* ---------- world ---------- */
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// what the viewer can bump into: building footprints by 110 m cell
+const foot=new Map();
+function bump(x,y,z,r){if(S.env!==1)return null;let hit=null;
+  for(const b of foot.get(Math.floor(x/110)+','+Math.floor(z/110))||[]){const dx=x-b[0],dz=z-b[1],ox=b[2]+r-Math.abs(dx),oz=b[3]+r-Math.abs(dz);if(ox<=0||oz<=0||y>b[4]+.5)continue;
+    // blown-in buildings no longer stop anyone
+    if(S.dets.some(D=>{const d=Math.hypot(b[0]-D.x,D.h,b[1]-D.z);return D.t>tabAt(D.T,d,0)&&tabAt(D.T,d,1)>.14}))continue;
+    if(ox<oz)x=b[0]+Math.sign(dx||1)*(b[2]+r);else z=b[1]+Math.sign(dz||1)*(b[3]+r);hit=[x,z]}return hit}
 function buildInst(){
   const a=[],r=rng(7),low=S.q==='Low';
-  const box=(x,z,w,d,h)=>{const big=h>34,nx=big&&!low?2:1,ny=Math.max(1,Math.min(big?9:2,Math.round(h/(big?17:7))));
+  foot.clear();
+  const box=(x,z,w,d,h)=>{for(const kx of[0,1])for(const kz of[0,1]){const k=Math.floor((x+(kx?1:-1)*w/2)/110)+','+Math.floor((z+(kz?1:-1)*d/2)/110);let l=foot.get(k);if(!l)foot.set(k,l=[]);const b=[x,z,w/2,d/2,h];if(!l.some(q=>q[0]===x&&q[1]===z&&q[2]>=w/2))l.push(b)}const big=h>34,nx=big&&!low?2:1,ny=Math.max(1,Math.min(big?9:2,Math.round(h/(big?17:7))));
     for(let i=0;i<nx;i++)for(let k=0;k<nx;k++)for(let j=0;j<ny;j++)a.push(x+(i-(nx-1)/2)*w/nx,j*h/ny,z+(k-(nx-1)/2)*d/nx,r()*100+.01,w/nx,h/ny,d/nx,h)};
   if(S.env===1){const p=110,m=low?45:64;
     for(let i=-m;i<=m;i++)for(let k=-m;k<=m;k++){const x=i*p+55-55+0,z=k*p,R0=Math.hypot(x,z);if(R0>m*p||r()<.05+.35*(R0/(m*p))**3)continue;
@@ -289,8 +297,8 @@ function camera(dt){
     const base=walk?5:(25+Math.max(cam.p[1]-groundY(cam.p[0],cam.p[2]),0)*.8)*S.fly;
     let m=V.add(V.mul(fl,az),V.mul(r,ax));if(!walk)m[1]+=ay;const n=V.len(m);m=n>1?V.mul(m,1/n):m;
     const gv=V.mul(m,base*fast),a=ez(n?7:10);cam.vel=cam.vel.map((x,i)=>x+(gv[i]-x)*a);
-    if(walk){cam.gp[0]+=cam.vel[0]*dt;cam.gp[1]+=cam.vel[2]*dt;if(n){S.dist=clamp(Math.hypot(...cam.gp)/1000,.1,300);$('#dist').value=Math.log10(S.dist);$('#o-dist').textContent=fD(S.dist*1000)}p=[cam.gp[0],groundY(...cam.gp)+eyeH()+(n>.1?Math.abs(Math.sin(performance.now()/190))*.05:0),cam.gp[1]]}
-    else{p=V.add(cam.p,V.mul(cam.vel,dt));p[1]=clamp(p[1],groundY(p[0],p[2])+2,4e5)}
+    if(walk){cam.gp[0]+=cam.vel[0]*dt;cam.gp[1]+=cam.vel[2]*dt;const q=n&&bump(cam.gp[0],1,cam.gp[1],.45);if(q)cam.gp=q;if(n){S.dist=clamp(Math.hypot(...cam.gp)/1000,.1,300);$('#dist').value=Math.log10(S.dist);$('#o-dist').textContent=fD(S.dist*1000)}p=[cam.gp[0],groundY(...cam.gp)+eyeH()+(n>.1?Math.abs(Math.sin(performance.now()/190))*.05:0),cam.gp[1]]}
+    else{p=V.add(cam.p,V.mul(cam.vel,dt));const q=V.len(cam.vel)<120&&V.len(cam.vel)>.01&&bump(p[0],p[1],p[2],1.2);if(q){p[0]=q[0];p[2]=q[1]}p[1]=clamp(p[1],groundY(p[0],p[2])+2,4e5)}
     if(cam.aim){const g=V.norm(V.sub([cam.tx,Math.max(D?cam.ty:Math.max(S.h,0)*.8,eyeH()+S.dist*55),cam.tz],p));cam.gfy=cam.fy+wrap(Math.atan2(g[0],g[2])-cam.fy);cam.gfp=Math.asin(clamp(g[1],-1,1))+.02}
     const q=cam.aim?ez(5):ez(26);cam.fy+=(cam.gfy-cam.fy)*q;cam.fp+=(cam.gfp-cam.fp)*q;f=dirOf(cam.fy,cam.fp)}
   cam.p=p;

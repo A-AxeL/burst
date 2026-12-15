@@ -106,17 +106,20 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@l
  if(a3==0u){n=vec3f(sg,0,0);q=vec3f(sg,k.y,-k.x*sg);}else if(a3==1u){n=vec3f(0,sg,0);q=vec3f(k.x*sg,sg,-k.y);}else{n=vec3f(0,0,sg);q=vec3f(k.x*sg,k.y,sg);}
  var c=vec3f(0);var h=vec3f(0);var mat=0.;
  if(car){let van=step(.86,r2);
-  if(pt==0u){c=vec3f(0,.62,0);h=vec3f(.90,.30,2.15);mat=1.;if(q.y>0.){h.x=.84;}}
+  if(pt==0u){c=vec3f(0,.60,0);h=vec3f(.91,.33,2.2);mat=1.;if(q.y>0.){h.x=.83;if(van<.5){h.z=2.12;if(q.z>0.){c.y-=.13;}else{c.y-=.04;}}}else{h.z=2.1;}}
   else if(pt==1u){c=vec3f(0,1.17+.18*van,-.15+.1*van);h=vec3f(.76,.28+.2*van,1.12+.75*van);mat=2.;if(q.y>0.){h.x*=.82;h.z*=mix(.62,.92,van);}}
-  else{let w=pt-2u;if(w>3u){return O;}c=vec3f(f32(w&1u)*1.6-.8,.33,f32(w>>1u)*2.7-1.35);h=vec3f(.12,.33,.33);mat=3.;if(abs(q.y)>.5&&abs(q.z)>.5){h.y*=.78;h.z*=.78;}}
+  else{let w=pt-2u;if(w>3u){return O;}c=vec3f(f32(w&1u)*1.6-.8,.33,f32(w>>1u)*2.7-1.35);h=vec3f(.125,.34,.34);mat=3.;if(a3!=0u){h.y*=.72;h.z*=.72;}}
  }else{if(pt==0u){c=vec3f(0,4.,0);h=vec3f(.07,4.,.07);mat=4.;if(q.y>0.){h.x*=.6;h.z*=.6;}}else if(pt==1u){c=vec3f(-sd*.9,7.95,0);h=vec3f(.95,.05,.05);mat=4.;}else if(pt==2u){c=vec3f(-sd*1.75,7.88,0);h=vec3f(.34,.06,.13);mat=5.;}else{return O;}}
  var L=c+q*h;let lc=L;let b=blast(base+vec3f(0,1,0));if(b.dp>3.){return O;}
  var N=n;
  if(car){ // local frame: x across, z along
-  if(ax==1u){L=vec3f(L.z,L.y,L.x);N=vec3f(N.z,N.y,N.x);}let yaw=(r3-.5)*.08;L=rot3(L,vec3f(0,1,0),yaw);N=rot3(N,vec3f(0,1,0),yaw);
-  if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));let m=max(b.dp-(.10+.09*r2),0.);
+  if(ax==1u){L=vec3f(L.z,L.y,L.x);N=vec3f(N.z,N.y,N.x);}var yaw=(r3-.5)*.08;let m=max(b.dp-(.10+.09*r2),0.);
+  // the wind swings a car broadside before it starts to roll, so it tumbles over its long side and never stands on its nose
+  if(b.t>0.&&m>0.){var dy=atan2(b.o.y,-b.o.x)-f32(ax)*PI*.5;dy-=round(dy/PI)*PI;yaw+=dy*smoothstep(0.,.22,1.-exp(-b.t*1.2));}
+  L=rot3(L,vec3f(0,1,0),yaw);N=rot3(N,vec3f(0,1,0),yaw);
+  if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));
    if(m>0.){let e=1.-exp(-b.t*(1.2-.4*sat(m)));let go=min(m*95.,120.)*(.5+r3)*e;let roll=go/1.35;let fin=round(min(m*95.,120.)*(.5+r3)/1.35/(PI*.5))*PI*.5;let a=mix(roll,fin,smoothstep(.75,.98,e));
-    let cg=vec3f(0,.75,0);L=rot3(L-cg,kx,a);N=rot3(N,kx,a);let sp=rot3(L,vec3f(0,1,0),m*6.*(r2-.5)*e);L=sp;N=rot3(N,vec3f(0,1,0),m*6.*(r2-.5)*e);
+    let cg=vec3f(0,.75,0);L=rot3(L-cg,kx,a);N=rot3(N,kx,a);let sw=min(m*6.,1.6)*(r2-.5)*e;L=rot3(L,vec3f(0,1,0),sw);N=rot3(N,vec3f(0,1,0),sw);
     let hop=min(m*22.,14.)*r2;let th=b.t*1.3;let air=max(hop*th*2.-4.9*th*th,0.);L+=vec3f(b.o.x*go,.80+abs(sin(a))*.15+air,b.o.y*go);}
    else{let a=b.dp*2.2*exp(-b.t*1.6)*sin(b.t*9.);L=rot3(L,kx,a);N=rot3(N,kx,a);}}
  }else{if(ax==1u){L=vec3f(L.z,L.y,L.x);N=vec3f(N.z,N.y,N.x);}
@@ -125,14 +128,25 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@l
 @fragment fn fs(i:V)->@location(0) vec4f{
  let v=i.p-U.cam.xyz;let dist=length(v);let d=v/dist;var n=normalize(i.n);if(dot(n,d)>0.){n=-n;}var alb=vec3f(.1);var sp=0.;var em=vec3f(0);let night=U.sunC0.w;let m=i.k.x;
  if(m<1.5){let h=i.k.y;alb=mix(mix(vec3f(.62),vec3f(.03),step(.35,h)),mix(vec3f(.32,.33,.35),mix(vec3f(.30,.02,.02),vec3f(.03,.07,.20),step(.9,h)),step(.8,h)),step(.6,h));sp=.35;
-  if(i.k.z==2.&&i.l.y<.72&&i.l.y>.5&&abs(i.l.x)>.5){alb=select(vec3f(.5,.02,.01),vec3f(.75),i.l.z>0.);let al=step(.012,i.m.w)*step(i.m.w,.14)*step(0.,i.m.z)*step(.45,i.k.y)*step(i.m.z,26.);em+=vec3f(1.,.35,.02)*al*2.5*step(.5,fract(U.sim.y*1.4+i.k.y*7.));}
-  if(abs(i.l.y-.62)<.008&&i.k.z!=1.){alb*=.4;}}
- else if(m<2.5){let top=step(1.44,i.l.y);alb=mix(vec3f(.012,.015,.018),vec3f(.25),top);sp=mix(1.,.3,top);let br=step(.03,i.m.w)*step(0.,i.m.z);sp*=1.-br*.8;alb=mix(alb,vec3f(.02)+.35*step(.93,vn3(i.l*31.)),br*(1.-top));}
- else if(m<3.5){alb=mix(vec3f(.012),vec3f(.22),step(length(i.l.yz-vec2f(.33,round(i.l.z/1.35)*1.35)),.17)*step(.5,abs(i.n.x)+abs(i.n.z)));}
+  if(i.k.z==2.&&i.l.y<.68&&i.l.y>.55&&abs(i.l.x)>.55){alb=select(vec3f(.5,.02,.01),vec3f(.75),i.l.z>0.);let al=step(.012,i.m.w)*step(i.m.w,.14)*step(0.,i.m.z)*step(.45,i.k.y)*step(i.m.z,26.);em+=vec3f(1.,.35,.02)*al*2.5*step(.5,fract(U.sim.y*1.4+i.k.y*7.));}
+  let a=abs(i.l);let side=step(abs(i.k.z),.5);let nose=step(1.5,i.k.z);
+  let wz=abs(a.z-1.35);let arch=side*step(length(vec2f(wz,i.l.y-.33)),.41);
+  let seam=side*(step(min(abs(i.l.z-.62),min(abs(i.l.z+.38),abs(i.l.z+1.0))),.008)*step(.36,i.l.y)+step(abs(i.l.y-.70),.006));alb*=1.-.6*sat(seam);
+  alb=mix(alb,vec3f(.45),side*step(abs(i.l.y-.76),.016)*step(min(abs(i.l.z-.28),abs(i.l.z+.68)),.07));
+  alb=mix(alb,vec3f(.018),max(arch,step(i.l.y,.36)*(1.-nose*.4)));sp*=1.-arch;
+  if(nose>.5){alb=mix(alb,vec3f(.02),step(.40,i.l.y)*step(i.l.y,.56)*step(a.x,.50)*step(0.,i.l.z));alb=mix(alb,vec3f(.55,.55,.50),step(.42,i.l.y)*step(i.l.y,.53)*step(a.x,.26)*(1.-step(0.,i.l.z)));
+   if(U.sunC0.w>.5&&i.m.z<0.&&i.l.y>.55&&i.l.y<.68&&a.x>.55){em+=select(vec3f(.5,.01,.005),vec3f(1.,.93,.8)*1.6,i.l.z>0.)*step(.80,i.k.w);}}
+  else if(i.k.z==1.){alb*=1.-.5*step(abs(i.l.z-1.02),.012);}
+ }
+ else if(m<2.5){let h=i.k.y;let van=step(.86,i.m.x);let body=mix(mix(vec3f(.62),vec3f(.03),step(.35,h)),mix(vec3f(.32,.33,.35),mix(vec3f(.30,.02,.02),vec3f(.03,.07,.20),step(.9,h)),step(.8,h)),step(.6,h));
+  let y1=mix(1.36,1.72,van);let side=step(i.k.z,.5);var top=max(step(y1,i.l.y),step(i.l.y,mix(.97,1.04,van)));
+  top=max(top,side*step(min(abs(i.l.z+.22-.1*van),min(abs(i.l.z-.80),abs(i.l.z+1.14))),.045));top=max(top,step(1.5,i.k.z)*step(.70,abs(i.l.x)));if(i.k.z==1.){top=1.;}
+  alb=mix(vec3f(.012,.015,.018),body,top);sp=mix(1.,.35,top);let br=step(.03,i.m.w)*step(0.,i.m.z);sp*=1.-br*.8;alb=mix(alb,vec3f(.02)+.35*step(.93,vn3(i.l*31.)),br*(1.-top));}
+ else if(m<3.5){let w=i.l.yz-vec2f(.33,round(i.l.z/1.35)*1.35);let rr=length(w);if(i.k.z==0.&&rr>.335){discard;}let sp5=step(.35,abs(fract(atan2(w.x,w.y)*.7958)-.5)*2.);alb=mix(vec3f(.014),mix(vec3f(.03),vec3f(.30,.31,.32),max(sp5,max(step(rr,.06),step(.175,rr)))),step(rr,.205)*step(i.k.z,.5));sp=.1*step(rr,.205);}
  else if(m<4.5){alb=vec3f(.14,.15,.15);sp=.2;}
  else{alb=vec3f(.3);if(night>.5&&U.sim.w<.5){em=vec3f(1.,.72,.40)*9.*step(i.l.y,7.85);}}
  alb=mix(alb,vec3f(.03,.024,.02),smoothstep(10.,24.,i.m.y)*step(m,3.6));alb*=.85+.3*vn3(i.l*2.+i.m.x*9.);
- let sh=shadow(i.p);let ao=.35+.65*sat(i.p.y/1.1);let E=U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh+U.amb.xyz*PI*(.5+.5*n.y)*ao+fireAt(i.p,n,0.);var c=alb/PI*E+em;
+ let sh=shadow(i.p);let ao=.45+.55*sat(i.p.y/1.1);let E=U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.46*(.3+.7*sh)*ao+U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh+U.amb.xyz*PI*(.5+.5*n.y)*ao+fireAt(i.p,n,0.);var c=alb/PI*E+em;
  let rf=reflect(d,n);let F=(.04+.96*pow(1.-sat(-dot(n,d)),5.))*sp;c+=F*skyL(normalize(vec3f(rf.x,abs(rf.y)+.02,rf.z)));c+=F*U.sunC0.xyz*sh*pow(sat(dot(rf,U.sunD.xyz)),400.)*20.;
  for(var k=0;k<i32(U.sim.w);k++){let D=U.det[k];if(D.b.x>0.){let lv=vec3f(D.p.x,max(D.p.y,D.d.x*.5),D.p.z)-i.p;c+=FC*F*D.b.x/dot(lv,lv)*pow(sat(dot(rf,normalize(lv))),180.)*14.;}}
  return vec4f(min(aerial(c,d,dist,i.p.y),vec3f(3e4)),1);}`;
