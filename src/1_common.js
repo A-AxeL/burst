@@ -111,9 +111,11 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
     s.x=mix(s.x,-.22,sat(k*2.));}
   }
   // afterwind lofts loose surface
-  if(p.y<4.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(4.*h,1.2*h,p.y);
+  // nothing on the ground moves until the shock has reached that spot: ar is seconds since it did
+  let ar=(D.a.z-length(vec2f(rr,D.p.y)))/max(345.,.35*D.a.z/max(t,.02));let since=smoothstep(.0,1.2,ar);
+  if(ar>0.&&p.y<4.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(4.*h,1.2*h,p.y)*since;
    let uh=length(v.xz-wnd.xz)+max(v.y,0.);let ur=.10*sqrt(9.8*Rf);
-   if(D.a.w>0.&&rr<D.a.z){// ground heated by the flash keeps feeding the stem
+   if(D.a.w>0.){// ground heated by the flash keeps feeding the stem
     let wide=smoothstep(1.25*Rf,.25*Rf,rr)*exp(-t*U.nB.z*2.2)*(.6+.8*vn2(p.xz/Rf*3.+t*.05))*(1.-D.b.z);
     s.x=max(s.x,.62*lay*min(D.c.y*1.3,1.)*wide);v.y+=lay*wide*D.c.y*dt*9.8*.35;s.y=max(s.y,lay*wide*D.c.y*1.1*step(.5,abs(U.env.x-2.)));
     let q=lay*lay*.45*D.c.y*smoothstep(D.a.w*.85,D.a.w*.25,rr)*(.4+1.2*vn2(p.xz/Rf*5.+3.))*exp(-t*U.nB.z*.8);if(U.env.x==2.){s.z=max(s.z,q*.6);}else{s.y=max(s.y,q);}}
@@ -126,7 +128,7 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
  if((U.env.x==1.||U.env.x==4.)&&p.y<h*3.&&U.dom.y<1.&&nD>0){
   for(var i=0;i<nD;i++){let D=U.det[i];if(D.p.w<2.||D.b.y>1.5){continue;}
    let g=max(h*2.,90.);let c=floor(p.xz/g);let r=length(p.xz-D.p.xz);
-   let on=step(.72,h12(c+D.c.w))*smoothstep(min(D.d.z,4.*D.a.y),min(D.d.z,4.*D.a.y)*.4,r)*smoothstep(2.,25.,D.p.w)*smoothstep(1500.,500.,D.p.w);
+   let on=step(.72,h12(c+D.c.w))*smoothstep(min(D.d.z,4.*D.a.y),min(D.d.z,4.*D.a.y)*.4,r)*smoothstep(4.,30.,D.p.w)*step(length(vec2f(r,D.p.y)),D.a.z-900.)*smoothstep(1500.,500.,D.p.w);
    let ly=smoothstep(3.*h,h,p.y);s.x=max(s.x,on*.05*ly);s.y=max(s.y,on*.28*ly);}
  }
  v.y+=9.8*clamp(s.x,-.5,.95)*dt;
