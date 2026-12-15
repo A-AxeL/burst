@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0 (2026-12-15)
+
+Reworked against photographs of real tests (Grable, Priscilla, Charlie, MET, Castle, Crossroads).
+
+Added
+
+- The shock tears dust off every building and leaves off every tree as it passes, from street level to orbit. Scorched faces smoke until it arrives
+- Farmland, hedges, tracks and woods around the city
+- Desert scrub and dry washes
+
+Changed
+
+- Clouds have crisp billows with shaded creases. The carving noise keeps its contrast, refreshes before it streaks, and frame blending follows the moving gas instead of smearing it
+- Fireballs are mottled: white and yellow upwellings under cooler red-brown smoke
+- Dust at the base piles into tall, lit billows and thins to clear ground instead of a sheet to the horizon
+- Forest scorches rust-brown at a distance and black close in
+- High cloud is drawn-out wisps instead of repeating dashes, and the horizon is paler
+- Forest airburst scenario is drier, so the condensation dome no longer hides it
+
 ## 0.3.1 (2026-12-15)
 
 Faster

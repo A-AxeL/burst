@@ -42,7 +42,7 @@ const PRE=[
  {n:'Buried',W:104,h:-190,env:0,tod:15,rh:.2,wind:5,cam:'orbit',d:2.6},
  {n:'50 Mt over snow',W:50000,h:4000,env:3,tod:11.5,rh:.4,wind:8,cam:'orbit',d:42},
  {n:'Forest road',W:340,h:1500,env:4,tod:16.4,rh:.5,wind:4,cam:'ground',d:4.6},
- {n:'Forest airburst',W:340,h:1700,env:4,tod:16.6,rh:.6,wind:6,cam:'orbit',d:8},
+ {n:'Forest airburst',W:340,h:1700,env:4,tod:16.6,rh:.42,wind:6,cam:'orbit',d:8},
  {n:'High altitude',W:3800,h:77000,env:2,tod:23.5,rh:.6,wind:5,cam:'ground',d:80},
  {n:'Six-warhead salvo',W:150,h:700,env:1,tod:19.0,rh:.5,wind:5,cam:'orbit',d:11,num:6,spread:3600},
  {n:'20 ton tactical',W:.02,h:4,env:0,tod:13,rh:.3,wind:3,cam:'ground',d:.45},
@@ -103,7 +103,7 @@ async function initGPU(){
   const sp=(n,code,k,fe)=>{const m=mod(code,n);add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:k},...(fe?{fragment:{module:m,entryPoint:fe,targets:[]}}:{}),primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}}))};
   sp('sbld',W_R.bld);sp('sprop',W_N.prop);sp('stree',W_N.tree,{LOD:1,SH:1},'fsd');
   const PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};
-  for(const k of ['psprite','flame'])rp(k,W_N[k],H,0,{blend:PM});rp('pchunk',W_N.pchunk,H,0,{blend:PM});rp('after',W_N.after,H);
+  for(const k of ['psprite','flame'])rp(k,W_N[k],H,0,{blend:PM});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,0,{blend:PM});rp('after',W_N.after,H);
   rp('comp',W_R.comp,H);rp('down',W_R.down,H);
   rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);
   let d=0;jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));
@@ -216,7 +216,7 @@ function advance(dt){tick(dt);if(!S.dets.length)return;
   else if(debt>=due){begin(debt);slice()}}
 function begin(dt){
   debt=0;const old=snap();domStep(dt);
-  phi+=Math.min(dt*umax/dom.L*2.1,.2);rA=0;rB=0;const pb=(phi+.5)%1,pp=simStep.pb??pb;
+  phi+=Math.min(dt*umax/dom.L*4.2,.2);rA=0;rB=0;const pb=(phi+.5)%1,pp=simStep.pb??pb;
   if(phi>=1){phi-=1;rA=1;fA=4.6/dom.L}if(pb<pp){rB=1;fB=4.6/dom.L}simStep.pb=pb;
   if(S.t<=dt*1.5){rA=rB=1;fA=fB=4.6/dom.L}
   writeU(dt,G.US);fx={k:0,now:snap(),t:S.t};back(old)}
@@ -381,7 +381,7 @@ function camera(dt){
 /* ---------- frame ---------- */
 let hs=0;
 function render(dtR){
-  last.dtR=dtR;resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();writeU(0);
+  last.dtR=dtR;resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;writeU(ds);
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
   SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*20+i*16,132+MAXD*20+i*16+16),0);dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
@@ -398,6 +398,10 @@ function render(dtR){
   const h=hs,h2=1-hs;run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
   const fs=(p,v,m,load)=>{r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:load||'clear',storeOp:'store'}]});d(p,m,3);r.end()};
   fs(P.comp,R.hdr,{0:U,1:R.sc,2:R.hi[h2],3:R.vd,4:G.sC,5:R.dep});
+  // tiles the heat or the shock is working on right now
+  if((S.env===1||S.env===4)&&S.dets.length){const hot=t=>S.dets.some(D=>{const d=Math.hypot(t.x-D.x,t.z-D.z),a=Math.hypot(Math.max(d-t.r,0),D.h),b=Math.hypot(d+t.r,D.h);return D.t<tabAt(D.T,b,0)+8&&(D.t>tabAt(D.T,a,0)||D.type<2&&2.78e6*D.W/(a*a)>4)});
+    const L=seen(inView()).filter(hot),fo=S.env===4,B={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,6:R.hi[h2],7:R.vd,10:G.skyT,11:G.sC,12:G.shk};
+    if(L.length||fo&&nr){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});for(const t of L.reverse())d(fo?P.shed2:P.shed0,B,18,t.n,0,0,t.i);if(fo&&nr)d(P.shed1,B,18,190*190);r.end()}}
   if(nr){const np=G.np[S.q];c=e.beginComputePass();run(c,P.part,{0:U,1:G.prt,12:G.shk},Math.ceil(np/64));c.end();OB.rs=0;
     r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});
     d(P.pchunk,{0:U,1:G.prt,2:R.dep},36,5000);
