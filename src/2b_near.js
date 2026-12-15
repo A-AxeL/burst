@@ -104,7 +104,7 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@l
  let camA=select(U.cam.zx,U.cam.xz,ax==0u);// x: across, y: along
  let road=(floor(camA.x/110.+.5)+ln)*110.;let slot=floor(camA.y/st)+s;let al=(slot+.5)*st;let key=vec2f(road*.013+f32(ax)*3.+sd,slot);let r=h12(key+1.);let r2=h12(key*1.9+4.);let r3=h12(key*2.7+8.);
  let b0=abs((fract(al/110.+.5)-.5)*110.);if(b0<select(11.,15.,car)){return O;}if(car&&r<.48){return O;}
- let cross=road+sd*select(10.9,7.2+.3*r2,car);var base=select(vec3f(al,0.,cross),vec3f(cross,0.,al),ax==0u);if(length(base.xz)>6900.){return O;}
+ let cross=road+sd*select(10.9,7.2+.3*r2,car);var base=select(vec3f(al,0.,cross),vec3f(cross,0.,al),ax==0u);if(length(base.xz)>6900.||abs(riverD(base.xz))<(select(99.,0.,abs(fract(road/330.+.5)-.5)<.02&&car))||parkAt(base.xz)>.5||boulD(base.xz)<22.){return O;}
  let f=(vi%36u)/6u;let pt=vi/36u;let k=corner(vi%6u)*2.-1.;let a3=f/2u;let sg=f32(f&1u)*2.-1.;var n=vec3f(0);var q=vec3f(0);
  if(a3==0u){n=vec3f(sg,0,0);q=vec3f(sg,k.y,-k.x*sg);}else if(a3==1u){n=vec3f(0,sg,0);q=vec3f(k.x*sg,sg,-k.y);}else{n=vec3f(0,0,sg);q=vec3f(k.x*sg,k.y,sg);}
  var c=vec3f(0);var h=vec3f(0);var mat=0.;
@@ -250,7 +250,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let G=72u;let c=floor(U.cam.xz/7.)+vec2f(f32(ii%G),f32(ii/G))-f32(G)*.5;let T=treeAt(c);var p=T.p;let r=T.r;var y0=0.;var h=0.;let env=i32(U.env.x);
  if(env==4){if(!T.ok||r<.35){return O;}h=T.H*(.35+.45*fract(r*9.));}
- else if(env==1){let e=abs((fract(p/110.+.5)-.5)*110.);if(min(e.x,e.y)<11.5||r<.55){return O;}h=2.5+6.*fract(r*9.);y0=step(.75,r)*5.*fract(r*5.);}else{return O;}
+ else if(env==1){let e=abs((fract(p/110.+.5)-.5)*110.);if(min(e.x,e.y)<11.5||r<.55||abs(riverD(p))<99.||parkAt(p)>.5){return O;}h=2.5+6.*fract(r*9.);y0=step(.75,r)*5.*fract(r*5.);}else{return O;}
  let b=blast(vec3f(p.x,3.,p.y));let need=8.5+8.*fract(r*31.);if(b.q<need||b.dp>2.){return O;}let t=U.det[0].p.w;
  let out=select(1.,smoothstep(1.5,9.,b.t)*1.1,b.t>0.);h*=smoothstep(.2,3.5,t)*out*smoothstep(1300.,250.,t)*select(1.,.6,b.dp>.12&&b.t>0.);if(h<.25){return O;}
  let k=corner(vi);let to=normalize(vec3f(U.cam.x-p.x,0.,U.cam.z-p.y));let sd=vec3f(to.z,0.,-to.x);let w=h*.36;let ln=(b.w.xz*.05+U.env.zw*.06)*h*.12*k.y*k.y;
@@ -306,6 +306,37 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
  // clouds and dust in front of it hide it
  let uv=i.q.xy/U.res.xy*U.res.zw;let vi=vec2i(uv);let tr=textureLoad(vo,vi,0).w;let m=textureLoad(vd,vi,0).x*100.;a*=mix(1.,tr,smoothstep(.85,1.1,i.t.w/max(m,1.)));
  a*=i.c.w;let v=i.p-U.cam.xyz;let d=v/i.t.w;return vec4f(aerial(i.c.xyz*sh,d,i.t.w,i.p.y)*a,a);}`;
+/* ---------- smoke columns over whatever keeps burning: puffs climb, spread and lean with the wind and the fire's own draught ---------- */
+W_N.plume=R_SKY+R_FIRE+R_SHK+R_BLAST+/*wgsl*/`
+@group(0) @binding(2) var dep:texture_depth_multisampled_2d;
+@group(0) @binding(3) var nz:texture_3d<f32>;
+@group(0) @binding(4) var smpR:sampler;
+@group(0) @binding(6) var vo:texture_2d<f32>;
+@group(0) @binding(7) var vd:texture_2d<f32>;
+struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpolate(flat) c:vec4f,@location(2) @interpolate(flat) t:vec4f,@location(3) p:vec3f,@location(4) @interpolate(flat) e:vec3f};
+const NP=12u;
+@vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
+ var O:V;O.q=vec4f(0,0,-1,0);let D0=U.det[0];let c=vec2f(f32(ii%64u),f32(ii/64u))-32.;let h=vec2f(h12(c+5.),h12(c*1.7+31.));let h2=h12(c*2.3+11.);let g=D0.p.xz+(c+h)*230.;
+ let city=U.env.x==1.;if(city&&(dot(g,g)>4.9e7||abs(riverD(g))<120.)){return O;}
+ var burn=0.;var to=vec2f(0);var t=0.;
+ for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.||D.b.y>=1.5){continue;}let v=D.p.xz-g;let b=smoothstep(D.d.z*1.05,D.d.z*.62,length(v));if(b>burn){burn=b;to=v/max(length(v),1.);t=D.p.w;}}
+ let S=burn*mix(.35+.65*h2,1.,.3)*burnF(g)*step(select(.40,.12,city),h2);t-=5.+30.*h.x;if(S<.12||t<=0.){return O;}
+ let Hp=(380.+900.*h.y*S)*(1.-exp(-t/48.))+18.;let j=vi/6u;let k=corner(vi%6u)*2.-1.;let a=fract(f32(j)/f32(NP)+h.x+t*9./(Hp+60.));
+ let w=U.env.zw*(a*Hp/7.5)*(.6+.8*a)+to*Hp*.30*a*burn;let sw=vec2f(sin(a*5.+h.x*20.+t*.05),cos(a*4.+h.y*20.+t*.04))*Hp*.035*a;
+ let P=vec3f(g.x+w.x+sw.x,3.+Hp*pow(a,.85),g.y+w.y+sw.y);let r=(11.+15.*h2)*(.55+.45*S)+a*Hp*.21;
+ let v=P-U.cam.xyz;let dist=length(v);let al=.92*smoothstep(.08,.45,S)*pow(1.-a,1.05)*smoothstep(0.,.05,a)*smoothstep(40.+r,160.+r*2.,dist);if(al<.008){return O;}
+ let X=normalize(U.cr.xyz);let Y=normalize(U.cu.xyz);let Q=P+X*k.x*r+Y*k.y*r;
+ let alb=mix(vec3f(.050,.045,.042),vec3f(.205,.190,.175),sat(a*1.25+.25*(h2-.5)));
+ let L=U.sunC0.xyz*.50*sat(U.sunD.y+.25)+U.amb.xyz*PI*.75+fireAt(P,vec3f(0,1,0),1.5)*.6;
+ O.q=earth(Q);O.u=k;O.c=vec4f(alb/PI*L,al);O.t=vec4f(h.x*9.+f32(j)*.37,r,a,dist);O.p=Q;O.e=vec3f(1.,.30,.055)*(.75*S*exp(-a*15.));return O;}
+@fragment fn fs(i:V)->@location(0) vec4f{
+ let zd=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<zd){discard;}let l=length(i.u);if(l>1.){discard;}
+ let vz=U.cf.w/max(i.q.z,1e-9);let gap=U.cf.w/max(zd,1e-9)-vz;let s=i.t.x;
+ let n=textureSampleLevel(nz,smpR,vec3f(i.u*.20+s,i.t.z*.5+s),0.).x*.58+textureSampleLevel(nz,smpR,vec3f(i.u.yx*.63-s,i.t.z*.9),0.).x*.42;
+ var a=sat((1.-l-(.60-n)*1.35)*2.4)*sat(gap/(i.t.y*.5)+.05);
+ let sd=vec3f(dot(U.sunD.xyz,normalize(U.cr.xyz)),dot(U.sunD.xyz,normalize(U.cu.xyz)),.35);let sh=.40+.85*sat(.5+.5*dot(normalize(vec3f(i.u,.7)),sd))*(.45+.95*n);
+ let uv=i.q.xy/U.res.xy*U.res.zw;let vi=vec2i(uv);let tr=textureLoad(vo,vi,0).w;let m=textureLoad(vd,vi,0).x*100.;a*=mix(1.,tr,smoothstep(.85,1.1,i.t.w/max(m,1.)));
+ a*=i.c.w;let d=(i.p-U.cam.xyz)/i.t.w;return vec4f(aerial(i.c.xyz*sh+i.e*(.4+1.2*n),d,i.t.w,i.p.y)*a,a);}`;
 W_N.after=W_R.fs+/*wgsl*/`
 @group(0) @binding(1) var bl:texture_2d<f32>;@group(0) @binding(2) var pr:texture_2d<f32>;@group(0) @binding(3) var s:sampler;@group(0) @binding(4) var<storage,read> e:array<f32,4>;
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let z=vec2f(textureDimensions(pr));let uv=q.xy/z;let l=dot(textureSampleLevel(bl,s,uv,0.).xyz,vec3f(.3,.5,.2));

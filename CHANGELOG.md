@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0 (2026-12-15)
+
+Added
+
+- A real city plan: winding river with bridges, parks, a diagonal boulevard, a ring road, lawns, coloured house roofs and tens of thousands of trees
+- Smoke columns over burning districts and forest, leaning with the wind and drawn toward the burst
+
+Changed
+
+- Clouds form a proper cap, ring and stem. The fireball starts as a nearly smooth ball set rolling by the reflected shock, instead of splitting along large random lumps
+- Airbursts draw a thicker stem of dust up beneath the cap
+- Dust at the base is traced finely enough to show its billows, with dark creases and real shadowed sides
+- Fires burn in clusters and spread, instead of even speckles
+- Condensation clouds are patchy and clear sooner, so they no longer smother large bursts over the sea
+- Haze is thinner and less blue
+
+Fixed
+
+- Bright horizontal stripes across large fireballs
+
 ## 0.4.0 (2026-12-15)
 
 Reworked against photographs of real tests (Grable, Priscilla, Charlie, MET, Castle, Crossroads).

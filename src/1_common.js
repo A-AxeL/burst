@@ -20,6 +20,12 @@ fn vn3(p:vec3f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);
  mix(mix(h13(i+vec3f(0,0,1)),h13(i+vec3f(1,0,1)),f.x),mix(h13(i+vec3f(0,1,1)),h13(i+vec3f(1,1,1)),f.x),f.y),f.z);}
 fn vn2(p:vec2f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h12(i),h12(i+vec2f(1,0)),f.x),mix(h12(i+vec2f(0,1)),h12(i+vec2f(1,1)),f.x),f.y);}
+// the city plan, shared by everything that draws the city (3_main.js has the same three functions for the CPU)
+fn riverD(p:vec2f)->f32{let s=p.x*.42+p.y*.907;return p.x*.907-p.y*.42-1750.-420.*sin(s/1900.+.6)-170.*sin(s/730.);}
+fn parkAt(p:vec2f)->f32{let g=floor(floor(p/110.)/vec2f(4.,3.));return step(h12(g+vec2f(61.,17.)),.075)*step(700.,length((g*vec2f(4.,3.)+vec2f(2.,1.5))*110.));}
+fn boulD(p:vec2f)->f32{return min(select(1e5,abs(p.x*.62-p.y*.785),dot(p,p)>8.1e5),abs(length(p)-3650.));}
+// fires take hold in clusters and leave gaps between them
+fn burnF(p:vec2f)->f32{return smoothstep(.43,.66,vn2(p/340.+3.)*.62+vn2(p/115.+9.)*.38);}
 fn emis(T:f32)->f32{return 2.2*pow(max(T,0.)/2.,5.)*smoothstep(.65,1.1,T);}
 fn bb(T:f32)->vec3f{
  let t=clamp(T,.8,12.);
@@ -87,12 +93,15 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
   if(D.b.y<1.5){
    if(t<D.c.z+dt){
     let dir=normalize(rv+vec3f(.001));
-    let n=vn3(dir*2.6+D.c.w)*.6+vn3(dir*6.+D.c.w*2.)*.4;
-    let R=D.d.x*(.93+.14*n);let dd=length(rv);let m=smoothstep(R+h,R-h,dd);
+    let n=vn3(dir*3.+D.c.w)*.35+vn3(dir*7.+D.c.w*2.)*.35+vn3(dir*15.+D.c.w*3.)*.30;
+    let R=D.d.x*(.96+.08*n);let dd=length(rv);let m=smoothstep(R+h,R-h,dd);
     s.x=mix(s.x,max(s.x,.94-.1*n),m);s.w=max(s.w,m*(5.2+1.6*n));
     let gnd=D.b.z;
     s.y=max(s.y,m*(.45+gnd*1.1*smoothstep(.75,.1,p.y/(R+1.))));
-    v=mix(v,wnd+dir*D.d.x*.12/max(D.c.z,.05)*min(dd/R,1.)*step(D.p.y,4e4)+(vec3f(vn3(p/Rf*4.),vn3(p/Rf*4.+7.),vn3(p/Rf*4.+13.))-.5)*Rf*.06,m*.7);
+    // the reflected shock sets the ball rolling: up through the middle, out over the top, down the sides (Hill's vortex),
+    // which is what draws it into a ring and then a cap instead of letting it split into lumps
+    let z=rv.y/R;let x=rr/R;let U0=.62*sqrt(9.8*R)*step(D.p.y,4e4);let rd=rv.xz/max(rr,1.);let roll=vec3f(rd.x*1.5*x*z,2.5-3.*x*x-1.5*z*z,rd.y*1.5*x*z)*U0;
+    v=mix(v,wnd+roll+dir*D.d.x*.12/max(D.c.z,.05)*min(dd/R,1.)*step(D.p.y,4e4)+(vec3f(vn3(p/Rf*9.),vn3(p/Rf*9.+7.),vn3(p/Rf*9.+13.))-.5)*Rf*.035,m*.7);
    }
   }else{
    let k=nozzle(p,i);
@@ -105,7 +114,8 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
   if(p.y<4.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(4.*h,1.2*h,p.y);
    let uh=length(v.xz-wnd.xz)+max(v.y,0.);let ur=.10*sqrt(9.8*Rf);
    if(D.a.w>0.&&rr<D.a.z){// ground heated by the flash keeps feeding the stem
-    s.x=max(s.x,.5*lay*D.c.y*(1.-D.b.z)*smoothstep(1.5*Rf,.3*Rf,rr)*exp(-t*U.nB.z*5.)*(.6+.8*vn2(p.xz/Rf*3.+t*.05)));
+    let wide=smoothstep(1.25*Rf,.25*Rf,rr)*exp(-t*U.nB.z*2.2)*(.6+.8*vn2(p.xz/Rf*3.+t*.05))*(1.-D.b.z);
+    s.x=max(s.x,.62*lay*min(D.c.y*1.3,1.)*wide);v.y+=lay*wide*D.c.y*dt*9.8*.35;s.y=max(s.y,lay*wide*D.c.y*1.1*step(.5,abs(U.env.x-2.)));
     let q=lay*lay*.45*D.c.y*smoothstep(D.a.w*.85,D.a.w*.25,rr)*(.4+1.2*vn2(p.xz/Rf*5.+3.))*exp(-t*U.nB.z*.8);if(U.env.x==2.){s.z=max(s.z,q*.6);}else{s.y=max(s.y,q);}}
    let m=smoothstep(.5,2.2,uh/ur)*smoothstep(2.9*Rf,1.2*Rf,rr)*D.c.y*(.4+1.2*vn2(p.xz/Rf*7.+t*.1));
    let a=lay*lay*m*dt*ur/h*2.2;
@@ -144,7 +154,7 @@ fn c(p:vec3i)->f32{return textureLoad(tc,clamp(p,vec3i(0),vec3i(i32(U.sim.z)-1))
  let g=vec3f(c(i+vec3i(1,0,0))-c(i-vec3i(1,0,0)),c(i+vec3i(0,1,0))-c(i-vec3i(0,1,0)),c(i+vec3i(0,0,1))-c(i-vec3i(0,0,1)));
  let n=g/(length(g)+1e-4);
  // w is curl*h, so this is eps*h*(n x curl)
- let rate=min(w.w/U.dom.w,U.m1.z)*.22;
+ let rate=min(w.w/U.dom.w,U.m1.z)*.13;
  v+=min(U.sim.x*rate,.05)*cross(n,w.xyz/(w.w+1e-5))*w.w;
  let sp=length(v);v*=min(1.,U.post.w/max(sp,1e-3));
  textureStore(o,id,vec4f(v,0));}`;
