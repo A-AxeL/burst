@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.0 (2026-12-15)
+
+The view from the ground.
+
+Added
+
+- Forest: full trees, undergrowth and a dirt road. Needles scorch green to yellow to black, trees smoke, burn, whip, snap and fly
+- City: cars, lamp posts, pavements, road markings, brick and window detail. Glass breaks, walls tear into ragged holes, cars roll, alarms sound where it was survivable
+- GPU particles driven by the blast wind: dust, leaves, paper, glass, grit, embers, ash, bricks, branches, smoke off hot surfaces
+- Flames, heat shimmer, a rolling dust front, outward wind followed by the pull back
+- Viewer effects: ground tremor ahead of the blast, knock-down, shaking, concussion, flash burnt into vision
+- New synthesised sound: birds, traffic, mains hum, sizzle, tremor, shock, wind, glass, timber, rubble, alarms, ringing ears, fire
+- Heat and blast wind at the camera on the HUD
+- Scenarios: City street night, City street day, Forest road
+
+Changed
+
+- Ground camera stands at eye level in the road, facing ground zero
+- Auto speed stays at real time on the ground until the shock has passed
+- Walking is at walking pace
+
+
 ## 0.1.2 (2026-12-14)
 
 Fixed

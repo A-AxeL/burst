@@ -6,7 +6,7 @@ struct Uni{
  cam:vec4f,pcam:vec4f,res:vec4f,
  sunD:vec4f,sunC0:vec4f,sunC1:vec4f,amb:vec4f,
  dom:vec4f,domO:vec4f,sim:vec4f,env:vec4f,nA:vec4f,nB:vec4f,
- fire:vec4f,post:vec4f,m0:vec4f,m1:vec4f,sim2:vec4f,
+ fire:vec4f,post:vec4f,m0:vec4f,m1:vec4f,sim2:vec4f,obs0:vec4f,obs1:vec4f,obs2:vec4f,obs3:vec4f,
  det:array<Det,${MAXD}>
 };
 @group(0) @binding(0) var<uniform> U:Uni;
