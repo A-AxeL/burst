@@ -136,7 +136,7 @@ fn lod(s:f32,px:f32)->f32{return smoothstep(.5,.12,px/s);}
   alb=mix(alb,litr*(.55+.9*a5.x),nr);let rut=smoothstep(.45,.15,abs(abs(p.x)-.85));alb=mix(alb,vec3f(.20,.155,.105)*(1.-.35*rut)*(.75+.5*a5.z),tr*lod(25.,px));}
  else{alb*=.82+.22*a4.z+.2*a5.z-.02;}
  let nn=(nt(p/.83+.02,.47).z-nt(p/.83,.47).z)*lod(.16,px)+(nt(vec2f((p.x+.07)*.8-p.y*.6,(p.x+.07)*.6+p.y*.8)/3.7,.83).z-nt(vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/3.7,.83).z)*lod(.9,px);
- let nd=(nt(p/19.+.013,.29).z-nt(p/19.,.29).z)*lod(4.,px)+nn*1.4;let nd2=(nt(p/170.+.013,.71).z-nt(p/170.,.71).z)*lod(40.,px);
+ let nd=(nt(p/19.+.013,.29).z-nt(p/19.,.29).z)*lod(4.,px)+nn*1.4;let pr=vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8);let nd2=((nt(p/211.+.013,.71).z-nt(p/211.,.71).z)*.6+(nt(pr/83.+.013,.22).z-nt(pr/83.,.22).z)*.35+(nt(pr/641.+.013,.4).z-nt(pr/641.,.4).z)*.7)*lod(50.,px)*(.35+1.1*a0.z);
  if(ty!=2.){n=normalize(n+vec3f(nd+nd2,0.,nd-nd2)*.45);}
  // blast marks
  var wet=0.;var ring=vec3f(0);var mdp=0.;
@@ -274,29 +274,49 @@ fn erode(b:f32,n:f32)->f32{
 fn hg(m:f32,g:f32)->f32{return (1.-g*g)/(4.*PI*pow(1.+g*g-2.*g*m,1.5));}
 fn phase(m:f32,k:f32)->f32{return mix(hg(m,.78*k),hg(m,-.22*k),.45);}
 fn dustCol()->vec3f{let t=U.env.x;if(t==0.){return vec3f(.62,.47,.34);}if(t==1.){return vec3f(.42,.37,.33);}if(t==2.){return vec3f(.80,.77,.72);}if(t==3.){return vec3f(.78,.77,.77);}return vec3f(.38,.31,.25);}
-struct S{d:f32,alb:vec3f,e:vec3f};
-fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);
- for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}let R=D.a.z;
-  let q=p.xz-D.p.xz;let rr=length(q);
-  if(D.a.w>0.&&D.p.w*U.nB.z<.75){let Rd=D.a.w;let ef=sqrt(max(R*R-D.p.y*D.p.y,0.));let Ro=min(ef,Rd*(1.-.25*exp(-max(ef-Rd,0.)/Rd)));let b=Ro-rr;
-   if(b>0.&&p.y<Rd*.3){let w=b/Rd;let fr=rr/Rd;let toe=exp(-w*w*60.);let H=Rd*(1.+.9*step(abs(U.env.x-1.),.5))*(.012+.07*toe*smoothstep(0.,.06,w)*(1.2-fr)+.05*(1.-exp(-w*3.))*(1.-fr*.8)+.02*smoothstep(0.,1.,D.p.w*U.nB.z));
-    let dir=q/max(rr,1.);let s=vec3f(q.x-dir.x*Ro*.5,p.y*1.8-Ro*.14,q.y-dir.y*Ro*.5)/(Rd*.31);
-    let n=textureSampleLevel(nz,smpR,s,0.).x*.6+textureSampleLevel(nz,smpR,s*3.7,0.).x*.4;let big=textureSampleLevel(nz,smpR,vec3f(q/(Rd*1.9),D.c.w*.1),0.).z;
-    let y=p.y/(H*(.45+1.1*big));let age=D.p.w*U.nB.z;let b0=(1.-smoothstep(.1,1.2,y))*smoothstep(.3,.18,p.y/Rd)*smoothstep(0.,.03,w)*D.c.y*smoothstep(.75,.12,age)*smoothstep(1.08,.40,fr+(big-.5)*.9)*smoothstep(1.,.82,fr);
-    let dn=erode(b0*.55,n)*smoothstep(0.,.12,b0)*30.*U.dom.w*U.sim.z/(U.m0.w*Rd);r.d+=dn;r.alb+=dn*select(dustCol(),vec3f(.92),U.env.x==2.);}}
-  if(D.a.w>0.&&D.b.y<1.5&&D.c.y>.05){let Ro=sqrt(max(R*R-D.p.y*D.p.y,0.));let Rf=D.a.w*4.2;let hm=(12.+D.a.w*.055)*1.3;
-   if(rr<min(Ro,Rf)&&p.y<hm){let x=Ro-rr;let ag=x/345.;let s=pow(sat(1.22-rr/Rf),1.4);let hf=min((8.+D.a.w*.034*s)*(1.-exp(-x/(22.+D.a.w*.016)))*(1.+.35*(1.-exp(-ag*.25)))+2.5,hm*.95);
-    let am=s*exp(-ag/(8.+16.*s))*D.c.y*(1.+1.6*exp(-x/45.));
-    if(am>.004){let dir=q/max(rr,1.);let lq=q-dir*s*75.*(1.-exp(-ag*.8));let sc=48.+D.a.w*.012;let c3=vec3f(lq.x,p.y*1.5-ag*3.,lq.y)/sc;
-     let n=textureSampleLevel(nz,smpR,c3*.5,0.).x*.6+textureSampleLevel(nz,smpR,c3*2.1,0.).x*.4;
-     // a wall of dust seen edge-on is only a thin veil from the air
-     let up=smoothstep(50.,700.,U.cam.y);let dn=am*smoothstep(hf,hf*.25,p.y)*sat((n-mix(.30,.46,up))*3.4+.22*(1.-up))*mix(.060,.011,up)*U.dom.w*U.sim.z/(U.m0.w*1.5);r.d+=dn;r.alb+=dn*select(dustCol(),vec3f(.92),U.env.x==2.);}}}
+struct S{d:f32,alb:vec3f,e:vec3f,h:f32,v:f32};
+fn nzl(p:vec3f)->vec4f{return textureSampleLevel(nz,smpR,p,0.);}
+// h: size of the local billows, v: how open to the sky this point is
+fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;
+  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}let R=D.a.z;
+   let q=p.xz-D.p.xz;let rr=length(q);
+   if(D.a.w>0.&&D.p.w*U.nB.z<.75){let Rd=D.a.w;let ef=sqrt(max(R*R-D.p.y*D.p.y,0.));let Ro=min(ef,Rd*(1.-.25*exp(-max(ef-Rd,0.)/Rd)));let b=Ro-rr;
+    if(b>0.&&p.y<Rd*.3){let w=b/Rd;let fr=rr/Rd;let age=D.p.w*U.nB.z;
+     // the pattern is carried outward with the spreading dust, so it never streaks or tiles
+     let g=q*(Rd/max(Ro,1.))/Rd;let sd0=D.c.w*.137;
+     let b1=nzl(vec3f(g*.61+sd0,.31+age*.12)).z;let b2=nzl(vec3f(g.x*1.31-g.y*.94,g.x*.94+g.y*1.31,.67+sd0+age*.25)).x;
+     let lob=sat(.5+(b1-.5)*1.5+(b2-.52)*1.15);
+     let toe=exp(-w*w*60.);let H=Rd*(1.+.9*step(abs(U.env.x-1.),.5))*(.010+.075*toe*smoothstep(0.,.06,w)*(1.2-fr)+.060*(1.-exp(-w*3.))*(1.-fr*.75)+.02*smoothstep(0.,1.,age))*(.22+1.55*lob);
+     let y=p.y/H;
+     // coverage thins from a solid skirt to separate tongues and then haze
+     let cov=smoothstep(-.06,.62,1.02-fr*1.02+(lob-.5)*.95)*smoothstep(1.,.86,fr);
+     if(y<1.25&&cov>.004){let s=vec3f(g.x,p.y*1.7/Rd-age*.35,g.y)*3.3;
+      let n=nzl(s).x*.55+nzl(s.zyx*3.1+.37).x*.30+nzl(s*9.7).x*.15;
+      let b0=(1.-smoothstep(.05,1.2,y))*cov*smoothstep(.3,.2,p.y/Rd)*smoothstep(0.,.03,w)*D.c.y*smoothstep(.75,.12,age);
+      let dn=(erode(b0*.62,n)*smoothstep(0.,.2,b0)*24.+b0*b0*1.1)*U.dom.w*U.sim.z/(U.m0.w*Rd);
+      r.h=max(r.h,H*.55);r.v+=dn*sat(y*.9+.12);r.d+=dn;r.alb+=dn*select(dustCol()*(.86+.28*b1),vec3f(.92),U.env.x==2.);}}}
+   if(D.a.w>0.&&D.b.y<1.5&&D.c.y>.05){let Ro=sqrt(max(R*R-D.p.y*D.p.y,0.));let Rf=D.a.w*4.2;let hm=(12.+D.a.w*.055)*1.3;
+    if(rr<min(Ro,Rf)&&p.y<hm){let x=Ro-rr;let ag=x/345.;let s=pow(sat(1.22-rr/Rf),1.4);
+     let am=s*exp(-ag/(8.+16.*s))*D.c.y*(1.+1.6*exp(-x/45.));
+     if(am>.004){let dir=q/max(rr,1.);let lq=q-dir*s*75.*(1.-exp(-ag*.8));let sc=48.+D.a.w*.012;
+      // broad drifts first: where the dust is deep, where the ground shows through
+      let wd=nzl(vec3f(lq.x*.8+lq.y*.6,ag*9.,lq.y*.8-lq.x*.6)/(sc*13.)).z;let wm=nzl(vec3f(lq.x*.5-lq.y*.87,ag*6.,lq.x*.87+lq.y*.5)/(sc*4.3)+.21).x;
+      // drawn out into streamers by the wind that carried it
+      let sk=nzl(vec3f(dir*1.9+wd*.10,rr/(Rf*1.6)-ag*.004)).z*.6+nzl(vec3f(dir*5.3+wd*.2,rr/(Rf*.7)-ag*.008)+.37).z*.4;
+      let dr=sat(.5+(sk-.5)*2.6+(wd-.5)*.8+(wm-.52)*.6);
+      let hf=min((8.+D.a.w*.034*s)*(1.-exp(-x/(22.+D.a.w*.016)))*(1.+.35*(1.-exp(-ag*.25)))*(.45+1.15*dr)+2.5,hm*.95);
+      if(p.y<hf*1.02){let c3=vec3f(lq.x,p.y*1.5-ag*3.,lq.y)/sc;
+       let n=nzl(c3*.5).x*.42+nzl(c3.zyx*1.27+.4).x*.33+nzl(c3*3.1).x*.25;
+       // a deep bank seen from inside it; from the air it thins to drifts over bare ground
+       let up=smoothstep(40.,900.,U.cam.y);let y=p.y/hf;
+       let dn=am*smoothstep(1.,.2,y)*mix(sat((n-.36)*3.+.2+(dr-.5)*.6),sat(.10+.95*dr*dr+(n-.5)*(.5+1.5*dr)),up)*mix(.060,.026,up)*U.dom.w*U.sim.z/(U.m0.w*1.5);
+       if(dn>0.){r.h=max(r.h,hf*.5);r.v+=dn*sat(y+.1);r.d+=dn;r.alb+=dn*select(dustCol()*(.88+.24*wm),vec3f(.92),U.env.x==2.);}}}}}
   if(D.b.w>0.){let dv=p-D.p.xyz;let dd=length(dv)/R;
    if(dd<.97&&p.y>0.){let s=p/(R*.55+400.);let n=textureSampleLevel(nz,smpR,s,0.).z;let hy=.55+.45*sin(p.y/(260.+.06*R)+n*7.);
-    let sh=smoothstep(.97,.92,dd)*smoothstep(.45,.80,dd);let dn=D.b.w*sh*sat((n-.38)*2.6+.45)*hy*exp(-max(p.y-2500.,0.)/2600.)*abs(U.m1.y)/R;r.d+=dn;r.alb+=dn*vec3f(.98);}}
+    let sh=smoothstep(.97,.92,dd)*smoothstep(.45,.80,dd);let dn=D.b.w*sh*sat((n-.38)*2.6+.45)*hy*exp(-max(p.y-2500.,0.)/2600.)*abs(U.m1.y)/R;r.d+=dn;r.v+=dn*.8;r.alb+=dn*vec3f(.98);}}
   if(D.p.y>45e3){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.93)/.05;let k=exp(-kx*kx)*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
  }
- if(r.d>0.){r.alb/=r.d;}return r;}
+ if(r.d>0.){r.alb/=r.d;r.v/=r.d;}return r;}
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
  if(any(vec2f(id.xy)>=U.res.zw)){return;}
  let uv=(vec2f(id.xy)+.5+(vec2f(U.cam.w*0.+fract(U.pcam.w*.7549),fract(U.pcam.w*.5698))-.5)*.9)/U.res.zw;
@@ -311,10 +331,10 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}let oc=ro-D.p.xyz;
   if(D.a.w>0.&&D.p.w*U.nB.z<.75){let Rd=D.a.w;let q=oc.xz;let A=dot(d.xz,d.xz)+1e-9;let B=dot(q,d.xz);let k=B*B-A*(dot(q,q)-Rd*Rd);let top=Rd*.3;
    let yt=(top-ro.y)/(d.y+1e-7);let yb=(0.-ro.y)/(d.y+1e-7);let y0=max(min(yt,yb),0.);let y1=max(yt,yb);
-   if(k>0.&&D.c.y>0.){let s=sqrt(k);let t0=max((-B-s)/A,y0);let t1=min((-B+s)/A,y1);if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,Rd*.022);xn++;}}}
+   if(k>0.&&D.c.y>0.){let s=sqrt(k);let t0=max((-B-s)/A,y0);let t1=min((-B+s)/A,y1);if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,Rd*mix(.022,.0075,smoothstep(.05,.7,abs(d.y))));xn++;}}}
   if(D.a.w>0.&&D.b.y<1.5&&D.c.y>.05&&D.p.w<160.){let Ro=sqrt(max(D.a.z*D.a.z-D.p.y*D.p.y,0.));let Rf=min(D.a.w*4.2,Ro);let q=oc.xz;let A=dot(d.xz,d.xz)+1e-9;let B=dot(q,d.xz);let k=B*B-A*(dot(q,q)-Rf*Rf);let hm=(12.+D.a.w*.055)*1.3;
    let yt=(hm-ro.y)/(d.y+1e-7);let yb=(-60.-ro.y)/(d.y+1e-7);let y0=max(min(yt,yb),0.);let y1=max(yt,yb);
-   if(k>0.&&Ro>1.){let s=sqrt(k);let t0=max((-B-s)/A,y0);let t1=min((-B+s)/A,y1);if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,-5.);xn++;}}}
+   if(k>0.&&Ro>1.){let s=sqrt(k);let t0=max((-B-s)/A,y0);let t1=min((-B+s)/A,y1);if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,-hm*.13/max(abs(d.y),.02));xn++;}}}
   if(D.b.w>0.||D.p.y>45e3){let B=dot(oc,d);let k=B*B-dot(oc,oc)+D.a.z*D.a.z;if(k>0.){let s=sqrt(k);let t0=max(-B-s,0.);let t1=-B+s;if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,D.a.z*.05);xn++;}}}
   if(D.d.y>0.){let R=D.d.x;let B=dot(oc,d);let k=B*B-dot(oc,oc)+R*R;if(k>0.){let t=max(-B-sqrt(k),0.);if(t<ft&&-B+sqrt(k)>0.){let p=(oc+d*t)/R;
     let n=vn3(p*5.+D.c.w)*.6+vn3(p*13.+D.c.w)*.4;let mu=sat(-dot(p,d));ft=t;fa=sat(D.c.z*1.25/max(D.p.w,1e-4)-1.)*smoothstep(0.,.12,mu);fa=min(fa,1.);
@@ -348,9 +368,11 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);
      }}}
   }
   // dust rings and shells: step only as finely as the ones this point is inside
-  var ast=1e9;var nx=1e9;for(var k=0;k<xn;k++){let q=xi[k];if(t>=q.x&&t<=q.y){ast=min(ast,select(q.z,max(6.,t*.035),q.z<0.));}else if(t<q.x){nx=min(nx,q.x-t+1.);}}
-  if(ast<1e8){let a=aux(p);let some=a.d>0.||any(a.e>vec3f(0));st=min(st,max(ast*select(3.,1.,some),t*.005));if(some){
-    if(a.d>0.){let nd=dn+a.d;alb=(alb*dn+a.alb*a.d)/nd;if(dn<.001){od1=min(a.d*.9,1.1);sv=.8;}dn=nd;}
+  var ast=1e9;var nx=1e9;for(var k=0;k<xn;k++){let q=xi[k];if(t>=q.x&&t<=q.y){ast=min(ast,select(q.z,min(max(6.,t*.035),max(-q.z,2.)),q.z<0.));}else if(t<q.x){nx=min(nx,q.x-t+1.);}}
+  if(ast<1e8){let a=aux(p);let some=a.d>0.||any(a.e>vec3f(0));st=min(st,max(ast*select(2.4,1.,some),min(t*.005,ast*3.)));if(some){
+    if(a.d>0.){let nd=dn+a.d;alb=(alb*dn+a.alb*a.d)/nd;if(a.h>0.&&T>.04){ // light it: how much dust lies between here and the sun
+       let l1=a.h*.45;let l2=a.h*1.5;let k=K*1.5;let o2=(a.d*.5+aux(p+U.sunD.xyz*l1).d)*k*l1+aux(p+U.sunD.xyz*l2).d*k*(l2-l1);
+       let w=a.d/nd;od1=mix(od1,min(o2,5.),w);sv=mix(sv,.22+.78*a.v,w);}else if(dn<.001){od1=.5;sv=.8;}dn=nd;}
     C+=T*a.e*st;}}
   // a ray that starts on the box wall can round to just outside it: always creep in, never leap ahead
   if(!ind&&d1>d0&&t<d0+h){st=min(st,max(d0-t,0.)+h*.3);}
