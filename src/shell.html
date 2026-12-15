@@ -27,8 +27,10 @@ input[type=range]::-webkit-slider-runnable-track{height:6px;background:var(--wel
 input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:20px;margin-top:-7px;border-radius:2px;background:var(--ink);box-shadow:0 1px 3px #0008}
 input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radius:2px;background:var(--ink)}
 .seg{display:flex;flex-wrap:wrap;gap:3px}.seg button{flex:1 1 auto;padding:0 5px}
+select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);border:0;border-radius:3px;height:38px;width:100%;padding:0 8px}option{background:var(--steel)}
+.well{background:#2c3834;border-radius:4px;padding:10px 12px 12px;margin-top:14px}.well h3{margin:0 0 6px}.well button{background:#1f2825}.well button[aria-pressed=true]{background:var(--ink)}
 .note{color:var(--dim);font-size:14px;line-height:1.35;margin:8px 0 0}.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14px}.keys dt{font-weight:600}.keys dd{margin:0;color:var(--dim)}
-#pre h3:first-child{margin-top:0}#pre button{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;width:100%;text-align:left;margin-bottom:2px;background:none}#pre button:hover{background:var(--well)}#pre button span{color:var(--dim);font-variant-numeric:tabular-nums}#pre button[aria-pressed=true]{background:var(--ink)}#pre button[aria-pressed=true] span{color:inherit}
+#pre h3:first-child{margin-top:0}#pre button{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;width:100%;text-align:left;margin-bottom:2px;background:none}#pre button:hover{background:var(--well)}#pre button span{color:var(--dim);font-variant-numeric:tabular-nums}#pre button[aria-pressed=true]{background:var(--ink)}#pre button[aria-pressed=true] span{color:inherit}#pre .note{margin:2px 10px 10px}
 .big{font-size:34px;font-weight:700;line-height:1}
 .bar{display:flex;height:16px;gap:2px;margin:6px 0 8px}.bar i{min-width:0;background:var(--c)}.mk{display:grid;grid-template-columns:12px 1fr auto;gap:3px 8px;align-items:center;margin:0}.mk i{width:12px;height:12px;background:var(--c)}.mk dt{color:var(--dim)}.mk dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 /* map */
@@ -62,6 +64,8 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <div id="draw" class="pl" hidden>
 <section id="s-pre"><h2>Scenes</h2><div id="pre"></div></section>
 <section id="s-wep"><h2>Weapon</h2>
+<select id="real" aria-label="Load a real bomb"></select>
+<button id="see" style="width:100%;margin:6px 0 4px">Look at the bomb</button>
 <label><span style="align-self:end">Yield</span><output id="o-W" class="big"></output><input type="range" id="W" min="-2" max="5" step=".01"></label>
 <div class="bar" aria-hidden="true"><i id="b-fi" style="--c:#e9a63c"></i><i id="b-fu" style="--c:#8fc3d9"></i><i id="b-ja" style="--c:#dd6a4c"></i></div>
 <dl class="mk"><i style="--c:#e9a63c"></i><dt>Fission core</dt><dd id="m-fi"></dd><i style="--c:#8fc3d9"></i><dt>Fusion fuel</dt><dd id="m-fu"></dd><i style="--c:#dd6a4c"></i><dt>Jacket</dt><dd id="m-ja"></dd></dl>
@@ -72,6 +76,10 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <h3>Where it goes off</h3>
 <div class="seg"><button data-hob="sub" id="hob-sub">Buried</button><button data-hob="surf">Surface</button><button data-hob="air">Airburst</button><button data-hob="high">High</button></div>
 <label>Height<output id="o-h"></output><input type="range" id="h" min="-1" max="1" step=".005"></label>
+<div class="well"><h3>Best height calculator</h3>
+<label style="margin:0 0 4px">Reach furthest with<output></output></label>
+<div class="seg"><button data-k="psi" data-v="1">1 psi</button><button data-k="psi" data-v="3">3</button><button data-k="psi" data-v="5">5</button><button data-k="psi" data-v="10">10</button><button data-k="psi" data-v="20">20</button></div>
+<p class="note" id="hc-n"></p><button id="hc-go" style="width:100%;margin-top:8px"></button><p class="note" id="hc-f"></p></div>
 <label>Warheads<output id="o-num"></output><input type="range" id="num" min="1" max="6" step="1"></label>
 <label id="l-spread">Spread<output id="o-spread"></output><input type="range" id="spread" min="300" max="20000" step="100"></label></section>
 <section id="s-plc"><h2>Place</h2>
@@ -94,7 +102,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <p class="note" id="o-shel"></p>
 <div class="seg" style="margin-top:12px"><button data-k="paint" data-v="true">Paint the ground</button><button data-k="geiger" data-v="true">Geiger counter</button></div></section>
 <section id="s-view"><h2>View</h2>
-<div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button></div>
+<div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="bomb2">Bomb</button></div>
 <p class="note" id="help"></p>
 <label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-1" max="2.5" step=".01"></label>
 <label>Field of view<output id="o-fov"></output><input type="range" id="fov" min="4" max="100" step="1"></label>
@@ -105,7 +113,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <h3>Extras</h3>
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
-<dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3</dt><dd>Orbit, ground, fly</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
+<dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3 4</dt><dd>Orbit, ground, fly, bomb</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
 <p class="note">Burst v__VERSION__, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
@@ -114,7 +122,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <div id="act" class="pl" role="toolbar" aria-label="Detonation and time"><button id="go">Detonate</button>
 <div><button id="pause" class="ic" aria-label="Pause"><svg viewBox="0 0 20 20"><path id="pp" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button><button id="step" class="ic" aria-label="Single step"><svg viewBox="0 0 20 20"><path d="M3 3l9 7-9 7zM13 3h3.500v14H13z"/></svg></button><button id="rst" class="ic" aria-label="Reset"><svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 1-6.700 5h2.500A4.700 4.700 0 1 0 10 5.300V8L5 4.200 10 .5z"/></svg></button></div>
 <div id="clk"><span id="h-t">0.00 s</span></div>
-<div class="sp"><button id="slow" aria-label="Slower">−</button><output id="o-spd"></output><button id="fast" aria-label="Faster">+</button><button id="auto" data-k="speed" data-v="auto">Auto</button><input type="range" id="spd" min="-2" max="5" step=".01" aria-label="Speed of time"></div>
-<div class="cm"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="center">Follow</button></div></div>
+<div class="sp"><button id="slow" aria-label="Slower">−</button><output id="o-spd"></output><button id="fast" aria-label="Faster">+</button><button id="auto" data-k="speed" data-v="auto">Auto</button><input type="range" id="spd" min="-6" max="5" step=".01" aria-label="Speed of time"></div>
+<div class="cm"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="center">Follow</button><button id="bomb">Bomb</button></div></div>
 <div id="load">Compiling shaders<b><i></i></b></div><div id="fail" hidden></div>
 <script>

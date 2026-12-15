@@ -11,7 +11,9 @@ struct Uni{
  // cl: cover, base, depth, gloom. cl2: kind (1 heaps, 2 deck), rain, ash, black. cap: x, z, top, radius. fo: any, paint, puffs, -. fo2: grid half widths
  cl:vec4f,cl2:vec4f,cap:vec4f,fo:vec4f,fo2:vec4f,
  // the cloud after the fluid has stopped. lt: on, spread, what is left, how broken up. lt2: wind run so far, wind run per second of this frame. rb0, rb1: the box that holds it
- lt:vec4f,lt2:vec4f,rb0:vec4f,rb1:vec4f
+ lt:vec4f,lt2:vec4f,rb0:vec4f,rb1:vec4f,
+ // the bomb model. bm: kind, height, -, fireball radius. bb: box centre height and half sizes. bp: where, how lit
+ bm:vec4f,bb:vec4f,bp:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;

@@ -409,10 +409,7 @@ fn heap(u:vec2f,w:vec2f,Hm:f32)->f32{let e=max(1.-pow(abs(u.x),2.6),0.)*max(1.-p
  let gw=bu*burnF(i.p.xz)*smoothstep(3.,14.,U.det[0].p.w)*smoothstep(1500.,300.,U.det[0].p.w);let ho=vn3(i.p*2.1+vec3f(0,-U.sim.y*.15,0))*.6+vn3(i.p*6.3+vec3f(0,-U.sim.y*.5,0))*.4;let em=vec3f(1.,.22,.03)*gw*smoothstep(.56,.80,ho)*2.2;
  let sh=shadow(i.p);let ao=.35+.65*sat(i.p.y/1.6+.15);let sm=sunMap(i.p+n*.08);let E=U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.35*(.3+.7*sh)*ao+U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh*sm+U.amb.xyz*PI*(.55+.45*n.y)*ao+fireAt(i.p,n,0.)*burstMap(i.p+n*.08);
  return vec4f(min(aerial(alb/PI*E+em,d,dist,i.p.y),vec3f(3e4)),1);}`;
-W_N.after=W_R.fs+/*wgsl*/`
-@group(0) @binding(1) var bl:texture_2d<f32>;@group(0) @binding(2) var pr:texture_2d<f32>;@group(0) @binding(3) var s:sampler;@group(0) @binding(4) var<storage,read> e:array<f32,4>;
-@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let z=vec2f(textureDimensions(pr));let uv=q.xy/z;let l=dot(textureSampleLevel(bl,s,uv,0.).xyz,vec3f(.3,.5,.2));
- let o=textureSampleLevel(pr,s,uv,0.).x*U.obs3.z;return vec4f(max(o,smoothstep(60.,500.,l)*sat(e[0]*l*.2))*step(2.,U.pcam.w));}`;
+
 
 /* ---------- what falls out of the sky near the viewer: rain, black rain, fallout ash ---------- */
 W_N.fall=R_SKY+/*wgsl*/`

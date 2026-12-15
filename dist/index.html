@@ -27,8 +27,10 @@ input[type=range]::-webkit-slider-runnable-track{height:6px;background:var(--wel
 input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:20px;margin-top:-7px;border-radius:2px;background:var(--ink);box-shadow:0 1px 3px #0008}
 input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radius:2px;background:var(--ink)}
 .seg{display:flex;flex-wrap:wrap;gap:3px}.seg button{flex:1 1 auto;padding:0 5px}
+select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);border:0;border-radius:3px;height:38px;width:100%;padding:0 8px}option{background:var(--steel)}
+.well{background:#2c3834;border-radius:4px;padding:10px 12px 12px;margin-top:14px}.well h3{margin:0 0 6px}.well button{background:#1f2825}.well button[aria-pressed=true]{background:var(--ink)}
 .note{color:var(--dim);font-size:14px;line-height:1.35;margin:8px 0 0}.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14px}.keys dt{font-weight:600}.keys dd{margin:0;color:var(--dim)}
-#pre h3:first-child{margin-top:0}#pre button{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;width:100%;text-align:left;margin-bottom:2px;background:none}#pre button:hover{background:var(--well)}#pre button span{color:var(--dim);font-variant-numeric:tabular-nums}#pre button[aria-pressed=true]{background:var(--ink)}#pre button[aria-pressed=true] span{color:inherit}
+#pre h3:first-child{margin-top:0}#pre button{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;width:100%;text-align:left;margin-bottom:2px;background:none}#pre button:hover{background:var(--well)}#pre button span{color:var(--dim);font-variant-numeric:tabular-nums}#pre button[aria-pressed=true]{background:var(--ink)}#pre button[aria-pressed=true] span{color:inherit}#pre .note{margin:2px 10px 10px}
 .big{font-size:34px;font-weight:700;line-height:1}
 .bar{display:flex;height:16px;gap:2px;margin:6px 0 8px}.bar i{min-width:0;background:var(--c)}.mk{display:grid;grid-template-columns:12px 1fr auto;gap:3px 8px;align-items:center;margin:0}.mk i{width:12px;height:12px;background:var(--c)}.mk dt{color:var(--dim)}.mk dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 /* map */
@@ -62,6 +64,8 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <div id="draw" class="pl" hidden>
 <section id="s-pre"><h2>Scenes</h2><div id="pre"></div></section>
 <section id="s-wep"><h2>Weapon</h2>
+<select id="real" aria-label="Load a real bomb"></select>
+<button id="see" style="width:100%;margin:6px 0 4px">Look at the bomb</button>
 <label><span style="align-self:end">Yield</span><output id="o-W" class="big"></output><input type="range" id="W" min="-2" max="5" step=".01"></label>
 <div class="bar" aria-hidden="true"><i id="b-fi" style="--c:#e9a63c"></i><i id="b-fu" style="--c:#8fc3d9"></i><i id="b-ja" style="--c:#dd6a4c"></i></div>
 <dl class="mk"><i style="--c:#e9a63c"></i><dt>Fission core</dt><dd id="m-fi"></dd><i style="--c:#8fc3d9"></i><dt>Fusion fuel</dt><dd id="m-fu"></dd><i style="--c:#dd6a4c"></i><dt>Jacket</dt><dd id="m-ja"></dd></dl>
@@ -72,6 +76,10 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <h3>Where it goes off</h3>
 <div class="seg"><button data-hob="sub" id="hob-sub">Buried</button><button data-hob="surf">Surface</button><button data-hob="air">Airburst</button><button data-hob="high">High</button></div>
 <label>Height<output id="o-h"></output><input type="range" id="h" min="-1" max="1" step=".005"></label>
+<div class="well"><h3>Best height calculator</h3>
+<label style="margin:0 0 4px">Reach furthest with<output></output></label>
+<div class="seg"><button data-k="psi" data-v="1">1 psi</button><button data-k="psi" data-v="3">3</button><button data-k="psi" data-v="5">5</button><button data-k="psi" data-v="10">10</button><button data-k="psi" data-v="20">20</button></div>
+<p class="note" id="hc-n"></p><button id="hc-go" style="width:100%;margin-top:8px"></button><p class="note" id="hc-f"></p></div>
 <label>Warheads<output id="o-num"></output><input type="range" id="num" min="1" max="6" step="1"></label>
 <label id="l-spread">Spread<output id="o-spread"></output><input type="range" id="spread" min="300" max="20000" step="100"></label></section>
 <section id="s-plc"><h2>Place</h2>
@@ -94,7 +102,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <p class="note" id="o-shel"></p>
 <div class="seg" style="margin-top:12px"><button data-k="paint" data-v="true">Paint the ground</button><button data-k="geiger" data-v="true">Geiger counter</button></div></section>
 <section id="s-view"><h2>View</h2>
-<div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button></div>
+<div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="bomb2">Bomb</button></div>
 <p class="note" id="help"></p>
 <label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-1" max="2.5" step=".01"></label>
 <label>Field of view<output id="o-fov"></output><input type="range" id="fov" min="4" max="100" step="1"></label>
@@ -105,7 +113,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <h3>Extras</h3>
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
-<dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3</dt><dd>Orbit, ground, fly</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
+<dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3 4</dt><dd>Orbit, ground, fly, bomb</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
 <p class="note">Burst v0.7.0, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
@@ -114,8 +122,8 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 <div id="act" class="pl" role="toolbar" aria-label="Detonation and time"><button id="go">Detonate</button>
 <div><button id="pause" class="ic" aria-label="Pause"><svg viewBox="0 0 20 20"><path id="pp" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button><button id="step" class="ic" aria-label="Single step"><svg viewBox="0 0 20 20"><path d="M3 3l9 7-9 7zM13 3h3.500v14H13z"/></svg></button><button id="rst" class="ic" aria-label="Reset"><svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 1-6.700 5h2.500A4.700 4.700 0 1 0 10 5.300V8L5 4.200 10 .5z"/></svg></button></div>
 <div id="clk"><span id="h-t">0.00 s</span></div>
-<div class="sp"><button id="slow" aria-label="Slower">−</button><output id="o-spd"></output><button id="fast" aria-label="Faster">+</button><button id="auto" data-k="speed" data-v="auto">Auto</button><input type="range" id="spd" min="-2" max="5" step=".01" aria-label="Speed of time"></div>
-<div class="cm"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="center">Follow</button></div></div>
+<div class="sp"><button id="slow" aria-label="Slower">−</button><output id="o-spd"></output><button id="fast" aria-label="Faster">+</button><button id="auto" data-k="speed" data-v="auto">Auto</button><input type="range" id="spd" min="-6" max="5" step=".01" aria-label="Speed of time"></div>
+<div class="cm"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="center">Follow</button><button id="bomb">Bomb</button></div></div>
 <div id="load">Compiling shaders<b><i></i></b></div><div id="fail" hidden></div>
 <script>
 {
@@ -133,7 +141,9 @@ struct Uni{
  // cl: cover, base, depth, gloom. cl2: kind (1 heaps, 2 deck), rain, ash, black. cap: x, z, top, radius. fo: any, paint, puffs, -. fo2: grid half widths
  cl:vec4f,cl2:vec4f,cap:vec4f,fo:vec4f,fo2:vec4f,
  // the cloud after the fluid has stopped. lt: on, spread, what is left, how broken up. lt2: wind run so far, wind run per second of this frame. rb0, rb1: the box that holds it
- lt:vec4f,lt2:vec4f,rb0:vec4f,rb1:vec4f
+ lt:vec4f,lt2:vec4f,rb0:vec4f,rb1:vec4f,
+ // the bomb model. bm: kind, height, -, fireball radius. bb: box centre height and half sizes. bp: where, how lit
+ bm:vec4f,bb:vec4f,bp:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
@@ -907,7 +917,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(alt(p)-U.cl.y)/U.cl.z;if(h<=0.||h>=1.
   if(D.b.w>0.||D.p.y>45e3){let B=dot(oc,d);let k=B*B-dot(oc,oc)+D.a.z*D.a.z;if(k>0.){let s=sqrt(k);let t0=max(-B-s,0.);let t1=-B+s;if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,D.a.z*.05);xn++;}}}
   if(D.d.y>0.){let R=D.d.x;let B=dot(oc,d);let k=B*B-dot(oc,oc)+R*R;if(k>0.){let t=max(-B-sqrt(k),0.);if(t<ft&&-B+sqrt(k)>0.){let p=(oc+d*t)/R;
     let n=vn3(p*5.+D.c.w)*.6+vn3(p*13.+D.c.w)*.4;let mu=sat(-dot(p,d));ft=t;fa=sat(D.c.z*1.25/max(D.p.w,1e-4)-1.)*smoothstep(0.,.12,mu);fa=min(fa,1.);
-    fe=bb(D.d.y)*min(emis(D.d.y*(.86+.28*n)*(.75+.25*sqrt(mu))),2.5e4);}}}
+    fe=bb(D.d.y)*min(emis(D.d.y*(.86+.28*n)*(.75+.25*sqrt(mu))),2.5e4);if(D.p.w<.03){fe=mix(vec3f(.93,.97,1.06)*9000.*(.45+1.1*n)*(.8+.5*pow(1.-mu,2.)),fe,smoothstep(.002,.03,D.p.w));}}}}
  }
  if(U.cap.w>60.&&U.sim.w>.5&&U.env.y>.55){let oc=ro-vec3f(U.cap.x,U.cap.z-.35*U.cap.w,U.cap.y);let R=1.5*U.cap.w;let B=dot(oc,d);let k=B*B-dot(oc,oc)+R*R;if(k>0.){let s=sqrt(k);let t0=max(-B-s,0.);let t1=-B+s;if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,U.cap.w*.035);xn++;}}}
  // the cloud layer
@@ -1060,7 +1070,7 @@ W_R.up=W_R.fs+/*wgsl*/`
  for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let w=f32((2-abs(x))*(2-abs(y)))/16.;c+=w*textureSampleLevel(t,s,u+vec2f(f32(x),f32(y))*z,0.);}}return c*.62;}`;
 W_R.post=W_R.fs+/*wgsl*/`
 @group(0) @binding(1) var t:texture_2d<f32>;@group(0) @binding(2) var bl:texture_2d<f32>;@group(0) @binding(3) var s:sampler;
-@group(0) @binding(4) var<storage,read> e:array<f32,4>;@group(0) @binding(5) var ai:texture_2d<f32>;
+@group(0) @binding(4) var<storage,read> e:array<f32,4>;
 fn agx(c0:vec3f)->vec3f{
  var c=mat3x3f(.842479,.0423283,.0423757,.0784336,.878469,.0784336,.0792237,.0791661,.879143)*max(c0,vec3f(0));
  c=clamp((log2(max(c,vec3f(1e-9)))+12.47393)/16.5,vec3f(0),vec3f(1));let x2=c*c;let x4=x2*x2;
@@ -1074,7 +1084,7 @@ fn agx(c0:vec3f)->vec3f{
  var bx=vec3f(0);for(var k=0;k<4;k++){let o=vec2f(f32(k&1),f32(k>>1))*2.-1.;bx+=textureSampleLevel(t,s,uv+o*z*1.2,0.).xyz*.25;}c=max(c+clamp((c-bx)*.55,-c*.35,c*.35),vec3f(0));
  c=mix(c,b,.10+.35*U.obs2.z)*e[0]*exp2(U.post.x);
  let v=uv-.5;c*=1.-.35*dot(v,v);
- let lnow=dot(c,vec3f(.3,.5,.2));c=agx(c);let a=textureSampleLevel(ai,s,uv,0.).x*U.obs3.w*(1.-smoothstep(.5,3.,lnow));c=mix(c,c*vec3f(.42,.60,.50)+vec3f(.05,.015,.085),a*.85);let l0=dot(c,vec3f(.3,.5,.2));c=mix(c,vec3f(l0)*.8,U.obs2.z*.55);c*=1.-U.obs2.z*smoothstep(.25,.85,length(uv-.5))*.8;c+=(h12(q.xy+fract(U.cam.w)*91.)-.5)*.008;
+ c=agx(c);let l0=dot(c,vec3f(.3,.5,.2));c=mix(c,vec3f(l0)*.8,U.obs2.z*.55);c*=1.-U.obs2.z*smoothstep(.25,.85,length(uv-.5))*.8;c+=(h12(q.xy+fract(U.cam.w)*91.)-.5)*.008;
  return vec4f(c,1);}`;
 /* ---------- close-up detail around the camera: blast response shared by everything near the ground ---------- */
 const R_BLAST=/*wgsl*/`
@@ -1487,10 +1497,7 @@ fn heap(u:vec2f,w:vec2f,Hm:f32)->f32{let e=max(1.-pow(abs(u.x),2.6),0.)*max(1.-p
  let gw=bu*burnF(i.p.xz)*smoothstep(3.,14.,U.det[0].p.w)*smoothstep(1500.,300.,U.det[0].p.w);let ho=vn3(i.p*2.1+vec3f(0,-U.sim.y*.15,0))*.6+vn3(i.p*6.3+vec3f(0,-U.sim.y*.5,0))*.4;let em=vec3f(1.,.22,.03)*gw*smoothstep(.56,.80,ho)*2.2;
  let sh=shadow(i.p);let ao=.35+.65*sat(i.p.y/1.6+.15);let sm=sunMap(i.p+n*.08);let E=U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.35*(.3+.7*sh)*ao+U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh*sm+U.amb.xyz*PI*(.55+.45*n.y)*ao+fireAt(i.p,n,0.)*burstMap(i.p+n*.08);
  return vec4f(min(aerial(alb/PI*E+em,d,dist,i.p.y),vec3f(3e4)),1);}`;
-W_N.after=W_R.fs+/*wgsl*/`
-@group(0) @binding(1) var bl:texture_2d<f32>;@group(0) @binding(2) var pr:texture_2d<f32>;@group(0) @binding(3) var s:sampler;@group(0) @binding(4) var<storage,read> e:array<f32,4>;
-@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let z=vec2f(textureDimensions(pr));let uv=q.xy/z;let l=dot(textureSampleLevel(bl,s,uv,0.).xyz,vec3f(.3,.5,.2));
- let o=textureSampleLevel(pr,s,uv,0.).x*U.obs3.z;return vec4f(max(o,smoothstep(60.,500.,l)*sat(e[0]*l*.2))*step(2.,U.pcam.w));}`;
+
 
 /* ---------- what falls out of the sky near the viewer: rain, black rain, fallout ash ---------- */
 W_N.fall=R_SKY+/*wgsl*/`
@@ -1523,6 +1530,84 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
 @fragment fn fs(i:V)->@location(0) vec4f{let zd=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<zd){discard;}let l=length(i.u);if(l>1.){discard;}
  let gap=U.cf.w/max(zd,1e-9)-U.cf.w/max(i.q.z,1e-9);let n=textureSampleLevel(nz,smpR,vec3f(i.u*.22+i.t.x*7.,i.t.x),0.).x;
  let a=sat((1.-l-(.55-n)*1.1)*1.6)*sat(gap/(i.t.y*.6))*i.c.w;let d=(i.p-U.cam.xyz)/i.t.z;return vec4f(aerial(i.c.xyz*(.7+.6*n),d,i.t.z,i.p.y)*a,a);}`;
+/* ---------- the bomb itself, seen from outside ----------
+   Distance-field models of the cases, towers, barges and balloons, from photographs. Outsides only.
+   Once it goes off, everything the fireball reaches is gone, and what is close to it glows */
+W_N.bomb=R_SKY+R_FIRE+/*wgsl*/`
+struct V{@builtin(position) q:vec4f,@location(0) p:vec3f};
+struct F{@location(0) c:vec4f,@builtin(frag_depth) z:f32};
+@vertex fn vs(@builtin(vertex_index) vi:u32)->V{let f=vi/6u;let k=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[vi%6u];let a=f/2u;let s=f32(f&1u)*2.-1.;
+ var q=vec3f(s,k.y,-k.x*s);if(a==1u){q=vec3f(k.x*s,s,-k.y);}else if(a==2u){q=vec3f(k.x*s,k.y,s);}
+ let P=U.bp.xyz+vec3f(0,U.bb.x,0)+q*U.bb.yzw;var O:V;O.q=U.vp*vec4f(P,1);O.p=P;return O;}
+fn bx(p:vec3f,b:vec3f)->f32{let q=abs(p)-b;return length(max(q,vec3f(0)))+min(max(q.x,max(q.y,q.z)),0.);}
+fn cy(p:vec3f,r:f32,h:f32)->f32{let d=vec2f(length(p.xz)-r,abs(p.y)-h);return min(max(d.x,d.y),0.)+length(max(d,vec2f(0)));}
+fn el(p:vec3f,r:vec3f)->f32{let k=length(p/r);return k*(k-1.)/length(p/(r*r));}
+fn sg(p:vec3f,a:vec3f,b:vec3f)->f32{let u=p-a;let v=b-a;return length(u-v*sat(dot(u,v)/dot(v,v)));}
+// a tapering drum: radius a at -h, b at +h
+fn cn(p:vec3f,a:f32,b:f32,h:f32)->f32{let r=mix(a,b,sat(p.y/h*.5+.5));let s=1./sqrt(1.+(a-b)*(a-b)/(4.*h*h));return max((length(p.xz)-r)*s,abs(p.y)-h);}
+fn mn(a:vec2f,b:vec2f)->vec2f{return select(b,a,a.x<b.x);}
+fn tilt(p:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return vec3f(p.x,p.y*c-p.z*s,p.y*s+p.z*c);}
+// a steel lattice tower hanging below y=0, w0 half width at the top, w1 at the foot
+fn lat(p:vec3f,H:f32,w0:f32,w1:f32,s:f32)->f32{let w=mix(w0,w1,sat(-p.y/H));let a=abs(p.xz);let leg=length(a-w)-.11;let fx=a.x>a.y;let pl=select(a.y,a.x,fx)-w;let u=select(a.y,a.x,!fx);let yy=abs((fract(-p.y/s)-.5)*s);
+ let x=abs(u-yy*2./s*w)/sqrt(1.+w*w*4./(s*s));var d=min(length(vec2f(pl,x))-.045,length(vec2f(pl,yy-.5*s))-.06);d=max(d,max(a.x,a.y)-w-.12);return max(min(leg,d)*.93,max(p.y,-p.y-H));}
+// an open-fronted corrugated hut
+fn hut(p:vec3f,b:vec3f)->f32{return max(bx(p,b),-bx(p-vec3f(0,-.05,b.z*.3),vec3f(b.x-.12,b.y-.12,b.z+.2)));}
+fn map(p:vec3f)->vec2f{let t=i32(U.bm.x+.5);let H=U.bm.y;let t0=U.bm.z;let R=U.bm.w;var d=vec2f(1e5,0.);
+ if(t==0){ // a tower shot: round device in a cab on a steel tower, held by guy wires
+  d=vec2f(length(p)-.74,1.);if(d.x<.5){d.x=min(d.x,min(abs(length(p)-.74)-.0,1.));let a=abs(p);d.x=min(d.x,bx(a-vec3f(.47,.47,.40),vec3f(.07)));d.x=min(d.x,length(vec2f(length(p.xz)-.75,p.y))-.035);d.x=min(d.x,length(vec2f(length(p.xy)-.75,p.z))-.030);}
+  d=mn(d,vec2f(min(bx(p-vec3f(0,-.95,0),vec3f(.55,.16,.55)),bx(p-vec3f(0,-1.2,0),vec3f(2.2,.09,2.2))),4.));let a=abs(p.xz);
+  d=mn(d,vec2f(min(max(length(a-2.05)-.07,abs(p.y-.4)-1.6),bx(p-vec3f(0,2.02,0),vec3f(2.4,.05,2.4))),3.));d=mn(d,vec2f(max(abs(max(a.x,a.y)-2.12)-.02,abs(p.y+.65)-.45)+step(p.z,0.)*0.+select(0.,9.,p.z>2.),3.));
+  d=mn(d,vec2f(lat(p+vec3f(0,1.25,0),H-1.25,2.,max(2.,2.+(H-1.25)*.10),3.2),2.));
+  let g=vec3f(a.x,p.y,a.y);let n=vec3f(.46,-.76,.46);let u=g-vec3f(2.,-1.2,2.);let l=max(dot(u,n),0.);d=mn(d,vec2f(max(length(u-n*l)-.022,-p.y-H),6.));}
+ else if(t==1){let q=tilt(p,.42);d=vec2f(cy(q+vec3f(0,.42,0),.27,.70)-.085,12.);d.x=min(d.x,cy(q+vec3f(0,.30,0),.366,.05));d.x=min(d.x,cn(q-vec3f(0,1.02,0),.29,.17,.66));let c=q-vec3f(0,1.42,0);
+  d.x=min(d.x,max(bx(c,vec3f(.36,.30,.36)),-bx(c,vec3f(.345,.4,.345))));let e=vec3f((c.x+c.z)*.7071,c.y,(c.z-c.x)*.7071);d.x=min(d.x,max(min(bx(e,vec3f(.50,.28,.009)),bx(e,vec3f(.009,.28,.50))),max(abs(c.x),abs(c.z))-.36));d.x=min(d.x,bx(abs(q-vec3f(0,-.1,0))-vec3f(0.,.18,.36),vec3f(.03,.03,.035)));}
+ else if(t==2){let q=tilt(p,.42);d=vec2f(el(q+vec3f(0,.30,0),vec3f(.765,1.16,.765)),8.);d.x=min(d.x,max(abs(length(q.xz)-.775)-.02,abs(abs(q.y+.30)-.16)-.035));d.x=min(d.x,bx(vec3f(abs(q.x)-.40,q.y+.30,abs(q.z)-.69),vec3f(.06,.2,.05)));let c=q-vec3f(0,1.12,0);
+  d=mn(d,vec2f(min(max(bx(c,vec3f(.75,.48,.75)),-bx(c,vec3f(.735,.6,.735))),min(bx(c,vec3f(.74,.42,.010)),bx(c,vec3f(.010,.42,.74)))),8.5));d=mn(d,vec2f(cn(q-vec3f(0,.78,0),.55,.28,.4),8.5));}
+ else if(t==3){let q=tilt(p,.10);d=vec2f(min(el(q+vec3f(0,.7,0),vec3f(1.05,3.4,1.05)),cn(q-vec3f(0,2.3,0),.86,.42,1.7)),12.5);let c=q-vec3f(0,3.3,0);d.x=min(d.x,max(min(bx(c,vec3f(1.35,.75,.03)),bx(c,vec3f(.03,.75,1.35))),-(c.y+1.15-max(abs(c.x),abs(c.z)))*.7));d.x=min(d.x,max(abs(length(q.xz)-1.0)-.07,abs(q.y+.4)-.04));
+  let o=p-vec3f(0,24.,0);let an=atan2(o.z,o.x);let rr=length(o.xz);let b=length(o*vec3f(1.,1.35,1.));d=mn(d,vec2f(max(abs(b-9.+.10*cos(an*24.))*.7-.03,-o.y),5.));
+  let as2=(fract(an*24./6.2832)-.5)*6.2832/24.;let f=vec3f(rr*cos(as2),p.y,rr*sin(as2));d=mn(d,vec2f(sg(f,vec3f(0.,4.1,0.),vec3f(9.,24.,0.))-.02,6.));}
+ else if(t==4||t==6){ // on an islet in an open shed: a tall tank, or a long one on its side
+  d=vec2f(el(p+vec3f(0,H+1.1,0),vec3f(30.,1.6,26.)),7.);d=mn(d,vec2f(bx(p+vec3f(0,H-.25,0),vec3f(7.5,.28,6.2)),7.5));let b=p-vec3f(0,3.4-H,0);d=mn(d,vec2f(hut(b,vec3f(6.,3.1,4.4)),3.));
+  if(t==4){let q=p-vec3f(0,3.55-H,0);d=mn(d,vec2f(cy(q,.92,2.85)-.10,2.));d=mn(d,vec2f(min(cy(q-vec3f(0,0,0),1.06,.05),cy(vec3f(q.x,abs(q.y)-1.9,q.z),1.06,.05)),1.));d=mn(d,vec2f(min(sg(q,vec3f(1.,2.2,0.),vec3f(4.,2.2,0.)),min(sg(q,vec3f(1.,1.6,.3),vec3f(4.,1.6,.3)),sg(q,vec3f(4.,2.2,0.),vec3f(4.,-2.9,0.))))-.10,3.));d=mn(d,vec2f(cy(q-vec3f(4.2,-1.6,1.2),.7,1.1)-.1,12.));}
+  else{let q=vec3f(p.z,p.x,p.y+H-1.75);d=mn(d,vec2f(cy(q,.60,2.15)-.08,2.));d=mn(d,vec2f(cy(vec3f(q.x,abs(q.y)-1.1,q.z),.72,.06),1.));d=mn(d,vec2f(bx(vec3f(abs(p.x)-1.1,p.y+H-.75,p.z),vec3f(.16,.45,.75)),4.));d=mn(d,vec2f(bx(p-vec3f(4.1,1.3-H,-2.),vec3f(.7,.8,.6)),1.));}}
+ else if(t==5){let w=5.2-1.4*smoothstep(10.,16.,abs(p.x));d=vec2f(bx(p+vec3f(0,H-.6,0),vec3f(15.5,1.5,w))-.15,10.);let dk=H-2.25;let b=p+vec3f(0,dk-2.1,0);d=mn(d,vec2f(hut(b,vec3f(4.6,2.1,3.2)),3.));let q=vec3f(p.z,p.x,p.y+dk-1.1);d=mn(d,vec2f(cy(q,.62,2.3)-.08,2.));d=mn(d,vec2f(cy(vec3f(q.x,abs(q.y)-1.2,q.z),.74,.06),1.));
+  d=mn(d,vec2f(min(cy(p-vec3f(-10.,5.-dk,0),.09,5.),bx(p-vec3f(-10.,8.-dk,0),vec3f(.06,.06,1.8))),2.));d=mn(d,vec2f(bx(vec3f(abs(p.x)-13.,p.y+dk-.3,abs(p.z)-3.),vec3f(.2,.3,.2)),1.));}
+ else if(t==7){let q=tilt(p,1.05);d=vec2f(cy(q-vec3f(0,.26,0),.135,.42)-.004,1.);d.x=min(d.x,max(el(q+vec3f(0,.15,0),vec3f(.139,.78,.139)),q.y+.15));d=mn(d,vec2f(cy(q-vec3f(0,.52,0),.146,.035),9.));d=mn(d,vec2f(cy(q+vec3f(0,.83,0),.045,.07),2.));}
+ else if(t==8){let a=abs(p.xz);d=vec2f(min(bx(p+vec3f(0,1.5,0),vec3f(1.9,.08,1.9)),bx(p-vec3f(0,1.5,0),vec3f(1.9,.06,1.9))),3.);d=mn(d,vec2f(max(length(a-1.8)-.06,abs(p.y)-1.5),2.));d=mn(d,vec2f(cy(p+vec3f(0,.2,0),.44,.75)-.12,1.));d=mn(d,vec2f(bx(p+vec3f(0,1.2,0),vec3f(.7,.25,.7)),4.));
+  let o=p-vec3f(0,23.,0);d=mn(d,vec2f(el(o,vec3f(10.2,9.6,10.2))+.04*abs(sin(atan2(o.z,o.x)*10.)),5.5));let g=vec3f(a.x,p.y,a.y);d=mn(d,vec2f(sg(g,vec3f(1.8,1.5,1.8),vec3f(5.2,15.5,5.2))-.025,6.));d=mn(d,vec2f(sg(g,vec3f(1.8,-1.5,1.8),vec3f(14.,-46.,14.))-.025,6.));}
+ else if(t==9){let q=tilt(p,.95);d=vec2f(el(q+vec3f(0,.06,0),vec3f(.14,.30,.14)),1.);let c=q-vec3f(0,.28,0);d.x=min(d.x,cn(q-vec3f(0,.16,0),.10,.045,.14));d.x=min(d.x,max(min(bx(c,vec3f(.14,.06,.004)),bx(c,vec3f(.004,.06,.14))),length(c.xz)-.14));d=mn(d,vec2f(cy(q+vec3f(0,.37,0),.016,.06),2.));}
+ else if(t==10){let w=5.4*(1.-pow(sat((p.x-6.)/27.),2.));d=vec2f((bx(p-vec3f(0,.6,0),vec3f(31.,2.6+.05*max(p.x-10.,0.),w))-.1)*.8,10.);d=mn(d,vec2f(min(bx(p-vec3f(-17.,6.,-2.4),vec3f(4.2,3.2,2.2)),min(bx(p-vec3f(-17.,10.2,-2.4),vec3f(2.4,1.2,1.7)),cy(p-vec3f(-17.,15.,-2.4),.16,4.))),10.));d=mn(d,vec2f(lat(p-vec3f(4.,16.,0),13.,1.1,2.1,2.2),2.));d=mn(d,vec2f(sg(p,vec3f(4.,16.,0),vec3f(4.,-30.,0))-.05,6.));}
+ else if(t==11){d=vec2f(bx(p+vec3f(0,.1,0),vec3f(6.,.22,6.)),7.5);d=mn(d,vec2f(max(cy(p-vec3f(0,.5,0),.62,.55),-cy(p-vec3f(0,.8,0),.5,.6)),2.));d=mn(d,vec2f(lat(p-vec3f(0,15.,0),15.,1.2,3.,2.4),2.));d=mn(d,vec2f(sg(p,vec3f(0,15.,0),vec3f(0,0,0))-.04,6.));d=mn(d,vec2f(hut(p-vec3f(9.5,1.5,1.),vec3f(2.4,1.5,1.8)),3.));d=mn(d,vec2f(cy((p-vec3f(-5.2,1.,2.6)).xzy,.95,.55),4.));d=mn(d,vec2f(sg(p,vec3f(-5.2,1.9,2.6),vec3f(0,14.5,0))-.04,6.));}
+ else if(t==12){let q=p+vec3f(0,7.,0);d=vec2f(cy(q,.86,7.)-.02,5.6);d.x=min(d.x,max(el(p,vec3f(.88,3.6,.88)),-p.y));d=mn(d,vec2f(cy(p+vec3f(0,.9,0),.885,.12),6.));let c=p+vec3f(0,13.1,0);d=mn(d,vec2f(max(min(bx(c,vec3f(1.9,.9,.05)),bx(c,vec3f(.05,.9,1.9))),(c.y-1.6+max(abs(c.x),abs(c.z)))*.7),6.));}
+ else{let q=tilt(p,.5);d=vec2f(max(cn(q,.035,.285,.88),-9.)-.012,11.);d=mn(d,vec2f(cy(q-vec3f(0,.86,0),.255,.06),2.));d.x=min(d.x,length(q+vec3f(0,.87,0))-.045);}
+ if(U.bp.w>0.&&R>0.){ // gone where the fireball is. Light races ahead down the guy wires and turns them to spikes
+  d.x=max(d.x,R-length(p));
+  if(t==0&&U.bp.w>1.5){let g=vec3f(abs(p.x),p.y,abs(p.z));let n=vec3f(.46,-.76,.46)/1.0013;let l=dot(g,n);let k=sat(1.-(l-R*.9)/(R*.95));let s=length(g-n*l)-R*.15*k*k*(.8+.4*sin(l/R*23.+9.))*(U.bp.w-1.5)*2.;d=mn(d,vec2f(select(s*.7,max(l-R*1.8,length(g)-R),l>R*1.85),20.));}}
+ return d;}
+fn nrm(p:vec3f,e:f32)->vec3f{let k=vec2f(1,-1);return normalize(k.xyy*map(p+k.xyy*e).x+k.yyx*map(p+k.yyx*e).x+k.yxy*map(p+k.yxy*e).x+k.xxx*map(p+k.xxx*e).x);}
+@fragment fn fs(i:V,@builtin(front_facing) ff:bool)->F{
+ var O:F;let ro=U.cam.xyz-U.bp.xyz;let d=normalize(i.p-U.cam.xyz);let iv=1./(d+vec3f(1e-7));let a=(vec3f(0,U.bb.x,0)-U.bb.yzw-ro)*iv;let b=(vec3f(0,U.bb.x,0)+U.bb.yzw-ro)*iv;
+ var t=max(max(min(a.x,b.x),min(a.y,b.y)),max(min(a.z,b.z),0.));let te=min(min(max(a.x,b.x),max(a.y,b.y)),max(a.z,b.z));let inside=t<=0.;if(!inside&&ff==(U.bb.x>1e8)){}
+ // each pixel is marched once: on the far side of the box
+ if(distance(i.p,U.cam.xyz)<te*.999-.001){discard;}
+ let px=U.cr.w*2./U.res.x;var h=vec2f(0);var hit=false;for(var k=0;k<130;k++){h=map(ro+d*t);if(h.x<max(px*t*.55,.0007)){hit=true;break;}t+=h.x*.92;if(t>te){break;}}
+ if(!hit){discard;}
+ let q=ro+d*t;let P=q+U.bp.xyz;var n=nrm(q,max(px*t,.0015));if(dot(n,d)>0.){n=-n;}let m=h.y;let g=vn3(q*3.1)*.6+vn3(q*13.)*.4;
+ var alb=vec3f(.10,.115,.085);var sp=.25;
+ if(m==2.){alb=vec3f(.36,.37,.38);sp=.7;}else if(m==3.){let co=.5+.5*sin((abs(q.x)+abs(q.z))*42.);alb=vec3f(.46,.47,.47)*(.72+.28*mix(.5,co,sat(1.6-px*t*30.)));sp=.4;}else if(m==4.){alb=vec3f(.27,.185,.11)*(.8+.4*vn3(q*vec3f(2.,30.,2.)));sp=.05;}
+ else if(m==5.){let an=atan2(q.z,q.x);alb=mix(vec3f(.72,.70,.66),vec3f(.62,.16,.05),step(.5,fract(an*24./6.2832*.5)));sp=.05;}else if(m==5.5){alb=vec3f(.58,.60,.62);sp=.6;}else if(m==5.6){alb=mix(vec3f(.70,.70,.68),vec3f(.03),step(.5,fract(atan2(q.z,q.x)/6.2832*2.))*step(-6.,q.y)*step(q.y,-3.5));sp=.3;}
+ else if(m==6.){alb=vec3f(.04);sp=.1;}else if(m==7.){alb=vec3f(.56,.50,.39)*(.7+.5*vn3(q*1.3));sp=0.;}else if(m==7.5){alb=vec3f(.42,.41,.39);sp=.05;}
+ else if(m==8.||m==8.5){alb=mix(vec3f(.55,.36,.07),vec3f(.09,.02,.015),step(abs(abs(tilt(q,.42).y+.30)-.21),.022)*step(m,8.2));sp=.35;}else if(m==9.){alb=vec3f(.55,.27,.13);sp=.8;}else if(m==10.){alb=mix(vec3f(.19,.21,.23),vec3f(.17,.05,.035),step(q.y+select(U.bm.y,0.,U.bm.x>9.),.35));sp=.2;}
+ else if(m==11.){alb=vec3f(.018);sp=.35;}else if(m==12.){alb=vec3f(.085,.105,.085);}else if(m==12.5){alb=vec3f(.46,.47,.47);sp=.6;}
+ alb*=.80+.40*g;alb=mix(alb,vec3f(.20,.10,.05),smoothstep(.66,.80,g)*.35*step(m,3.5)*step(1.5,m));
+ var ao=1.;for(var k=1;k<4;k++){let e=.08*f32(k*k);ao-=sat((e-map(q+n*e).x)/e)*.22/f32(k);}
+ var sh=1.;var s=.03;for(var k=0;k<22;k++){let w=map(q+n*.01+U.sunD.xyz*s).x;sh=min(sh,w*14./s);if(sh<.02||s>45.){break;}s+=clamp(w,.02,3.);}sh=sat(sh);
+ let E=U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh*clSh(P)+U.amb.xyz*PI*(.60+.40*n.y)*ao+U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.25*ao+fireAt(P,n,0.);var c=alb/PI*E;let rf=reflect(d,n);let F=(.05+.6*pow(1.-sat(-dot(n,d)),4.))*sp;c+=F*skyL(normalize(vec3f(rf.x,abs(rf.y)+.02,rf.z)))*ao+F*U.sunC0.xyz*sh*pow(sat(dot(rf,U.sunD.xyz)),90.)*2.;
+ if(U.bp.w>0.){let D=U.det[0];let hot=vec3f(.93,.97,1.06)*8000.;let x=length(q)/max(U.bm.w,.001);
+  var gl=pow(sat(1.75-x*.75),3.)*.8;if(m==20.){gl=.85+.3*g;}
+  // the first light comes through the joints of the case, then the whole case
+  let cs=step(length(q),2.6)*U.bb.x*0.+step(length(q),select(1.6,4.6,i32(U.bm.x+.5)==3));let lk=sat(U.bm.w/.75);gl=select(gl,gl*lk*lk,U.bm.w<.75);let sm=smoothstep(.60,.74,vn3(q*7.)*.6+vn3(q*23.)*.4)+smoothstep(.045,.0,abs(fract(length(q.xz)*4.3)-.5))*.25;gl=max(gl,cs*(pow(lk,5.)*.9+sm*sat(lk*5.)*.10));c+=hot*gl;}
+ let w=P-vec3f(0,dot(P.xz,P.xz)/12.72e6,0);let z=U.vp*vec4f(w,1);O.z=z.z/z.w;O.c=vec4f(min(c,vec3f(3e4)),1);return O;}`;
 const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sstep=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]}};
 
@@ -1530,11 +1615,17 @@ const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b
 const C0=340,KT=4.184e12;
 const pAmb=y=>101325*Math.exp(-y/7600);
 const overP=z=>z<1.0877?6.7/z**3+1:.975/z+1.455/z**2+5.85/z**3;       // Brode, z in m/kg^(1/3), result / ambient
+// what the ground adds. The wave bounces off it, catches up with itself and merges into one steep front (the Mach stem), which is why an
+// airburst reaches further than a surface burst. h: burst height, x: distance along the ground, both in metres per cube root of a kiloton.
+// Fitted to the published height-of-burst figures for 1 to 20 psi
+const mach=(h,x)=>{const r=h/Math.max(x,1);return(1+0.932*r/(r+.12)+0.714*Math.exp(-(((r-0.554)/0.352)**2))*r/(r+.05))/(1+(Math.hypot(h,x)/3206)**1.998)};
+// best burst height and the reach it gives for a wanted pressure, in metres per cube root of a kiloton
+const HOBT={};function bestHob(psi){if(HOBT[psi])return HOBT[psi];const s=Math.cbrt(.875e6),P=(h,x)=>overP(Math.hypot(h,x)/s)*14.7*mach(h,x),at=h=>{let x=4000;while(x>4&&P(h,x)<psi)x-=4;return x};let b=[0,0];for(let h=0;h<1500;h+=10){const x=at(h);if(x>b[1])b=[h,x]}return HOBT[psi]={h:b[0],x:b[1],s:at(0)}}
 function shockTable(W,hob){
   const k=pAmb(Math.max(hob,0))/101325,att=hob<0?.7:1;
-  const We=.5*W*1e6*(hob<0?.3:1.75),s=Math.cbrt(We/Math.max(k,1e-5)),o=new Float32Array(128);let t=0,pd=0;
+  const cw=Math.cbrt(W),We=.5*W*1e6*(hob<0?.3:1.75),s=Math.cbrt(We/Math.max(k,1e-5)),o=new Float32Array(128);let t=0,pd=0;
   for(let i=0;i<64;i++){const d=10*Math.exp(10.3*i/63),p=overP(d/s),u=C0*Math.sqrt(1+.857*p);
-    t+=i?(d-pd)/((u+C0*Math.sqrt(1+.857*overP(pd/s)))*.5):.4*d/u;pd=d;o[i*2]=t;o[i*2+1]=p*att*(hob>8000?k**.6:1);}
+    t+=i?(d-pd)/((u+C0*Math.sqrt(1+.857*overP(pd/s)))*.5):.4*d/u;pd=d;o[i*2]=t;o[i*2+1]=p*att*(hob>8000?k**.6:mach(Math.max(hob,0)/cw,Math.sqrt(Math.max(d*d-hob*hob,0))/cw));}
   return o;}
 const tabAt=(T,d,c)=>{const x=clamp(Math.log(Math.max(d,10)/10)/10.3*63,0,62.99),i=x|0;return mix(T[i*2+c],T[i*2+2+c],x-i)};
 const frontR=(T,t)=>{if(t<=T[0])return 10*Math.max(t/T[0],0)**.4;let i=0;while(i<62&&T[i*2+2]<t)i++;return 10*Math.exp(10.3*(i+clamp((t-T[i*2])/(T[i*2+2]-T[i*2]),0,1))/63)};
@@ -1557,40 +1648,45 @@ function makeDet(W,x,z,h){
 
 /* ---------- state ---------- */
 const ENV=['Desert','City','Ocean','Snow','Forest'];
+// real tests first, in order. m: which model stands at ground zero. Yields, heights and settings from public records
 const PRE=[
- {n:'Desert tower',W:21,h:30,env:0,tod:7.6,rh:.35,wind:6,cam:'orbit',d:2.6},
- {n:'City airburst',W:20,h:560,env:1,tod:9.5,rh:.5,wind:4,cam:'orbit',d:3.6},
- {n:'City street, night',W:475,h:1600,env:1,tod:22.5,rh:.55,wind:5,cam:'ground',d:4.6,fu:.5,jk:'uranium'},
- {n:'City street, day',W:100,h:900,env:1,tod:16.2,rh:.45,wind:3,cam:'ground',d:2.9},
- {n:'Island surface burst',W:15000,h:2,env:2,tod:6.6,rh:.8,wind:9,cam:'orbit',d:26,fu:.5,jk:'uranium'},
- {n:'Underwater',W:23,h:-27,env:2,tod:10.5,rh:.9,wind:4,cam:'orbit',d:2.6},
- {n:'Buried',W:104,h:-190,env:0,tod:15,rh:.2,wind:5,cam:'orbit',d:2.6},
- {n:'50 Mt over snow',W:50000,h:4000,env:3,tod:11.5,rh:.4,wind:8,cam:'orbit',d:42,fu:.97},
+ {n:'Trinity',yr:1945,W:24.8,h:30,env:0,tod:5.9,rh:.5,wind:4,wdir:315,cam:'orbit',d:2.6,m:0,s:'New Mexico, 16 July. The first nuclear explosion, on a 30 m steel tower. A 2021 reanalysis raised its yield from 21 to 24.8 kt.'},
+ {n:'Little Boy',yr:1945,W:15,h:580,env:1,tod:8.25,rh:.65,wind:2,cam:'orbit',d:3.6,m:1,s:'Dropped on Hiroshima, 6 August. The city here is a generic one, not Hiroshima.'},
+ {n:'Fat Man',yr:1945,W:21,h:503,env:1,tod:11,rh:.6,wind:3,cam:'orbit',d:3.8,m:2,cloud:'heaps',s:'Dropped on Nagasaki, 9 August, the last nuclear weapon used in war. The city here is a generic one.'},
+ {n:'Crossroads Baker',yr:1946,W:23,h:-27,env:2,tod:8.6,rh:.85,wind:4,cam:'orbit',d:2.6,m:10,s:'Bikini, 25 July. Hung 27 m below a landing ship, it threw up a hollow column of water.'},
+ {n:'RDS-1',yr:1949,W:22,h:30,env:0,tod:7,rh:.45,wind:6,wdir:20,cam:'orbit',d:2.6,m:0,cloud:'heaps',s:'Semipalatinsk, 29 August. The first Soviet bomb, also on a 30 m tower.'},
+ {n:'Ivy Mike',yr:1952,W:10400,h:3,env:2,tod:7.25,rh:.8,wind:7,cam:'orbit',d:24,fu:.3,jk:'uranium',m:4,s:'Enewetak, 1 November. The first full-size hydrogen bomb, the size of a building. It erased the island of Elugelab.'},
+ {n:'Ivy King',yr:1952,W:500,h:450,env:2,tod:11.5,rh:.75,wind:6,cam:'orbit',d:9,m:2,s:'Enewetak, 16 November. Dropped from a B-36. The biggest bomb ever to run on fission alone.'},
+ {n:'Upshot-Knothole Grable',yr:1953,W:15,h:160,env:0,tod:8.5,rh:.25,wind:5,cam:'orbit',d:2.4,m:7,s:'Nevada, 25 May. Fired as a shell from a 280 mm cannon.'},
+ {n:'Castle Bravo',yr:1954,W:15000,h:2,env:2,tod:6.75,rh:.8,wind:9,wdir:0,cam:'orbit',d:26,fu:.5,jk:'uranium',m:6,s:'Bikini, 1 March. Meant to be about 6 Mt, it gave 15. Its fallout drifted east over inhabited islands and a fishing boat.'},
+ {n:'Castle Romeo',yr:1954,W:11000,h:4,env:2,tod:6.5,rh:.8,wind:7,cam:'orbit',d:24,fu:.57,jk:'uranium',m:5,s:'Bikini, 27 March. The first test on a barge. The source of some of the best-known mushroom cloud photographs.'},
+ {n:'Plumbbob Hood',yr:1957,W:74,h:457,env:0,tod:5.2,rh:.3,wind:4,cam:'orbit',d:4.6,m:8,s:'Nevada, 5 July. Hung from a balloon at 457 m. The largest blast in the air over the mainland United States.'},
+ {n:'Hardtack Teak',yr:1958,W:3800,h:76800,env:2,tod:23.8,rh:.6,wind:5,cam:'ground',d:80,fu:.5,jk:'uranium',m:12,s:'Johnston Island, 1 August. Carried up by a Redstone rocket to 77 km.'},
+ {n:'Tsar Bomba',yr:1961,W:50000,h:4000,env:3,tod:11.5,rh:.5,wind:8,cam:'orbit',d:42,fu:.97,m:3,cloud:'heaps',s:'Novaya Zemlya, 30 October. The largest ever. Its uranium jacket was swapped for lead, which halved the yield and kept it clean.'},
+ {n:'Storax Sedan',yr:1962,W:104,h:-194,env:0,tod:10,rh:.2,wind:5,cam:'orbit',d:2.6,fu:.7,m:11,s:'Nevada, 6 July. Buried 194 m down to see if bombs could dig. It left a crater nearly 400 m wide.'},
+ {n:'Davy Crockett',yr:1962,W:.018,h:9,env:0,tod:10,rh:.25,wind:3,cam:'orbit',d:.4,m:9,s:'Little Feller I, Nevada, 17 July. An 18-ton warhead fired by soldiers from a tripod. The last US test in the open air in Nevada.'},
+ {n:'City street',W:100,h:900,env:1,tod:16.2,rh:.45,wind:3,cam:'ground',d:2.9,fu:.5,jk:'uranium'},
  {n:'Forest road',W:340,h:1500,env:4,tod:16.4,rh:.5,wind:4,cam:'ground',d:4.6,fu:.5,jk:'uranium'},
- {n:'Forest airburst',W:340,h:1700,env:4,tod:16.6,rh:.42,wind:6,cam:'orbit',d:8,fu:.5,jk:'uranium'},
- {n:'High altitude',W:3800,h:77000,env:2,tod:23.5,rh:.6,wind:5,cam:'ground',d:80},
- {n:'Six-warhead salvo',W:150,h:700,env:1,tod:19.0,rh:.5,wind:5,cam:'orbit',d:11,num:6,spread:3600},
- {n:'20 ton tactical',W:.02,h:4,env:0,tod:13,rh:.3,wind:3,cam:'ground',d:.45},
- {n:'Through broken clouds',W:300,h:1800,env:4,tod:15.5,rh:.65,wind:5,cam:'orbit',d:11,pt:.22,fu:.5,jk:'uranium',cloud:'heaps'},
- {n:'Under an overcast',W:800,h:2400,env:3,tod:11,rh:.75,wind:5,cam:'orbit',d:15,pt:.55,fu:.5,jk:'uranium',cloud:'deck'},
- {n:'Rain over the city',W:20,h:560,env:1,tod:10,rh:.8,wind:5,cam:'ground',d:2.6,cloud:'rain'},
- {n:'Forest, surface burst',W:1000,h:2,env:4,tod:8,rh:.4,wind:7,cam:'orbit',d:13,fu:.5,jk:'uranium'},
- {n:'Cobalt jacket',W:1000,h:2,env:0,tod:9,rh:.3,wind:6,cam:'orbit',d:13,fu:.9,jk:'cobalt'},
- {n:'Neutron warhead',W:1,h:450,env:4,tod:14,rh:.4,wind:3,cam:'ground',d:1.2,fu:.6,jk:'open'},
+ {n:'Rain over a city',W:20,h:560,env:1,tod:10,rh:.8,wind:5,cam:'ground',d:2.6,cloud:'rain'},
+ {n:'Six-warhead salvo',W:150,h:700,env:1,tod:19.0,rh:.5,wind:5,cam:'orbit',d:11,num:6,spread:3600,fu:.5,jk:'uranium'},
 ];
+// box around each model: centre height and half sizes. v: how far off to stand, up: where to look
+const BOMB=[{b:[-12,15,18,15],v:8.5},{b:[0,2,2,2],v:4.2},{b:[0,2.2,2.2,2.2],v:4.6},{b:[14,11,20,11],v:15,up:1.5},{b:[0,31,9,27],v:21,up:1.5},{b:[0,17,14,7],v:24,up:-1},{b:[0,31,9,27],v:17,up:.5},{b:[0,1.2,1.2,1.2],v:2.1},{b:[-6,15,41,15],v:9,up:.4},{b:[0,.6,.6,.6],v:1.15},{b:[-5,33,27,7],v:58,up:5},{b:[7,12,9,7],v:24,up:6},{b:[-5,2.2,10,2.2],v:17,up:-5},{b:[0,1.2,1.2,1.2],v:2.9}];
+const bombKind=()=>S.m??(S.h<-.5?S.env===2?10:11:S.W<1?9:S.h<12?S.env===2?S.h>2.5?5:6:6:S.h<60?0:S.h>4e4?12:13);
+const bombAt=k=>k===10||k===11?[0,0,0]:[0,S.h,0];
 const QUAL={Low:{N:96,v:.4,st:150},Medium:{N:128,v:.5,st:210},High:{N:160,v:.5,st:290},Ultra:{N:224,v:.66,st:400}};
 const S={W:21,h:30,env:0,tod:7.6,rh:.35,wind:6,num:1,spread:3000,speed:'auto',paused:false,follow:true,fly:1,cam:'orbit',dist:9,rings:false,sound:true,q:'High',rs:1,ev:0,
  dets:[],queue:[],t:0,cirrus:.35};
 const FOV={orbit:46,ground:68,fly:60};
 // yaw/pitch/zoom/pan drive orbit, fy/fp drive ground and fly; g* are the goals the view eases toward
-const cam={yaw:.6,pitch:.07,zoom:1,pan:[0,0,0],gyaw:.6,gpitch:.07,gzoom:1,gpan:[0,0,0],fy:0,fp:0,gfy:0,gfp:0,aim:true,p:[0,50,9000],vel:[0,0,0],gp:[0,0],fov:46,scale:9000,ty:800,tx:0,tz:0,shake:0,bl:0,bp:[0,0,0],bf:[0,0,1]};
+const cam={yaw:.6,pitch:.07,zoom:1,pan:[0,0,0],gyaw:.6,gpitch:.07,gzoom:1,gpan:[0,0,0],fy:0,fp:0,gfy:0,gfp:0,aim:true,p:[0,50,9000],vel:[0,0,0],gp:[0,0],bz:1,gbz:1,nr:.5,fov:46,scale:9000,ty:800,tx:0,tz:0,shake:0,bl:0,bp:[0,0,0],bf:[0,0,1]};
 try{const s=JSON.parse(localStorage.getItem('burst')||'{}');if(QUAL[s.q])S.q=s.q;if(s.rs)S.rs=clamp(+s.rs,.4,1)}catch{}
 const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const save=()=>{try{localStorage.setItem('burst',JSON.stringify({q:S.q,rs:S.rs}))}catch{}};
 
 /* ---------- gpu ---------- */
 let dev,ctx,fmt,G={},N=160,cv=$('#c');
-const ubuf=new Float32Array(4*(33+MAXD*5+22));
+const ubuf=new Float32Array(4*(33+MAXD*5+25));
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
 function mod(code,label){return dev.createShaderModule({code:W_COMMON+code,label});}
@@ -1634,8 +1730,8 @@ async function initGPU(){
   const sp=(n,code,k,fe)=>{const m=mod(code,n);add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:k},...(fe?{fragment:{module:m,entryPoint:fe,targets:[]}}:{}),primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}}))};
   sp('sbld',W_R.bld);sp('sprop',W_N.prop,{HI:0});sp('scar',W_N.prop,{HI:1});sp('srub0',W_N.rub,{MODE:0});sp('srub1',W_N.rub,{MODE:1});sp('stree',W_N.tree,{LOD:1,SH:1},'fsd');
   const PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};
-  for(const k of ['psprite','flame'])rp(k,W_N[k],H,0,{blend:PM});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,0,{blend:PM});rp('plume',W_N.plume,H,0,{blend:PM});rp('after',W_N.after,H);
-  rp('fall',W_N.fall,H,0,{blend:PM});rp('puff',W_N.puff,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
+  for(const k of ['psprite','flame'])rp(k,W_N[k],H,0,{blend:PM});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,0,{blend:PM});rp('plume',W_N.plume,H,0,{blend:PM});
+  rp('bomb',W_N.bomb,H,2);rp('fall',W_N.fall,H,0,{blend:PM});rp('puff',W_N.puff,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
   rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);
   let d=0;jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));
   await Promise.all(jobs);G.P=P;
@@ -1661,7 +1757,6 @@ function resize(){
   R.ms=T(w,h,H,RA,4);R.dep=T(w,h,'depth32float',RA|TB,4);R.sc=T(w,h,H,RA|TB);R.hdr=T(w,h,H,RA|TB);
   R.vo=T(vw,vh,H,TB|SB);R.vd=T(vw,vh,H,TB|SB);R.hi=[T(vw,vh,H,TB|SB),T(vw,vh,H,TB|SB)];
   R.bl=[];for(let i=0,a=w,b=h;i<6;i++){a=Math.max(1,a>>1);b=Math.max(1,b>>1);R.bl.push(T(a,b,H,RA|TB))}
-  R.ai=[0,1].map(()=>T(Math.max(1,w>>2),Math.max(1,h>>2),H,RA|TB));
   frame=0;}
 
 /* ---------- world ---------- */
@@ -1741,7 +1836,7 @@ function detonate(){audioInit();const n=S.num;if(n===1)return drop(0,0);
   const r=S.spread;S.queue=[];for(let i=0;i<n;i++){const a=i*2.4+.5,q=i?r*Math.sqrt(i/(n-1)):0;S.queue.push({t:S.t+i*1.6,x:Math.cos(a)*q,z:Math.sin(a)*q})}
   pump();}
 function pump(){while(S.queue.length&&S.queue[0].t<=S.t+1e-6){const q=S.queue.shift();drop(q.x,q.z)}}
-function speedNow(){if(S.speed!=='auto')return+S.speed;const D=S.dets[0];if(!D)return 1;if(S.cam!=='orbit'&&OB.need>0)return 1;if(late())return clamp(26+(eT()-LATE)/22,26,3000);const k=Math.sqrt(D.Rf/300),t=S.cam==='orbit'?S.dets[S.dets.length-1].t:Math.max(OB.after,0)+2;return clamp(.35+t/(5.5*Math.max(k,.5)**.6),.35,26*Math.max(k,.35))}
+function speedNow(){if(S.speed!=='auto')return+S.speed;const D=S.dets[0];if(!D)return 1;if(S.bomb)return 1.5e-8+S.t*.85;if(S.cam!=='orbit'&&OB.need>0)return 1;if(late())return clamp(26+(eT()-LATE)/22,26,3000);const k=Math.sqrt(D.Rf/300),t=S.cam==='orbit'?S.dets[S.dets.length-1].t:Math.max(OB.after,0)+2;return clamp(.35+t/(5.5*Math.max(k,.5)**.6),.35,26*Math.max(k,.35))}
 // no mushroom cloud outgrows this in its first ten minutes. Without a limit the box and the faint dust in it could feed each other
 const boxMax=()=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,W=0;for(const D of S.dets){if(D.t>LATE*1.5)continue;x0=Math.min(x0,D.x);x1=Math.max(x1,D.x);z0=Math.min(z0,D.z);z1=Math.max(z1,D.z);W=Math.max(W,D.W)}return 68e3*(Math.max(W,.001)/1000)**.27+Math.max(x1-x0,z1-z0,0)*1.2+Math.max(0,...S.dets.map(D=>D.h>2e4?D.h+6*D.Rf:0))};
 function domStep(dt){
@@ -1766,7 +1861,8 @@ function simStep(dt){tick(dt);flush();begin(debt);flush()}
 const LT={x:0,z:0,age:0,px:0,pz:0},ltReset=()=>Object.assign(LT,{x:0,z:0,age:0,px:0,pz:0});
 const ltC=()=>{const s=FO.wv;FO.wv=[LT.x,LT.z];const c=windY(Math.max(top*.8,300));FO.wv=s;return c};
 const eT=()=>S.t-S.ep,late=()=>eT()>LATE;S.ep=0;
-function advance(dt){tick(dt);if(!S.dets.length)return;
+function advance(dt){tick(dt);if(!S.dets.length)return;{const D=S.dets[0];if(S.dets.length<2&&S.t<D.ts*.3){debt=0;if(D.type<2)top=D.h+D.Rf*ballF(D);if(D.type<2)return}} // in the first instants only the ball of light grows, nothing flows yet
+
   if(late()){flush();debt=0;solved=S.t;return}
   const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
   if(debt>=due*4||due<=dt*1.2){flush();begin(debt);flush();return}
@@ -1840,6 +1936,9 @@ const farK=()=>clamp(Math.cbrt(Math.max(S.W,...S.dets.map(D=>D.W))/1000),1,4);
 const CP=[0,0,0,0],CV=[0,0,0,0];
 // how hard the flow is pulled round this step. Off when several bursts share the box, or when the wind is strong enough to bend the cloud for real
 const roundK=dt=>{const L=S.dets.filter(D=>D.t<=S.t-S.ep+1),D=L[0];if(L.length!==1||D.type>1||D.t<D.ts)return 0;return(1-Math.exp(-dt*1.1*Math.sqrt(9.8/D.Rf)*(window.__SY??1)))*sstep(30,12,S.wind)};
+// in the first instants the ball is tiny, and no surface can throw out more light than its glow times its size
+const eye=(D,I,r)=>mix(Math.min(I,9000*Math.PI*r*r),I,sstep(.002,.03,D.t));
+const ballF=D=>{const f=Math.min(D.t/D.ts,1)**.4;return f*(1+.6*(1-f)**3)*Math.min(1,(D.t/3e-7)**.8)};
 let frame=0,pvp=new Float32Array(16),last={};
 function writeU(dt,to=G.U){
   const u=ubuf,s=last.sun??(last.sun=sunState()),c=last.c;if(!c)return;
@@ -1854,11 +1953,11 @@ function writeU(dt,to=G.U){
   set(24,fire.p,fire.I);
   const mR=S.dets.reduce((m,D)=>Math.max(m,D.Rf),1),vm=S.dets.reduce((m,D)=>Math.max(m,4.5*Math.sqrt(9.8*D.Rf)+20,D.type>1?D.V*1.8:0),20);
   let ref=0;S.dets.forEach(D=>{const dp=tabAt(D.T,frontR(D.T,D.t),1);ref=Math.max(ref,clamp(dp*3,0,1)*(D.type<2?1:.5))});
-  const K=window.__K??150;u.set([S.ev,last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, 11500,(S.dets.some(D=>D.type>1)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR),S.rings?1:0, (window.__MO??1e-5)*Math.exp(-((eT()/330)**2)),fire.r,farK(),0, ...OB.w,OB.t, OB.dp,OB.qr,OB.q,OB.dust, near()?1:0,OB.shim,OB.conc,OB.dtP, OB.rs,groundY(c.p[0],c.p[2]),Math.exp(-(last.dtR||.016)/6.5),S.cam==='orbit'?0:1],100);
+  const K=window.__K??150;u.set([S.ev-(S.bomb&&S.dets.length?2.6*sstep(.03,.005,S.t):0),last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, 11500,(S.dets.some(D=>D.type>1)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR),S.rings?1:0, (window.__MO??1e-5)*Math.exp(-((eT()/330)**2)),fire.r,farK(),0, ...OB.w,OB.t, OB.dp,OB.qr,OB.q,OB.dust, near()?1:0,OB.shim,OB.conc,OB.dtP, OB.rs,groundY(c.p[0],c.p[2]),Math.exp(-(last.dtR||.016)/6.5),S.cam==='orbit'?0:1],100);
   for(let i=0;i<MAXD;i++){const D=S.dets[i],o=132+i*20;if(!D){u.fill(0,o,o+20);u[o+3]=-1;continue}
-    const tau=D.t/D.tmax,t2=tau*tau,P=D.type<2&&tau<60?D.Pmax*(2*t2/(1+t2*t2)+.5*Math.exp(-((tau/.04)**2)))*Math.exp(-Math.max(0,tau-1.2)/2.6):0,f=Math.min(D.t/D.ts,1)**.4,Rs=frontR(D.T,D.t),dp=tabAt(D.T,Rs,1);
+    const tau=D.t/D.tmax,t2=tau*tau,P=D.type<2&&tau<60?D.Pmax*(2*t2/(1+t2*t2)+.5*Math.exp(-((tau/.04)**2)))*Math.exp(-Math.max(0,tau-1.2)/2.6):0,f=ballF(D),Rs=frontR(D.T,D.t),dp=tabAt(D.T,Rs,1);
     const wl=D.h<20000?clamp((S.rh-.30)/.5,0,1)*sstep(.75,.35,dp)*sstep(.085,.17,dp):0;
-    u.set([D.x,D.h,D.z,D.t, D.W,D.Rf,Rs,D.Rd, P*.35/(4*Math.PI)/100,D.type,D.type===3?D.vent:D.couple,wl, D.crater,D.dust,D.ts,D.seed, D.Rf*f,D.type<2&&D.t<D.ts*1.3?2.4+5.2*Math.sqrt(P/D.Pmax)+2.5*Math.exp(-tau*9):0,D.type<2?D.Rfire:D.V,D.type<2?0:D.Rc],o);}
+    u.set([D.x,D.h,D.z,D.t, D.W,D.Rf,Rs,D.Rd, eye(D,P*.35/(4*Math.PI)/100,D.Rf*f),D.type,D.type===3?D.vent:D.couple,wl, D.crater,D.dust,D.ts,D.seed, D.Rf*f,D.type<2&&D.t<D.ts*1.3?3.3-.9*sstep(.5,3,tau)+5.2*Math.sqrt(P/D.Pmax)+2.5*Math.exp(-tau*9):0,D.type<2?D.Rfire:D.V,D.type<2?0:D.Rc],o);}
   {const o=132+MAXD*20+52,k=skyNow(),b=lastRed,D=S.dets[0],cp=CP;
     if(D&&b&&D.type<2&&eT()>1){const r=Math.min((b.x1-b.x0)*.5,(b.z1-b.z0)*.5,Math.max(b.y1*.42,D.Rf*1.1))*.9,g=[(b.x0+b.x1)/2,(b.z0+b.z1)/2,b.y1,r];
       // follow position and speed together, so a steady climb is tracked without lag and a step in the measurement never shows
@@ -1868,6 +1967,8 @@ function writeU(dt,to=G.U){
     const on=late()&&lastRed;if(on){const b=lastRed,h=LT.age/3600,sp=1+.9*h**.85,p=[1e9,1e9],q=[-1e9,-1e9],x0=dom.x,z0=dom.z,sv=FO.wv;FO.wv=[LT.x,LT.z];for(let i=0;i<=16;i++){const w=windY(b.y1*i/16);p[0]=Math.min(p[0],x0+(b.x0-x0)*sp+w[0]);q[0]=Math.max(q[0],x0+(b.x1-x0)*sp+w[0]);p[1]=Math.min(p[1],z0+(b.z0-z0)*sp+w[1]);q[1]=Math.max(q[1],z0+(b.z1-z0)*sp+w[1])}FO.wv=sv;
       const c=dt>1e-6?[(LT.x-LT.px)/dt,(LT.z-LT.pz)/dt]:[0,0];LT.px=LT.x;LT.pz=LT.z;
       u.set([1,sp,Math.exp(-((LT.age/11500)**2)),Math.min(LT.age/14000,1), LT.x,LT.z,...c, p[0],Math.max(b.y0-dom.L/N*8,0),p[1],0, q[0],b.y1+dom.L/N*8,q[1],0],o+20)}else u.set([0,1,1,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],o+20)}
+  {const k=bombKind(),B=BOMB[k],q=bombAt(k),D=S.dets[0],R_=D&&D.type<2?D.Rf*ballF(D):0,o=132+MAXD*20+88,sp=D&&k===0?sstep(2e-5,8e-5,D.t)*sstep(6e-3,2.5e-3,D.t):0,g=sp?R_*2.2:0;
+    u.set([k,Math.abs(S.h),0,R_, g?Math.min(B.b[0],0):B.b[0],Math.max(B.b[1],g),Math.max(B.b[2],g),Math.max(B.b[3],g), ...q,D?1+(sp?.5+.5*sp:0):0],o)}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*20+51]=late()?0:Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
 // light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
 const SHL=[0,0,0];
@@ -1897,7 +1998,7 @@ const eyeH=()=>[1.75,1.75,6,1.75,1.75][S.env];
 // on foot: stand in the road facing ground zero
 const spot=a=>{let d=S.dist*1000;if(S.env===1||S.env===4){if(S.env===1){const k=Math.round(a/(Math.PI/2))*Math.PI/2;for(let i=0;i<12;i++){const x=Math.sin(k)*d,z=Math.cos(k)*d;if(Math.abs(riverD(x,z))>140&&!parkAt(x+20,z+20)&&!parkAt(x-20,z-20)&&boulD(x,z)>30)break;d+=60}}const q=S.env===4?(Math.cos(a)>=0?0:Math.PI):Math.round(a/(Math.PI/2))*Math.PI/2,o=S.env===1?2.6:.6;return[Math.sin(q)*d+Math.cos(q)*o,Math.cos(q)*d-Math.sin(q)*o]}return[Math.sin(a)*d,Math.cos(a)*d]};
 function setCam(m){ // keep the current viewpoint where the new mode allows it, ease the rest
-  if(last.c){cam.bl=1;cam.bp=last.c.p.slice();cam.bf=last.c.f.slice()}
+  S.bomb=false;if(last.c){cam.bl=1;cam.bp=last.c.p.slice();cam.bf=last.c.f.slice()}
   const p=cam.p,f=last.c?.f||[0,0,-1],was=S.cam;S.cam=m;cam.vel=[0,0,0];
   if(m==='fly'){cam.gfy=cam.fy=Math.atan2(f[0],f[2]);cam.gfp=cam.fp=Math.asin(clamp(f[1],-1,1));cam.aim=false}
   if(m==='ground'){const a=was==='orbit'?cam.yaw:Math.atan2(p[0],p[2]);cam.gp=spot(a);cam.aim=true}
@@ -1913,7 +2014,11 @@ function camera(dt){
     if(b&&late()){const c=ltC(),q=.5*Math.exp(-((LT.age/25000)**6));cam.tx+=(dom.x+c[0]*q-cam.tx)*k;cam.tz+=(dom.z+c[1]*q-cam.tz)*k}else if(b){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}}
   const ax=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0),az=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),ay=(K.KeyE?1:0)-(K.KeyQ?1:0),fast=K.ShiftLeft||K.ShiftRight?5:K.ControlLeft?.2:1;
   let p,f;
-  if(S.cam==='orbit'){
+  if(S.bomb){ // close to the bomb, then backing away at the pace of the fireball
+    const k=bombKind(),B=BOMB[k],q=bombAt(k),R_=D&&D.type<2?D.Rf*ballF(D):0;cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.bz+=(cam.gbz-cam.bz)*ez(9);
+    const d=Math.max(B.v*cam.bz,R_*3.3*Math.min(cam.bz,1.6)),cp=Math.cos(cam.pitch),tg=[q[0],q[1]+(B.up||0)*sstep(1.2,.3,R_/B.v),q[2]];
+    p=[tg[0]+Math.sin(cam.yaw)*cp*d,tg[1]+Math.sin(cam.pitch)*d,tg[2]+Math.cos(cam.yaw)*cp*d];p[1]=Math.max(p[1],groundY(p[0],p[2])+Math.min(1.2,d*.2));f=V.norm(V.sub(tg,p));cam.nr=clamp(d*.03,.03,.5)}
+  else if(S.cam==='orbit'){cam.nr=.5;
     const r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)],q=[-Math.sin(cam.yaw),0,-Math.cos(cam.yaw)],sp=cam.scale*cam.gzoom*.7*fast*dt;
     if(ax||az||ay)cam.gpan=V.add(cam.gpan,V.add(V.add(V.mul(r,ax*sp),V.mul(q,az*sp)),[0,ay*sp,0]));
     cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.zoom+=(cam.gzoom-cam.zoom)*ez(9);cam.pan=cam.pan.map((x,i)=>x+(cam.gpan[i]-x)*e);
@@ -1923,7 +2028,7 @@ function camera(dt){
     // never park the view inside a closed cloud deck: ease to just under it or just over it
     {const s=skyNow(),a=s[1]-130,b=s[1]+s[2]+130,y=p[1],g=s[3]>1&&S.follow&&y>a&&y<b?(y<(a+b)/2+(cam.av>0?-200:200)?a-y:b-y):0;cam.av=(cam.av||0)+(g-(cam.av||0))*ez(2.5);p[1]+=cam.av}
     f=V.norm(V.sub(tg,p))}
-  else{
+  else{cam.nr=.5;
     const walk=S.cam==='ground',f0=dirOf(cam.fy,cam.fp),fl=walk?V.norm([f0[0],0,f0[2]]):f0,r=V.norm(V.cross(f0,[0,1,0]));
     const base=walk?5:(25+Math.max(cam.p[1]-groundY(cam.p[0],cam.p[2]),0)*.8)*S.fly;
     let m=V.add(V.mul(fl,az),V.mul(r,ax));if(!walk)m[1]+=ay;const n=V.len(m);m=n>1?V.mul(m,1/n):m;
@@ -1934,9 +2039,9 @@ function camera(dt){
     const q=cam.aim?ez(5):ez(26);cam.fy+=(cam.gfy-cam.fy)*q;cam.fp+=(cam.gfp-cam.fp)*q;f=dirOf(cam.fy,cam.fp)}
   cam.p=p;
   if(cam.bl>0){cam.bl=Math.max(0,cam.bl-dt/.7);const q=cam.bl*cam.bl*(3-2*cam.bl);p=V.add(V.mul(p,1-q),V.mul(cam.bp,q));f=V.norm(V.add(V.mul(f,1-q+1e-3),V.mul(cam.bf,q)))}
-  observe(p,dt);
+  observe(S.bomb?[S.dist*1000,50,0]:p,dt);
   const gs=S.cam==='ground',tq=performance.now()/1000,n1=(a,b)=>Math.sin(tq*a+b)*.6+Math.sin(tq*a*1.73+b*2.1)*.4;let roll=0;
-  cam.shake*=Math.exp(-dt*(S.cam==='orbit'?1.1:.75));
+  if(S.bomb)cam.shake=0;else cam.shake*=Math.exp(-dt*(S.cam==='orbit'?1.1:.75));
   if(!CALM){
     const buf=S.cam==='orbit'?0:clamp(OB.wind/90,0,1.2),q=cam.shake+buf*.9+OB.seis*.22*(S.cam==='fly'?.2:1),sh=q*.026;
     f=V.norm(V.add(f,[n1(31,0)*sh,n1(37,1)*sh,n1(29,2)*sh]));roll=n1(19,3)*sh*1.6;
@@ -1946,7 +2051,7 @@ function camera(dt){
         if(OB.kd>0){const x=OB.kt-OB.kd,dn=sstep(0,.45,x)*sstep(0,1.6,OB.kd),side=Math.sin(OB.kt*7)>0?1:-1;p[1]-=(eyeH()-.38)*dn;roll+=side*.95*dn;f=V.norm(V.add(f,[0,.42*dn+.5*Math.sin(Math.min(x*5,Math.PI))*Math.exp(-x),0]))}}}
   }
   p[1]=Math.max(p[1],groundY(p[0],p[2])+.3);
-  const r0=V.norm(V.cross(f,[0,1,0])),u0=V.cross(r0,f),cr=Math.cos(roll),sr=Math.sin(roll),r=V.add(V.mul(r0,cr),V.mul(u0,sr)),u=V.sub(V.mul(u0,cr),V.mul(r0,sr)),ty2=Math.tan((cam.fov+=(FOV[S.cam]-cam.fov)*ez(8))*Math.PI/360),tx=ty2*R.w/R.h,near=.5,X=1/tx,Y=1/ty2;
+  const r0=V.norm(V.cross(f,[0,1,0])),u0=V.cross(r0,f),cr=Math.cos(roll),sr=Math.sin(roll),r=V.add(V.mul(r0,cr),V.mul(u0,sr)),u=V.sub(V.mul(u0,cr),V.mul(r0,sr)),ty2=Math.tan((cam.fov+=(FOV[S.cam]-cam.fov)*ez(8))*Math.PI/360),tx=ty2*R.w/R.h,near=cam.nr||.5,X=1/tx,Y=1/ty2;
   const v=[r[0]*X,u[0]*Y,0,f[0], r[1]*X,u[1]*Y,0,f[1], r[2]*X,u[2]*Y,0,f[2], -V.dot(r,p)*X,-V.dot(u,p)*Y,near,-V.dot(f,p)];
   if(last.c)pvp.set(last.c.vp);else pvp.set(v);
   last.c={vp:v,r:V.mul(r,tx),u:V.mul(u,ty2),f,p,tx,ty:ty2,near};}
@@ -1954,6 +2059,7 @@ function camera(dt){
 /* ---------- frame ---------- */
 let hs=0;
 function render(dtR){
+  if(S.bomb&&S.dets.length&&S.t>(S.dets[0].type>1?.01:Math.max(S.dets[0].tmax*1.6,.06))){setCam('orbit');sync()}
   last.dtR=dtR;resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;if(late()){const a=Math.min(eT()-LATE,LT.age+Math.min(dtR,.1)*260)-LT.age,w=wind2();LT.age+=a;LT.x+=w[0]*a;LT.z+=w[1]*a}writeU(ds);
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
   SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*20+i*16,132+MAXD*20+i*16+16),0);dev.queue.writeBuffer(G.SU[i],0,v);
@@ -1966,10 +2072,11 @@ function render(dtR){
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&S.env===4){d(P.tree0,NB,660,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
   if(nr&&S.env===1){d(P.prop,NB,216,2000);d(P.car,NB,1656,480)}
+  if(!S.dets.length||S.ep===0&&S.dets[0].t<8e-3){const k=bombKind(),q=bombAt(k);if(S.num<2&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<4000)d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
   if(S.env===1)for(const t of fallen(inView())){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2]),B={...NB,5:G.insB};if(D-t.r<620)d(P.rub0,B,600,t.n,0,0,t.i);if(D-t.r<260)d(P.rub1,B,720,t.n,0,0,t.i);if(D+t.r>620)d(P.rub2,B,54,t.n,0,0,t.i)}
   d(P.ter,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6);r.end();
   c=e.beginComputePass();run(c,P.march,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
-  const h=hs,h2=1-hs;run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
+  const h=hs,h2=1-hs;run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
   const fs=(p,v,m,load)=>{r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:load||'clear',storeOp:'store'}]});d(p,m,3);r.end()};
   fs(P.comp,R.hdr,{0:U,1:R.sc,2:R.hi[h2],3:R.vd,4:G.sC,5:R.dep,6:G.foV});
   if(foLeft()>0){const n=foPuffs();if(n){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.puff,{0:U,2:R.dep,3:G.nz,4:G.sR,5:G.foB,10:G.skyT,11:G.sC},6,nr?Math.min(n,300):n);r.end()}}
@@ -1985,8 +2092,7 @@ function render(dtR){
   c=e.beginComputePass();run(c,P.expo,{0:U,1:R.hdr,2:G.exp},1);c.end();
   let s=R.hdr;for(const b of R.bl){fs(P.down,b,{0:U,1:s,2:G.sC});s=b}
   for(let i=R.bl.length-2;i>=0;i--)fs(P.up,R.bl[i],{0:U,1:R.bl[i+1],2:G.sC},'load');
-  fs(P.after,R.ai[h2],{0:U,1:R.bl[1],2:R.ai[h],3:G.sC,4:G.exp});
-  fs(P.post,(R.out??ctx.getCurrentTexture().createView()),{0:U,1:R.hdr,2:R.bl[0],3:G.sC,4:G.exp,5:R.ai[h2]});
+  fs(P.post,(R.out??ctx.getCurrentTexture().createView()),{0:U,1:R.hdr,2:R.bl[0],3:G.sC,4:G.exp});
   dev.queue.submit([e.finish()]);frame++;}
 let doneT=0,gms=12,resT=0,upT=-1e6,hold=3000;
 let dyn=1,ema=16,pt=0,acc=0,fps=0,busy=0,hudT=0,rate=0,stepOnce=false;
@@ -1997,8 +2103,8 @@ function loop(now){
   if(S.autoRes!==false&&now>resT&&!document.hidden){if(ema>22&&gms>15&&dyn>.5){dyn=Math.max(.5,dyn-.1);if(now-upT<6000)hold=Math.min(hold*2,120e3);resT=now+1200;gms=14}else if(gms<9.5&&ema<30&&dyn<1&&now>upT+hold){dyn=Math.min(1,dyn+.1);upT=now;resT=now+1500;gms=11}}
   if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)){acc+=dt;if(acc>=1/64||stepOnce){
     let want=stepOnce?Math.max(speedNow()/30,.002):Math.min(acc,.05)*speedNow();const t0=S.t,real=acc,maxN=ema<19?4:ema<26?2:1;
-    for(let i=0;i<maxN&&want>1e-6;i++){const young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),d=late()?want:Math.min(want,3.2*dom.L/N/umax,young);stepOnce?simStep(d):advance(d);want-=d}
-    if(!stepOnce)rate=mix(rate,(S.t-t0)/Math.max(real,1e-3),.15);acc=0;stepOnce=false}}
+    for(let i=0;i<maxN&&want>1e-12;i++){const young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),d=late()?want:Math.min(want,3.2*dom.L/N/umax,young);stepOnce?simStep(d):advance(d);want-=d}
+    if(!stepOnce){const r=(S.t-t0)/Math.max(real,1e-3);rate=S.bomb?r:mix(rate,r,.15)};acc=0;stepOnce=false}}
   render(dt);soundFrame(dt);foFrame(now);const t1=performance.now();busy++;dev.queue.onSubmittedWorkDone().then(()=>{busy--;gms=mix(gms,performance.now()-Math.max(t1,doneT),.08);doneT=performance.now()});
   if(now-hudT>120){hudT=now;hud()}}
 /* ---------- what the weapon is made of ----------
@@ -2273,30 +2379,39 @@ const fD=m=>Math.abs(m)<1000?Math.round(m)+' m':(m/1000).toFixed(Math.abs(m)<1e4
 const h2s=h=>h<0?-Math.sqrt(-h/500):Math.cbrt(h/1e5),s2h=s=>s<0?-500*s*s:1e5*s**3;
 const fH=h=>h<-.5?fD(-h)+(S.env===2?' under water':' buried'):h<5?'Surface':fD(h);
 const fT=t=>{t=((t%24)+24)%24;const h=t|0,m=Math.round((t-h)*60)%60;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')};
-const fS=x=>(x<.1?x.toFixed(3).replace(/0$/,''):x<10?+x.toFixed(2):Math.round(x).toLocaleString('en'))+'×';
+const fS=x=>x<.0095?'1/'+(+(1/x).toPrecision(2)).toLocaleString('en')+'×':(x<.1?x.toFixed(3).replace(/0$/,''):x<10?+x.toFixed(2):Math.round(x).toLocaleString('en'))+'×';
 const COMP=['east','southeast','south','southwest','west','northwest','north','northeast'];
-const SPD=[.01,.02,.05,.1,.25,.5,1,2,5,10,20,50,100,200,500,1000,2000,5000,20000,100000];
-function stepSpeed(d){const c=S.speed==='auto'?Math.max(rate,.01):+S.speed;S.speed=d>0?SPD.find(x=>x>c*1.02)??100000:[...SPD].reverse().find(x=>x<c*.98)??.01;sync()}
+const SPD=[1e-6,1e-5,1e-4,.001,.01,.02,.05,.1,.25,.5,1,2,5,10,20,50,100,200,500,1000,2000,5000,20000,100000];
+function stepSpeed(d){const c=S.speed==='auto'?Math.max(rate,.01):+S.speed;S.speed=d>0?SPD.find(x=>x>c*1.02)??100000:[...SPD].reverse().find(x=>x<c*.98)??1e-6;sync()}
 const HELP={orbit:'Drag to turn, right-drag to pan, wheel to zoom, WASD and Q/E to move the pivot.',ground:'Drag to look, WASD to walk, wheel to zoom the lens, right-click to lock the mouse.',fly:'Drag to look, WASD and Q/E to fly, Shift faster, Ctrl slower, wheel sets speed, right-click to lock the mouse.'};
 const SL={W:{get:()=>Math.log10(S.W),set:v=>S.W=10**v,f:()=>fW(S.W)},h:{get:()=>h2s(S.h),set:v=>S.h=s2h(v),f:()=>fH(S.h)},num:{f:()=>S.num},spread:{f:()=>fD(S.spread)},tod:{f:()=>fT(S.tod)},rh:{f:()=>Math.round(S.rh*100)+'%'},wind:{f:()=>Math.round(S.wind)+' m/s'},wdir:{f:()=>'to the '+COMP[Math.round(S.wdir/45)%8]},fu:{set:v=>{const b=S.W/(1+S.fu*JACKET[S.jk].u);S.fu=v;S.W=Math.min(b*(1+v*JACKET[S.jk].u),1e5)},f:()=>Math.round(S.fu*100)+'%'},dist:{get:()=>Math.log10(S.dist),set:v=>S.dist=10**v,f:()=>fD(S.dist*1000)},fov:{get:()=>FOV[S.cam],set:v=>FOV[S.cam]=v,f:()=>Math.round(FOV[S.cam])+'°'},spd:{get:()=>Math.log10(S.speed==='auto'?Math.max(rate,.01):+S.speed),set:v=>S.speed=+(10**v).toPrecision(2),f:()=>fS(S.speed==='auto'?Math.max(S.dets.length?rate:1,.01):+S.speed)},ev:{f:()=>(S.ev>0?'+':'')+S.ev.toFixed(1)+' EV'},rs:{f:()=>Math.round(S.rs*100)+'%'}};
 function sync(){for(const k in SL){const e=$('#'+k),s=SL[k];e.value=s.get?s.get():S[k];$('#o-'+k).textContent=s.f()}
   document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',String(S[b.dataset.k])===b.dataset.v));
   $('#l-spread').hidden=S.num<2;{const m=makeup(),j=JACKET[S.jk];for(const k of['fi','fu','ja']){$('#b-'+k).style.flex=m[k]/S.W+' 0 0';$('#b-'+k).hidden=!m[k];$('#m-'+k).textContent=m[k]?fW(m[k]):'0'}$('#o-jk').textContent=j.n;$('#m-n').textContent=(S.fu||S.jk==='lead'?j.t:'Needs fusion to do much. '+j.t)+(S.h>0&&S.h>fireballR(S.W,S.h)*.9?' At this height little of it falls nearby.':'');$('#o-shel').textContent=S.shel==='out'?'No protection.':'Cuts the dose to 1/'+SHEL[S.shel][1]+'.';$('#hob-sub').textContent=S.env===2?'Under water':'Buried';
-    document.querySelectorAll('[data-hob]').forEach(b=>b.setAttribute('aria-pressed',Math.abs(S.h-HOB[b.dataset.hob]())<.02*Math.max(Math.abs(S.h),1)));document.querySelectorAll('#pre button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===curPre));}
+    document.querySelectorAll('[data-hob]').forEach(b=>b.setAttribute('aria-pressed',Math.abs(S.h-HOB[b.dataset.hob]())<.02*Math.max(Math.abs(S.h),1)));document.querySelectorAll('#pre button').forEach(b=>{const on=+b.dataset.i===curPre;b.setAttribute('aria-pressed',on);const n=b.nextElementSibling;if(n?.matches('.note'))n.hidden=!on});calc();$('#real').value='';for(const i of['#bomb','#bomb2'])$(i).setAttribute('aria-pressed',!!S.bomb);if(S.bomb)document.querySelectorAll('[data-k=cam]').forEach(b=>b.setAttribute('aria-pressed',false));}
   $('#lg').innerHTML=[['0.1',-1],['1',0],['10',1],['100',2],['1000',3]].map(([t,l])=>`<span style="--c:rgb(${foCol(l)})">${S.map==='rate'?t:['1','10','100','1000','10k'][l+1]}</span>`).join('')+`<small>${S.map==='rate'?'R per hour, and up':'R in total, and up'}</small>`;FO.dirty=true;foT1=0;$('#help').textContent=HELP[S.cam];$('#center').textContent=S.cam==='orbit'?'Follow':'Aim';$('#center').title=S.cam==='orbit'?'Keep the cloud in view':'Keep aiming at the cloud';$('#center').setAttribute('aria-pressed',S.cam==='orbit'?S.follow:cam.aim);last.sun=null;}
-for(const k in SL)$('#'+k).addEventListener('input',e=>{const v=+e.target.value;SL[k].set?SL[k].set(v):S[k]=v;if(k==='rs')save();sync()});
+for(const k in SL)$('#'+k).addEventListener('input',e=>{const v=+e.target.value;SL[k].set?SL[k].set(v):S[k]=v;if(k==='h'||k==='W')S.m=null;if(k==='rs')save();sync()});
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;let v=b.dataset.v;if(v==='true')v=!S[k];else if(k==='env')v=+v;
   if(k==='jk'){const b=S.W/(1+S.fu*JACKET[S.jk].u);S.jk=v;S.W=Math.min(b*(1+S.fu*JACKET[v].u),1e5);sync();return}
   if(k==='cam'){setCam(v);sync();return}
   S[k]=v;if(k==='q'){save();reset();dyn=1}if(k==='env')reset();if(b.dataset.v==='true')b.setAttribute('aria-pressed',S[k]);sync()});
 // burst heights as people think of them. Airburst is the height that spreads 5 psi furthest
-const HOB={sub:()=>S.env===2?-10*Math.cbrt(S.W):-40*Math.cbrt(S.W),surf:()=>2,air:()=>200*Math.cbrt(S.W),high:()=>6e4};
-document.querySelectorAll('[data-hob]').forEach(b=>b.onclick=()=>{S.h=HOB[b.dataset.hob]();sync()});
+const HOB={sub:()=>S.env===2?-10*Math.cbrt(S.W):-40*Math.cbrt(S.W),surf:()=>2,air:()=>bestHob(5).h*Math.cbrt(S.W),high:()=>6e4};
+document.querySelectorAll('[data-hob]').forEach(b=>b.onclick=()=>{S.h=HOB[b.dataset.hob]();S.m=null;sync()});
+S.psi=5;const PSI={1:'windows shatter',3:'houses are badly damaged',5:'most houses collapse',10:'most buildings collapse',20:'even concrete buildings fall'};
+$('#hc-go').onclick=()=>{S.h=bestHob(S.psi).h*Math.cbrt(S.W);S.m=null;sync()};
+function calc(){const c=Math.cbrt(S.W),b=bestHob(+S.psi),h=b.h*c,q=fireballR(S.W,h)*.9;$('#hc-n').textContent=`At ${S.psi} psi ${PSI[S.psi]}. From ${fD(h)} up that reaches ${fD(b.x*c)}. From the surface, ${fD(b.s*c)}.`;$('#hc-go').textContent='Set height to '+fD(h);$('#hc-f').textContent=`Local fallout stays low above ${fD(q)}, where the fireball clears the ground.`}
 let curPre=0;
-const GROUPS=[['Tests',[0,4,5,6,10]],['City',[1,2,3,15,11]],['Forest and snow',[9,8,16,7]],['Weather',[13,14]],['Unusual weapons',[17,18,12]]];
-$('#pre').innerHTML=GROUPS.map(([n,l])=>`<h3>${n}</h3>`+l.map(i=>`<button data-i="${i}">${PRE[i].n}<span>${PRE[i].num?PRE[i].num+' × ':''}${fW(PRE[i].W)}</span></button>`).join('')).join('');
+const REAL=PRE.filter(p=>p.yr);
+$('#pre').innerHTML=[['Real tests, in order',PRE.filter(p=>p.yr)],['Made up',PRE.filter(p=>!p.yr)]].map(([n,l])=>`<h3>${n}</h3>`+l.map(p=>`<button data-i="${PRE.indexOf(p)}">${p.n}<span>${p.yr?p.yr+', ':p.num?p.num+' × ':''}${fW(p.W)}</span></button>${p.s?`<p class="note" hidden>${p.s}</p>`:''}`).join('')).join('');
+$('#real').innerHTML='<option value="">Load a real bomb…</option>'+REAL.map((p,i)=>`<option value="${i}">${p.n}, ${fW(p.W)}</option>`).join('');
+$('#real').onchange=e=>{const p=REAL[+e.target.value];if(!p||e.target.value==='')return;Object.assign(S,{W:p.W,h:p.h,fu:p.fu||0,jk:p.jk||'lead',m:p.m});sync()};
+// the bomb view: stand next to it, let time run by powers of ten, then fall back to the wide shot
+function seeBomb(on=!S.bomb){if(on){if(S.dets.length)$('#rst').click();setCam('orbit');S.bomb=true;S.speed='auto';cam.bl=0;cam.bz=cam.gbz=1;const k=bombKind();cam.yaw=cam.gyaw=k===4||k===6?.45:k===5?.5:.75;cam.pitch=cam.gpitch=[.02,.05,.05,-.12,.10,.10,.10,.05,-.05,.10,.10,.14,-.08,.05][k];show(null)}else setCam('orbit');sync()}
+$('#bomb').onclick=$('#bomb2').onclick=()=>seeBomb();$('#see').onclick=()=>seeBomb(true);
+const fClk=t=>!t?'0 s':t<1e-6?(t*1e9).toFixed(0)+' ns':t<1e-3?(t*1e6).toFixed(t<1e-4?1:0)+' µs':t<.1?(t*1e3).toFixed(1)+' ms':t<60?t.toFixed(t<10?2:1)+' s':fClock(t);
 $('#pre').onclick=e=>{const b=e.target.closest('button');if(b)preset(+b.dataset.i)};
-function preset(i){const p=PRE[i];Object.assign(S,{W:p.W,h:p.h,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin'});const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:p.h>0?p.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;Object.assign(FOV,{orbit:46,ground:68,fly:60});curPre=i;reset();sync()}
+function preset(i){const p=PRE[i];Object.assign(S,{W:p.W,h:p.h,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin',wdir:p.wdir??37,m:p.m??null});S.bomb=false;const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:p.h>0?p.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;Object.assign(FOV,{orbit:46,ground:68,fly:60});curPre=i;reset();sync()}
 // one drawer at a time, beside the rail. Setting up is over once it goes off, so those drawers get out of the way
 let open=null;
 function show(s){open=s;document.body.classList.toggle('open',!!s);$('#draw').hidden=!s;document.querySelectorAll('#draw section').forEach(e=>e.classList.toggle('show',e.id==='s-'+s));document.querySelectorAll('#rail button').forEach(b=>b.setAttribute('aria-expanded',b.dataset.s===s));if(s){$('#draw').scrollTop=0;foT1=0}}
@@ -2310,11 +2425,11 @@ $('#step').onclick=()=>{setPause(true);stepOnce=true};
 addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.metaKey||(e.ctrlKey&&!K.ControlLeft))return;
   const range=e.target.type==='range';if(range&&e.code.startsWith('Arrow'))return;K[e.code]=1;
   if(e.ctrlKey||e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();if(e.code==='Period'&&!e.ctrlKey)$('#step').click();if(e.repeat||e.ctrlKey)return;
-  const c={Space:()=>$('#go').click(),KeyR:()=>$('#rst').click(),Escape:()=>show(null),KeyP:()=>$('#pause').click(),KeyH:()=>document.body.classList.toggle('bare'),KeyF:()=>{recenter();sync()},KeyN:()=>{S.siren=!S.siren;sync()},KeyB:()=>dropAt(...(document.pointerLockElement?[cv.clientWidth/2,cv.clientHeight/2]:mouse)),BracketLeft:()=>stepSpeed(-1),BracketRight:()=>stepSpeed(1)}[e.code];
-  if(c)c();else if(/^Digit[123]$/.test(e.code)){setCam(['orbit','ground','fly'][e.code[5]-1]);sync()}});
+  const c={Space:()=>$('#go').click(),KeyR:()=>$('#rst').click(),Escape:()=>show(null),KeyP:()=>$('#pause').click(),KeyH:()=>document.body.classList.toggle('bare'),KeyF:()=>{if(!S.bomb){recenter();sync()}},KeyN:()=>{S.siren=!S.siren;sync()},KeyB:()=>dropAt(...(document.pointerLockElement?[cv.clientWidth/2,cv.clientHeight/2]:mouse)),BracketLeft:()=>stepSpeed(-1),BracketRight:()=>stepSpeed(1)}[e.code];
+  if(c)c();else if(e.code==='Digit4')seeBomb();else if(/^Digit[123]$/.test(e.code)){setCam(['orbit','ground','fly'][e.code[5]-1]);sync()}});
 addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});
 const pts=new Map();let pinch=0,mouse=[0,0];
-const zoom=f=>{if(S.cam==='orbit')cam.gzoom=clamp(cam.gzoom*f,.02,20);else if(S.cam==='ground'){FOV.ground=clamp(FOV.ground*f,4,100);sync()}else{S.fly=clamp(S.fly/f,.02,50)}};
+const zoom=f=>{if(S.bomb)cam.gbz=clamp(cam.gbz*f,.35,40);else if(S.cam==='orbit')cam.gzoom=clamp(cam.gzoom*f,.02,20);else if(S.cam==='ground'){FOV.ground=clamp(FOV.ground*f,4,100);sync()}else{S.fly=clamp(S.fly/f,.02,50)}};
 const look=(dx,dy)=>{const k=.0032*cam.fov/60;if(cam.aim){cam.aim=false;cam.gfy=cam.fy;cam.gfp=cam.fp;sync()}cam.gfy-=dx*k;cam.gfp=clamp(cam.gfp-dy*k,-1.54,1.54)};
 const pan=(dx,dy)=>{const q=cam.scale*cam.gzoom*2*Math.tan(cam.fov*Math.PI/360)/cv.clientHeight;cam.gpan=V.add(cam.gpan,[-dx*q*Math.cos(cam.yaw),dy*q,dx*q*Math.sin(cam.yaw)])};
 cv.onpointerdown=e=>{if(document.pointerLockElement)return;if(e.button===2&&S.cam!=='orbit')return;cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button});document.activeElement?.blur?.()};
@@ -2330,8 +2445,8 @@ cv.ondblclick=e=>{if(!document.pointerLockElement)dropAt(e.clientX,e.clientY)};
 // what a pressure, in psi, does to a town
 const wreck=p=>p<.15?'':p<1?'windows break':p<3?'houses damaged':p<5?'houses collapse':p<15?'most buildings fall':'nothing left standing';
 const val=(id,v,why)=>{const e=$(id),k=v+'|'+(why||'');if(e.dataset.v===k)return;e.dataset.v=k;e.textContent=v;if(why){const s=document.createElement('small');s.textContent=why;e.append(s)}};
-function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#hud').hidden=!has;$('#h-f').textContent=Math.round(1000/ema)+' fps at '+R.w+' × '+R.h;
-  $('#h-t').textContent=S.paused&&has?'Paused':t<60?t.toFixed(t<10?2:1)+' s':fClock(t);if(S.speed==='auto'){const v=has?Math.max(rate,.01):1;$('#o-spd').textContent=fS(v);$('#spd').value=Math.log10(v)}else{const w=+S.speed;$('#o-spd').textContent=has&&rate<w*.8&&!S.paused?fS(Math.max(rate,.01))+' of '+fS(w):fS(w)}
+function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#hud').hidden=!has||S.bomb;$('#h-f').textContent=Math.round(1000/ema)+' fps at '+R.w+' × '+R.h;
+  $('#h-t').textContent=fClk(t);if(S.speed==='auto'){const v=has?Math.max(rate,S.bomb?1e-9:.01):1;$('#o-spd').textContent=fS(v);$('#spd').value=Math.log10(v)}else{const w=+S.speed;$('#o-spd').textContent=has&&rate<w*.8&&!S.paused?fS(Math.max(rate,.01))+' of '+fS(w):fS(w)}
   const s=has&&eT()>60&&FO.n>0||FO.ep.length>1;$('#f-d').hidden=!s;$('#rail [data-s=fo]').classList.toggle('on',s&&open!=='fo');$('#f-n').textContent=s?'Click the map to stand there.':has?'The first grains land about two minutes after the burst.':'Detonate something first. Bursts at the surface make the most fallout.';
   if(!has)return;
   const c=last.c?.p||[0,0,0];let dp=0,arr=1e9;for(const D of S.dets){const d=Math.hypot(c[0]-D.x,c[1]-D.h,c[2]-D.z);dp=Math.max(dp,tabAt(D.T,d,1));arr=Math.min(arr,tabAt(D.T,d,0)-D.t)}

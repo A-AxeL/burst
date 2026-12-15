@@ -4,14 +4,22 @@
 
 Added
 
+- Fifteen real detonations from Trinity (1945) to Davy Crockett (1962) replace most of the made-up scenes, with their real yields, heights, times and settings. Any of those bombs can be loaded into your own setup
+- Bomb view: a model of the actual bomb, tower, barge, balloon or shell, from the outside. Detonate there and time runs by powers of ten, from billionths of a second on: the case glows through, the fireball breaks out, guy wires flash into spikes
+- Best height calculator: the burst height that carries a chosen pressure furthest
 - New interface: five sections in a rail, one drawer at a time, a bar along the bottom for time and camera, and readings that say what the numbers do to people and buildings
 - Scenes grouped by kind. Burst height buttons: buried, surface, airburst, high
 - After ten minutes the cloud leans, shears and frays with the wind for hours, and the camera pulls back to keep it in view
 
 Changed
 
+- Airbursts reach as far as they should. The wave bouncing off the ground now adds to the first one (the Mach stem), fitted to published figures
 - Ice caps are thin hoods that hug the top, and only form in really damp air (from about 60% humidity)
 - However fast time runs, the old cloud takes at least a minute and a half to thin out
+
+Removed
+
+- The purple after-image the flash burned into the view
 
 Fixed
 

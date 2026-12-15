@@ -7,6 +7,7 @@ Nuclear explosion sandbox. WebGPU, no dependencies. Open `dist/index.html` in Ch
 - `src/1_common.js` shared shader code and the fluid solver
 - `src/2_render.js` sky, terrain, buildings, cloud ray march, post
 - `src/2b_near.js` close-up trees, undergrowth, street props, particles, flames
+- `src/2c_bomb.js` the bomb models, outsides only
 - `src/3_main.js` blast physics, scenarios, quality presets, GPU setup, frame loop
 - `src/3c_fallout.js` weapon make-up, fallout transport, dose, map
 - `src/3b_sound.js` sound: the blast is synthesised, everything else plays recordings
