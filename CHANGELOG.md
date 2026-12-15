@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.1 (2026-12-15)
+
+Faster
+
+- The fluid steps only when the gas has moved far enough to matter, and each step is spread over several frames. Between steps the cloud is carried along its own velocity, so motion stays smooth
+- Buildings out of view are skipped, for the camera and for each shadow map
+- Ground detail too fine to see is no longer sampled, and triangles share vertices
+- Automatic resolution follows measured GPU time. On a 60 Hz screen it could drop but never climb back
+
+Fixed
+
+- The siren jumped in pitch every 4 seconds and chirped when switched on. It is now two motor sirens across town that spin up, wail and coast down
+- Sounds out of place: birds and crickets in the desert, creaking metal and dogs in the forest, crackling fire over sand, snow and sea, footsteps on water
+- Trees now break with real wood cracks and torn undergrowth
+
+Added
+
+- `test/sounds.js` plays every place by day and night and fails if a sound does not belong there
+- `test/walk.js` checks that walls stop the viewer
+
 ## 0.3.0 (2026-12-15)
 
 Added

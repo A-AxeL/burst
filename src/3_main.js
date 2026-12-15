@@ -76,6 +76,11 @@ async function initGPU(){
   dev.addEventListener('uncapturederror',e=>console.error('GPU',e.error.message));
   ctx=cv.getContext('webgpu');fmt=navigator.gpu.getPreferredCanvasFormat();ctx.configure({device:dev,format:fmt,alphaMode:'opaque'});
   G.U=dev.createBuffer({size:ubuf.byteLength,usage:72});G.shk=dev.createBuffer({size:MAXD*64*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+  // quads share their corners: 4 vertex runs instead of 6. The terrain grid shares every vertex
+  const ib=(a)=>{const b=dev.createBuffer({size:a.byteLength,usage:GPUBufferUsage.INDEX|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(b,0,a);return b};
+  const qi=new Uint32Array(720);for(let i=0;i<720;i++)qi[i]=i-i%6+[0,1,2,2,1,5][i%6];G.ibQ=ib(qi);
+  const ti=new Uint32Array(512*326*6);for(let r=0,n=0;r<326;r++)for(let a=0;a<512;a++){const b=(a+1)%512,p=r*512+a,q=p+512,u=r*512+b,v=u+512;ti.set([p,q,u,u,q,v],n);n+=6}G.ibT=ib(ti);
+  G.US=dev.createBuffer({size:ubuf.byteLength,usage:72});
   G.SU=[0,1,2].map(()=>dev.createBuffer({size:ubuf.byteLength,usage:72}));
   const smt=dev.createTexture({size:[2048,2048,3],format:'depth32float',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});G.smT=smt.createView({dimension:'2d-array'});G.smL=[0,1,2].map(i=>smt.createView({dimension:'2d',baseArrayLayer:i,arrayLayerCount:1}));
   G.smS=dev.createSampler({compare:'less-equal',magFilter:'linear',minFilter:'linear'});
@@ -86,7 +91,7 @@ async function initGPU(){
   G.sC=sm('clamp-to-edge');G.sR=sm('repeat');
   const P={},jobs=[];
   const add=(n,p)=>jobs.push(p.then(x=>P[n]=x));
-  for(const k of ['advect','curl','conf','div','restrict','prolong','project','occ','reduce','light','glow','noise'])add(k,cp(W_SIM[k],k));
+  for(const k of ['advect','curl','conf','div','restrict','prolong','project','vkeep','occ','reduce','light','glow','noise'])add(k,cp(W_SIM[k],k));
   add('rb0',cp(W_SIM.smooth,'rb0',{RB:0}));add('rb1',cp(W_SIM.smooth,'rb1',{RB:1}));add('dA',cp(W_SIM.disp,'dA',{PH:0}));add('dB',cp(W_SIM.disp,'dB',{PH:1}));
   for(const k of ['skylut','march','taa','expo'])add(k,cp(W_R[k],k));
   for(const k of ['part'])add(k,cp(W_N[k],k));
@@ -112,7 +117,7 @@ let simTex=[];
 function allocSim(){
   simTex.forEach(t=>t.destroy());simTex=[];cacheBG.clear();N=QUAL[S.q].N;
   const T=(n,f)=>{const t=tex3(n,f,GPUTextureUsage.COPY_SRC);simTex.push(t);return t.createView()},H='rgba16float';
-  G.v=[T(N,H),T(N,H),T(N,H)];G.s=[T(N,H),T(N,H)];G.dA=[T(N/2,H),T(N/2,H)];G.dB=[T(N/2,H),T(N/2,H)];G.lt=T(N/2,H);G.gl=[T(N/4,H),T(N/4,H)];G.oc=T(N/8,H);
+  G.v=[T(N,H),T(N,H),T(N,H)];G.s=[T(N,H),T(N,H)];G.dA=[T(N/2,H),T(N/2,H)];G.dB=[T(N/2,H),T(N/2,H)];G.lt=T(N/2,H);G.vk=T(N/2,H);G.gl=[T(N/4,H),T(N/4,H)];G.oc=T(N/8,H);
   G.mg=[];for(let n=N;n>=6&&n%1===0;n/=2){G.mg.push({n,p:T(n,'r32float'),r:T(n,'r32float')});if(n%2)break;}
 }
 let R={w:0,h:0},rt=[];
@@ -129,6 +134,11 @@ function resize(){
 
 /* ---------- world ---------- */
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let tiles=[];
+// tiles that a camera can see, nearest first. Wreckage flies up to 150 m, so pad once anything has gone off
+function seen(test){const pad=S.dets.length?190:8,p=last.c.p;return tiles.filter(t=>test(t.x,t.h/2-(t.x*t.x+t.z*t.z)/12.72e6,t.z,t.r+pad)).sort((a,b)=>Math.hypot(a.x-p[0],a.z-p[2])-a.r-Math.hypot(b.x-p[0],b.z-p[2])+b.r)}
+const inView=()=>{const c=last.c,ex=Math.hypot(1,c.tx),ey=Math.hypot(1,c.ty);const r=V.mul(c.r,1/c.tx),u=V.mul(c.u,1/c.ty);return(x,y,z,R)=>{const v=[x-c.p[0],y-c.p[1],z-c.p[2]],f=V.dot(v,c.f);if(f<-R)return false;return Math.abs(V.dot(v,r))<f*c.tx+R*ex&&Math.abs(V.dot(v,u))<f*c.ty+R*ey}};
+const inLight=i=>{const m=ubuf.subarray(132+MAXD*20+i*16,132+MAXD*20+i*16+16),s=Math.hypot(m[0],m[4],m[8]);return(x,y,z,R)=>Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])<1+R*s&&Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])<1+R*s};
 // what the viewer can bump into: building footprints by 110 m cell
 const foot=new Map();
 function bump(x,y,z,r){if(S.env!==1)return null;let hit=null;
@@ -148,7 +158,11 @@ function buildInst(){
       else{const n=c>.03||r()<.3?2:3,s=84/n;for(let u=0;u<n;u++)for(let v=0;v<n;v++){if(r()<.18)continue;const h=n===2?9+r()**2*26:5+r()*5;box(cx-42+s*(u+.5),cz-42+s*(v+.5),s*(.55+.3*r()),s*(.55+.3*r()),h)}}}}
   if(S.env===4){const n=low?30000:90000;for(let i=0;i<n;i++){const R0=60+7000*Math.sqrt(r())*Math.sqrt(r()),t=r()*6.2832,h=13+r()*15,w=h*(.3+.12*r()),x=Math.cos(t)*R0,z=Math.sin(t)*R0,s=r()*100;
       a.push(x,h*.12,z,s,w,h*.55,w,-h, x,h*.42,z,s,w*.68,h*.58,w*.68,-h)}}
-  G.insB?.destroy();G.nIns=a.length/8;G.insEnv=S.env+S.q;if(G.nIns){G.insB=dev.createBuffer({size:a.length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(G.insB,0,new Float32Array(a));}cacheBG.clear();}
+  // group by 660 m tile so whole tiles can be skipped when out of view
+  const tl=new Map(),TS=660;for(let i=0;i<a.length;i+=8){const k=Math.floor(a[i]/TS)+','+Math.floor(a[i+2]/TS);let l=tl.get(k);if(!l)tl.set(k,l=[]);l.push(i)}
+  const b2=new Float32Array(a.length);let o2=0;tiles=[];for(const l of tl.values()){const t={i:o2/8,n:l.length,x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,h:0};for(const i of l){for(let j=0;j<8;j++)b2[o2++]=a[i+j];const w=a[i+4]/2,d=a[i+6]/2;t.x0=Math.min(t.x0,a[i]-w);t.x1=Math.max(t.x1,a[i]+w);t.z0=Math.min(t.z0,a[i+2]-d);t.z1=Math.max(t.z1,a[i+2]+d);t.h=Math.max(t.h,a[i+1]+a[i+5])}
+    t.x=(t.x0+t.x1)/2;t.z=(t.z0+t.z1)/2;t.r=Math.hypot(t.x1-t.x0,t.h,t.z1-t.z0)/2;tiles.push(t)}
+  G.insB?.destroy();G.nIns=a.length/8;G.insEnv=S.env+S.q;if(G.nIns){G.insB=dev.createBuffer({size:a.length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(G.insB,0,b2);}cacheBG.clear();}
 function sunState(){
   const el=Math.sin((S.tod-6)/12*Math.PI)*1.02,az=(S.tod-12)/12*Math.PI*.9+.9,night=el<-.13;
   let e=Math.asin(clamp(el,-1,1));if(night)e=.62;
@@ -164,10 +178,10 @@ function sunState(){
 /* ---------- simulation ---------- */
 const dom={x:0,z:0,y:0,L:2000,ox:0,oz:0,oy:0,oL:2000};
 let sw=0,sd=0,sg=0,phi=.5,fA=1,fB=1,rA=1,rB=1,umax=50,top=0,fire={p:[0,0,0],I:0,r:100},gen=0,lastRed=null;
-const clearSim=()=>{allocSim();sw=sd=sg=0}; // new textures start zeroed
-function reset(){S.dets=[];S.queue=[];S.t=0;top=0;fire.I=0;umax=50;gen++;lastRed=null;cam.shake=0;resetObs();clearSim();frame=0;hud();}
+const clearSim=()=>{allocSim();sw=sd=sg=0;fx=null;debt=0;solved=0}; // new textures start zeroed
+function reset(){S.dets=[];S.queue=[];S.t=0;top=0;fire.I=0;fire.to=null;umax=50;gen++;lastRed=null;cam.shake=0;resetObs();clearSim();frame=0;hud();}
 function drop(x,z,W=S.W,h=S.h){
-  if(S.dets.length>=MAXD)S.dets.shift();
+  flush();if(S.dets.length>=MAXD)S.dets.shift();
   const D=makeDet(W,x,z,h),first=!S.dets.length;S.dets.push(D);
   const R=D.type>1?Math.max(D.Rc*.95,D.H*.16):D.Rf;
   let y0=0;if(first){if(h>6*R)y0=h-3.2*R;dom.x=x;dom.z=z;dom.y=y0;dom.L=Math.max((window.__LR??7.5)*R,(D.type>1?D.H*1.4:0),window.__LR?0:h+4*R-y0);if(S.queue.length){const q=S.queue,b=k=>[Math.min(x,...q.map(p=>p[k])),Math.max(x,...q.map(p=>p[k]))],u=b('x'),v=b('z');dom.x=(u[0]+u[1])/2;dom.z=(v[0]+v[1])/2;dom.L=Math.max(dom.L,u[1]-u[0]+6.5*R,v[1]-v[0]+6.5*R)}Object.assign(dom,{ox:dom.x,oz:dom.z,oy:dom.y,oL:dom.L});phi=.5;fA=fB=4.6/dom.L;rA=rB=1;}
@@ -185,22 +199,47 @@ function domStep(dt){
     const k=.04,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;dom.x+=clamp((cx-dom.x)*k,-dom.L*.004,dom.L*.004);dom.z+=clamp((cz-dom.z)*k,-dom.L*.004,dom.L*.004);
     if(dom.y>0){const ny=Math.max(0,b.y0-dom.L*.12);if(b.y0-dom.y>dom.L*.2)dom.y+=Math.min((ny-dom.y)*.03,dom.L*.004)}}
   Object.assign(dom,{gx:dom.x,gz:dom.z,gy:dom.y,gL:dom.L});}
-function simStep(dt){
-  S.t+=dt;S.dets.forEach(D=>D.t+=dt);pump();domStep(dt);
+// The clock, the shock and the light run every frame. The fluid only steps once the gas has moved a useful fraction of a cell,
+// and that step is cut into eight slices over the next frames, so no single frame pays for all of it.
+// In between, the renderer carries the cloud along its own velocity, so motion stays smooth at any step rate
+let fx=null,debt=0,solved=0;
+const snap=()=>({d:{...dom},phi,fA,fB,rA,rB}),back=s=>{Object.assign(dom,s.d);({phi,fA,fB,rA,rB}=s)};
+const tick=dt=>{S.t+=dt;S.dets.forEach(D=>D.t+=dt);debt+=dt;pump();
+  const f=fire.to;if(!f)return;const w=f.I?clamp(f.I/(f.I+fire.I*4+1),.05,1):0;if(f.q)fire.p=fire.I>0?fire.p.map((x,i)=>x+(f.q[i]-x)*w*.35):f.q;
+  fire.I+=(f.I-fire.I)*.3;if(fire.I<1)fire.I=0;fire.r=Math.max(mix(fire.r,f.r,.05),f.m)};
+function flush(){while(fx)slice()}
+function simStep(dt){tick(dt);flush();begin(debt);flush()}
+function advance(dt){tick(dt);if(!S.dets.length)return;
+  const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
+  if(debt>=due*4||due<=dt*1.2){flush();begin(debt);flush();return}
+  if(fx)for(let n=clamp(Math.ceil(8.5*dt/Math.max(due,1e-6)),1,8);n&&fx;n--)slice();
+  else if(debt>=due){begin(debt);slice()}}
+function begin(dt){
+  debt=0;const old=snap();domStep(dt);
   phi+=Math.min(dt*umax/dom.L*2.1,.2);rA=0;rB=0;const pb=(phi+.5)%1,pp=simStep.pb??pb;
   if(phi>=1){phi-=1;rA=1;fA=4.6/dom.L}if(pb<pp){rB=1;fB=4.6/dom.L}simStep.pb=pb;
   if(S.t<=dt*1.5){rA=rB=1;fA=fB=4.6/dom.L}
-  writeU(dt);
-  const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();const w=N/8,wz=N/4,a=sw,b=1-sw;
-  const sA=G.s[a],sB=G.s[b],v=G.v;
-  run(c,P.advect,{0:U,1:G.sC,2:v[0],3:sA,4:v[1],5:sB},w,w,wz);
-  run(c,P.curl,{0:U,1:v[1],2:v[2]},w,w,wz);run(c,P.conf,{0:U,1:v[1],2:v[2],3:v[0]},w,w,wz);
-  const m=G.mg;run(c,P.div,{0:U,1:v[0],2:m[0].r},w,w,wz);
+  writeU(dt,G.US);fx={k:0,now:snap(),t:S.t};back(old)}
+function slice(){
+  const k=fx.k++,e=dev.createCommandEncoder(),P=G.P,U=G.US;let c=e.beginComputePass();const w=N/8,wz=N/4,a=sw,b=1-sw;
+  const sA=G.s[a],sB=G.s[b],v=G.v,m=G.mg;
+  if(k===0){
+    run(c,P.advect,{0:U,1:G.sC,2:v[0],3:sA,4:v[1],5:sB},w,w,wz)}
+  if(k===1){
+    run(c,P.curl,{0:U,1:v[1],2:v[2]},w,w,wz);run(c,P.conf,{0:U,1:v[1],2:v[2],3:v[0]},w,w,wz);
+    run(c,P.div,{0:U,1:v[0],2:m[0].r},w,w,wz)}
   const sm=(l,n)=>{for(let i=0;i<n;i++){run(c,P.rb0,{0:U,1:l.p,2:l.r},Math.ceil(l.n/8),Math.ceil(l.n/8),Math.ceil(l.n/4));run(c,P.rb1,{0:U,1:l.p,2:l.r},Math.ceil(l.n/8),Math.ceil(l.n/8),Math.ceil(l.n/4))}};
-  for(let y=0;y<2;y++){for(let i=0;i<m.length-1;i++){sm(m[i],2);const g=Math.ceil(m[i+1].n/4);run(c,P.restrict,{0:U,1:m[i].p,2:m[i].r,3:m[i+1].r,4:m[i+1].p},g,g,g)}
-    sm(m[m.length-1],10);for(let i=m.length-2;i>=0;i--){run(c,P.prolong,{0:U,1:m[i].p,2:m[i+1].p},Math.ceil(m[i].n/8),Math.ceil(m[i].n/8),Math.ceil(m[i].n/4));sm(m[i],2)}}
-  run(c,P.project,{0:U,1:v[0],2:m[0].p,3:v[1]},w,w,wz);[v[0],v[1]]=[v[1],v[0]];
-  const q=N/16,x=sd,y=1-sd;run(c,P.dA,{0:U,1:G.sC,2:v[0],3:G.dA[x],4:G.dA[y]},Math.ceil(q),Math.ceil(q),N/8);run(c,P.dB,{0:U,1:G.sC,2:v[0],3:G.dB[x],4:G.dB[y]},Math.ceil(q),Math.ceil(q),N/8);sd=y;
+  // two V-cycles for the pressure: down, up, down, up
+  if(k===2||k===4)for(let i=0;i<m.length-1;i++){sm(m[i],2);const g=Math.ceil(m[i+1].n/4);run(c,P.restrict,{0:U,1:m[i].p,2:m[i].r,3:m[i+1].r,4:m[i+1].p},g,g,g)}
+  if(k===3||k===5){sm(m[m.length-1],10);for(let i=m.length-2;i>=0;i--){run(c,P.prolong,{0:U,1:m[i].p,2:m[i+1].p},Math.ceil(m[i].n/8),Math.ceil(m[i].n/8),Math.ceil(m[i].n/4));sm(m[i],2)}}
+  if(k===5){run(c,P.project,{0:U,1:v[0],2:m[0].p,3:v[1]},w,w,wz);[v[0],v[1]]=[v[1],v[0]]}
+  const q=N/16,x=sd,y=1-sd; // the spare displacement maps are not on screen yet, so they can be written early
+  if(k===6){run(c,P.dA,{0:U,1:G.sC,2:v[0],3:G.dA[x],4:G.dA[y]},Math.ceil(q),Math.ceil(q),N/8);run(c,P.dB,{0:U,1:G.sC,2:v[0],3:G.dB[x],4:G.dB[y]},Math.ceil(q),Math.ceil(q),N/8)}
+  if(k<7){c.end();dev.queue.submit([e.finish()]);return}
+  // last slice: everything the renderer reads changes together
+  back(fx.now);solved=fx.t;fx=null;
+  sd=y;
+  run(c,P.vkeep,{0:U,1:G.sC,2:v[0],3:G.vk},Math.ceil(q),Math.ceil(q),N/8);
   const o=Math.ceil(N/32);run(c,P.occ,{0:U,1:G.sC,2:v[0],3:sB,4:G.oc},o,o,o);
   run(c,P.light,{0:U,1:G.sC,2:sB,3:G.lt},Math.ceil(q),Math.ceil(q),N/8);
   for(let i=0;i<4;i++){run(c,P.glow,{0:U,1:G.sC,2:sB,3:G.gl[sg],4:G.gl[1-sg]},N/16,N/16,N/16);sg=1-sg}
@@ -210,8 +249,7 @@ function simStep(dt){
   if(rb){rb.busy=true;const g=gen,n=N/8,d={x:dom.x-dom.L/2,y:dom.y,z:dom.z-dom.L/2,L:dom.L};rb.b.mapAsync(1).then(()=>{const r=new Uint32Array(rb.b.getMappedRange()).slice();rb.b.unmap();rb.busy=false;if(g!==gen)return;
     umax=Math.max(r[6]/16,4);const k=d.L/n;if(r[3]){if(!r[1]){r[0]=r[4]=n*.6;r[1]=r[5]=n*.6}lastRed={x0:d.x+(n-r[0])*k,x1:d.x+r[1]*k,y0:d.y+(n-r[2])*k,y1:d.y+r[3]*k,z0:d.z+(n-r[4])*k,z1:d.z+r[5]*k};top=lastRed.y1-k*.4}
     // brightness-weighted centre of the hot gas, eased so the light never jumps
-    const s=r[8],I=s/2*k*k*.3,w=I?clamp(I/(I+fire.I*4+1),.05,1):0;if(s>8){const q=[d.x+r[9]*4/s*k,d.y+r[10]*4/s*k,d.z+r[11]*4/s*k];fire.p=fire.I>0?fire.p.map((x,i)=>x+(q[i]-x)*w*.35):q}
-    fire.I+=(I-fire.I)*.3;if(fire.I<1)fire.I=0;fire.r=Math.max(mix(fire.r,lastRed?(lastRed.y1-lastRed.y0)*.22:0,.05),k*1.5);},()=>{rb.busy=false});}}
+    const s=r[8];fire.to={I:s/2*k*k*.3,q:s>8?[d.x+r[9]*4/s*k,d.y+r[10]*4/s*k,d.z+r[11]*4/s*k]:null,r:lastRed?(lastRed.y1-lastRed.y0)*.22:0,m:k*1.5}},()=>{rb.busy=false});}}
 
 /* ---------- what the viewer feels ---------- */
 // t: seconds since the shock passed the camera, w: wind vector, q: heat dose cal/cm2, qr: its rate, need: seconds of real time still owed
@@ -242,7 +280,7 @@ function observe(p,dt){
 // mountains stand further back for bursts big enough to reach them
 const farK=()=>clamp(Math.cbrt(Math.max(S.W,...S.dets.map(D=>D.W))/1000),1,4);
 let frame=0,pvp=new Float32Array(16),last={};
-function writeU(dt){
+function writeU(dt,to=G.U){
   const u=ubuf,s=last.sun??(last.sun=sunState()),c=last.c;if(!c)return;
   const set=(i,a,w)=>{u[i*4]=a[0];u[i*4+1]=a[1];u[i*4+2]=a[2];u[i*4+3]=w};
   u.set(c.vp,0);set(4,c.r,c.tx);set(5,c.u,c.ty);set(6,c.f,c.near);u.set(pvp,28);
@@ -260,7 +298,7 @@ function writeU(dt){
     const tau=D.t/D.tmax,t2=tau*tau,P=D.type<2&&tau<60?D.Pmax*(2*t2/(1+t2*t2)+.5*Math.exp(-((tau/.04)**2)))*Math.exp(-Math.max(0,tau-1.2)/2.6):0,f=Math.min(D.t/D.ts,1)**.4,Rs=frontR(D.T,D.t),dp=tabAt(D.T,Rs,1);
     const wl=D.h<20000?clamp((S.rh-.55)/.3,0,1)*sstep(.75,.35,dp)*sstep(.045,.10,dp):0;
     u.set([D.x,D.h,D.z,D.t, D.W,D.Rf,Rs,D.Rd, P*.35/(4*Math.PI)/100,D.type,D.type===3?D.vent:D.couple,wl, D.crater,D.dust,D.ts,D.seed, D.Rf*f,D.type<2&&D.t<D.ts*1.3?2.4+5.2*Math.sqrt(P/D.Pmax)+2.5*Math.exp(-tau*9):0,D.type<2?D.Rfire:D.V,D.type<2?0:D.Rc],o);}
-  shadowCams(u,s.d);dev.queue.writeBuffer(G.U,0,u);}
+  if(to===G.U){shadowCams(u,s.d);u[132+MAXD*20+51]=Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
 // light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
 const SHL=[0,0,0];
 function shadowCams(u,sd){
@@ -346,17 +384,17 @@ function render(dtR){
   last.dtR=dtR;resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();writeU(0);
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
   SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*20+i*16,132+MAXD*20+i*16+16),0);dev.queue.writeBuffer(G.SU[i],0,v);
-    const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.draw(...n)},B={0:G.SU[i],12:G.shk};
-    if(S.env===4)w(P.stree,B,18,190*190);else{w(P.sbld,{...B,5:G.insB},36,G.nIns);if(i!==1)w(P.sprop,B,216,2000)}q.end()});
+    const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
+    if(S.env===4)w(P.stree,B,18,190*190);else{for(const t of seen(inLight(i)))w(P.sbld,{...B,5:G.insB},36,t.n,0,0,t.i);if(i!==1)w(P.sprop,B,216,2000)}q.end()});
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'discard',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
-  const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.draw(...n)};
+  const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
-  const SM={16:G.smT,17:G.smS};if(G.nIns)d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,G.nIns);
+  const SM={16:G.smT,17:G.smS};if(G.nIns)for(const t of seen(inView()))d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,t.n,0,0,t.i);
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&S.env===4){d(P.tree0,NB,660,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
   if(nr&&S.env===1)d(P.prop,NB,216,2000);
-  d(P.ter,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},512*326*6);r.end();
-  c=e.beginComputePass();run(c,P.march,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
+  d(P.ter,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6);r.end();
+  c=e.beginComputePass();run(c,P.march,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
   const h=hs,h2=1-hs;run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
   const fs=(p,v,m,load)=>{r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:load||'clear',storeOp:'store'}]});d(p,m,3);r.end()};
   fs(P.comp,R.hdr,{0:U,1:R.sc,2:R.hi[h2],3:R.vd,4:G.sC,5:R.dep});
@@ -371,14 +409,16 @@ function render(dtR){
   fs(P.after,R.ai[h2],{0:U,1:R.bl[1],2:R.ai[h],3:G.sC,4:G.exp});
   fs(P.post,(R.out??ctx.getCurrentTexture().createView()),{0:U,1:R.hdr,2:R.bl[0],3:G.sC,4:G.exp,5:R.ai[h2]});
   dev.queue.submit([e.finish()]);frame++;}
+let doneT=0,gms=12,resT=0,upT=-1e6,hold=3000;
 let dyn=1,ema=16,pt=0,acc=0,fps=0,busy=0,hudT=0,rate=0,stepOnce=false;
 function loop(now){
   if(!window.__manual)requestAnimationFrame(loop);
   if(busy>2)return;const dt=Math.min((now-pt)/1000||.016,.1);pt=now;ema=mix(ema,dt*1000,.06);
-  if(S.autoRes!==false&&S.t>1.5){if(ema>26&&dyn>.5){dyn=Math.max(.5,dyn-.1);ema=18}else if(ema<9&&dyn<1){dyn=Math.min(1,dyn+.1);ema=16}}
+  // resolution follows the time the GPU really takes, not the screen's refresh, so it can also climb back
+  if(S.autoRes!==false&&now>resT&&!document.hidden){if(ema>22&&gms>15&&dyn>.5){dyn=Math.max(.5,dyn-.1);if(now-upT<6000)hold=Math.min(hold*2,120e3);resT=now+1200;gms=14}else if(gms<9.5&&ema<30&&dyn<1&&now>upT+hold){dyn=Math.min(1,dyn+.1);upT=now;resT=now+1500;gms=11}}
   if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)){acc+=dt;if(acc>=1/64||stepOnce){
     let want=stepOnce?Math.max(speedNow()/30,.002):Math.min(acc,.05)*speedNow();const t0=S.t,real=acc,maxN=ema<19?4:ema<26?2:1;
-    for(let i=0;i<maxN&&want>1e-6;i++){const young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),d=Math.min(want,3.2*dom.L/N/umax,young);simStep(d);want-=d}
+    for(let i=0;i<maxN&&want>1e-6;i++){const young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),d=Math.min(want,3.2*dom.L/N/umax,young);stepOnce?simStep(d):advance(d);want-=d}
     if(!stepOnce)rate=mix(rate,(S.t-t0)/Math.max(real,1e-3),.15);acc=0;stepOnce=false}}
-  render(dt);soundFrame(dt);busy++;dev.queue.onSubmittedWorkDone().then(()=>busy--);
+  render(dt);soundFrame(dt);const t1=performance.now();busy++;dev.queue.onSubmittedWorkDone().then(()=>{busy--;gms=mix(gms,performance.now()-Math.max(t1,doneT),.08);doneT=performance.now()});
   if(now-hudT>120){hudT=now;hud()}}

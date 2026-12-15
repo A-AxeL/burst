@@ -6,16 +6,16 @@ const CL={}; // decoded recordings
 const LOOPS=__LOOPS__;
 function loadClips(){for(const k in SND){const s=atob(SND[k]),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
   ac.decodeAudioData(u.buffer).then(b=>{CL[k]=b},e=>console.warn('sound',k,e))}}
-const pick=a=>a[Math.random()*a.length|0],GLASS=[1,2,3,4,5,6,7,8,9,10].map(i=>'glass'+i);
+const pick=a=>a[Math.random()*a.length|0],GLASS=[1,2,3,4,5,6,7,8,9,10].map(i=>'glass'+i),SNAP=[1,2,3,4,5,6,7,8].map(i=>'snap'+i);
 // one recording, placed in the world: r pitch, at delay, pan -1..1, d metres away (quieter, duller, later), hp low cut
-function clip(k,v,o={}){const b=CL[k];if(!b||!ac)return null;const t=ac.currentTime+.01+(o.at||0)+(o.late===0?0:(o.d||0)/340),s=ac.createBufferSource(),g=A.g(0),p=ac.createStereoPanner(),d=o.d||0,r=o.r||1;
+function clip(k,v,o={}){window.__clip?.(k);const b=CL[k];if(!b||!ac)return null;const t=ac.currentTime+.01+(o.at||0)+(o.late===0?0:(o.d||0)/340),s=ac.createBufferSource(),g=A.g(0),p=ac.createStereoPanner(),d=o.d||0,r=o.r||1;
   s.buffer=b;s.playbackRate.value=r;p.pan.value=clamp(o.pan??Math.random()*1.6-.8,-1,1);const n=[s,A.bq('lowpass',clamp((o.lp||20000)/(1+d/160),180,20000),.4)];if(o.hp)n.push(A.bq('highpass',o.hp,.4));
   const off=(o.off||0)*b.duration,len=Math.min((b.duration-off)/r,o.len||99),q=v/(1+d/45);A.chain(...n,g,p,A.bus);p.connect(A.verb);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(q,t+(o.in||.004));g.gain.setValueAtTime(q,t+Math.max(len*.7,o.in||.004));g.gain.linearRampToValueAtTime(0,t+len);s.start(t,off);s.stop(t+len+.02);return s}
 // a recording that keeps running: A.lp.name.set(level, pitch). Two copies drift against each other so the loop never shows
-const SOLO={siren:1,breath:1,stepRoad:1,stepDirt:1,stepWood:1,stepSnow:1};
+const SOLO={siren:1,siren2:1,breath:1,stepRoad:1,stepDirt:1,stepWood:1,stepSnow:1};
 function runs(k,to){const g=A.g(0),o={g,s:null};g.connect(to||A.bus);
-  o.set=(v,r=1,k2=.15)=>{const t=ac.currentTime;if(!o.s){const b=CL[k];if(!b||v<.0005)return;o.s=(SOLO[k]?[[1,0]]:[[1,-.5],[.871,.5]]).map(([m,pan])=>{const s=ac.createBufferSource(),p=ac.createStereoPanner(),q=A.g(pan?.75:1);p.pan.value=pan;s.buffer=b;s.loop=true;s.loopStart=.1;s.loopEnd=.1+LOOPS[k];A.chain(s,q,p,g);s.start(0,.1+Math.random()*LOOPS[k]*.9);return[s,m]})}
+  o.set=(v,r=1,k2=.15)=>{const t=ac.currentTime;if(!o.s){const b=CL[k];if(!b||v<.0005)return;o.s=(SOLO[k]?[[1,0]]:[[1,-.5],[.871,.5]]).map(([m,pan])=>{const s=ac.createBufferSource(),p=ac.createStereoPanner(),q=A.g(pan?.75:1);p.pan.value=pan;s.buffer=b;s.loop=true;s.loopStart=.1;s.loopEnd=.1+LOOPS[k];s.playbackRate.value=r*m;A.chain(s,q,p,g);s.start(0,.1+Math.random()*LOOPS[k]*.9);return[s,m]})}
     g.gain.setTargetAtTime(v,t,k2);for(const[s,m]of o.s)s.playbackRate.setTargetAtTime(r*m,t,k2)};return o}
 function audioInit(){
   if(!S.sound)return;if(ac){ac.resume();return}
@@ -36,7 +36,7 @@ function audioInit(){
   A.sizz=loop(white,bq('highpass',4200,.5),g(0));A.fire=loop(brown,bq('bandpass',190,.5),g(0));
   A.seis=loop(brown,bq('lowpass',48,.9),g(0));A.leaf=loop(white,bq('bandpass',3400,.5),g(0));
   const r1=ac.createOscillator(),r2=ac.createOscillator();r1.frequency.value=5200;r2.frequency.value=5233;A.ring=g(0);r1.connect(A.ring);r2.connect(A.ring);A.ring.connect(vol);r1.start();r2.start();
-  const far=bq('lowpass',1300,.4);far.connect(bus);far.connect(vs);A.lp={};for(const k in LOOPS)A.lp[k]=runs(k,k==='siren'?far:k==='breath'?lim:bus);
+  const far=bq('lowpass',1300,.4);far.connect(bus);far.connect(vs);const far2=bq('lowpass',700,.4),dl=ac.createDelay(2);dl.delayTime.value=.9;chain(far2,dl,bus);dl.connect(vs);A.lp={};for(const k in LOOPS)A.lp[k]=runs(k,k==='siren'?far:k==='breath'?lim:bus);A.lp.siren2=runs('siren',far2);
   loadClips();
 }
 // continuous layers follow what the viewer is feeling
@@ -47,40 +47,45 @@ function soundFrame(dt){
   const a=clamp(w/75,0,1.6);
   set(A.wind.gain,(.02+S.wind*.006*gust)*hi+a**1.15*1.9,.06);set(A.windF.frequency,180+S.wind*14+w*26,.08);
   set(A.howl.gain,a**1.6*.42,.07);set(A.howlF.frequency,260+w*7+60*Math.sin(t*3.1),.1);set(A.hiss.gain,a**1.5*.36+Math.min(OB.dust*2,.05),.07);
-  set(A.sizz.gain,clamp(OB.qr*.011,0,.16)*hi,.05);const burn=sstep(7,14,OB.q)*(S.env===1||S.env===4?1:.12)*Math.exp(-Math.max(S.t-200,0)/400);
+  set(A.sizz.gain,clamp(OB.qr*.011,0,.16)*hi,.05);const burn=sstep(7,14,OB.q)*(S.env===1||S.env===4?1:0)*Math.exp(-Math.max(S.t-200,0)/400);
   set(A.fire.gain,burn*.16*hi*(.8+.2*gust),.5);
   set(A.seis.gain,Math.min(OB.seis*1.9,.5)*(S.cam==='fly'?.3:1),.1);
   const L=A.lp,city=S.env===1,wood=S.env===4,sea=S.env===2,night=S.tod<5.6||S.tod>19.6,nearG=gr?hi:hi*.25,sp=.75+.25*Math.sin(t*.23)*Math.sin(t*.071+1);
-  // things catching and burning
-  L.crackle.set((clamp(OB.qr*.045,0,.8)+burn*.55)*nearG,1,.1);L.fire.set(burn*.40*nearG*(.8+.2*gust),.8,.5);L.embers.set((burn*.5+clamp(OB.qr*.02,0,.3))*nearG,1.1,.2);
+  // things catching and burning, where there is something to burn
+  const fuel=city||wood?1:0;
+  L.crackle.set((clamp(OB.qr*.045,0,.8)*fuel+burn*.55)*nearG,1,.1);L.fire.set(burn*.40*nearG*(.8+.2*gust),.8,.5);L.embers.set((burn*.5+clamp(OB.qr*.02,0,.3)*fuel)*nearG,1.1,.2);
   // life, until the flash
   const alive=lv?1:0,cut=lv?.5:.06;
   L.street.set(city?alive*(night?.55:1.15)*hi:0,1,cut);
-  L.birds1.set((wood&&!night?1.0*sp:S.env===0&&!night?.22:0)*alive*nearG,1,cut);L.birds3.set((city&&!night?.28*sp:wood&&!night?.2:0)*alive*nearG,1,cut);
-  L.crickets.set((night&&!sea&&S.env!==3?(city?.25:.8):0)*alive*nearG,1,cut);
+  L.birds1.set((wood&&!night?1.0*sp:0)*alive*nearG,1,cut);L.birds3.set((city&&!night?.28*sp:wood&&!night?.2:0)*alive*nearG,1,cut);
+  L.crickets.set((night?(city?.25:wood?.8:0):0)*alive*nearG,1,cut);
   L.sea1.set(sea?(.5+.35*Math.sin(t*.55)*Math.sin(t*.21)+a)*hi:0,.9,.4);L.sea2.set(sea?(.55+a*1.5)*hi:0,.8,.4);
   set(A.leaf.gain,wood?(.012+.004*S.wind*gust)*hi*(1-burn*.7)+a*.12:0,.2);
-  // the siren winds up, and dies with the power
-  const si=S.siren&&(lv||S.t<.3)?1:0;A.si=(A.si||0)+(si-(A.si||0))*Math.min(1,dt*(si?.45:.5));L.siren.set(A.si>.04?A.si*.75*hi:0,.3+.7*A.si*(1-.03*Math.sin(t*.8)),.1);
+  // two motor sirens across town: each spins up, wails by easing off and on, and coasts down when the power dies or the shock takes it
+  const hitNow=OB.t>0&&OB.dp>.05,pw=S.siren&&(lv||S.t<.3);
+  [['siren',1,0,.75],['siren2',.955,2.1,.45]].forEach(([k,m,ph,v],i)=>{const q=(A.mot??=[0,0]),tg=pw?.86+.14*Math.sin(t*.62-ph):0;q[i]+=(tg-q[i])*(1-Math.exp(-dt/(tg>q[i]?2.4:hitNow?.25:3.6)));
+    L[k].set(q[i]<.06?0:v*q[i]**2*Math.max(hi,.25),Math.max(q[i]*m,.06),.08)});
   // the viewer: footsteps at walking pace, breath after a hit
-  const v=S.cam==='ground'&&cam.vel?Math.hypot(cam.vel[0],cam.vel[2]):0,w1=v>.6&&OB.kd<=0?clamp(v/5,.3,1.2):0,st=['stepDirt','stepRoad','stepDirt','stepSnow','stepWood'][S.env];
+  const v=S.cam==='ground'&&cam.vel?Math.hypot(cam.vel[0],cam.vel[2]):0,w1=v>.6&&OB.kd<=0?clamp(v/5,.3,1.2):0,st=['stepDirt','stepRoad','','stepSnow','stepWood'][S.env];
   for(const k of ['stepDirt','stepRoad','stepSnow','stepWood'])L[k].set(k===st?w1*.6:0,clamp(.75+v*.05,.8,1.5),.06);
   if(S.cam!=='ground')OB.br=0;L.breath.set((OB.br||0)>.03?Math.min(OB.br,1)*.5:0,.9+.25*Math.min(OB.br||0,1),.4);OB.br=(OB.br||0)*Math.exp(-dt*.06);
-  if(gr&&lv&&!night&&(wood||S.env===0)&&t>(A.song||0)){A.song=t+(wood?.6:5)+Math.random()**2*(wood?4:14);clip(pick(['birds1','birds2','birds2']),.5+Math.random()*.6,{d:15+Math.random()*120,r:.82+Math.random()*.45,off:Math.random()*.75,len:.5+Math.random()*1.3,in:.06})}
+  if(gr&&lv&&!night&&wood&&t>(A.song||0)){A.song=t+.6+Math.random()**2*4;clip(pick(['birds1','birds2','birds2']),.5+Math.random()*.6,{d:15+Math.random()*120,r:.82+Math.random()*.45,off:Math.random()*.75,len:.5+Math.random()*1.3,in:.06})}
   if(gr&&t>A.next){A.next=t+3+Math.random()*7;const q=Math.random();
     if(lv){if(city){if(q<.45)clip('truck',.5,{d:60+Math.random()*160,r:.85+Math.random()*.3,in:.6});else if(q<.75)clip(pick(['horn1','horn2','horn3']),.4,{d:150+Math.random()*350,r:.9+Math.random()*.25});else if(night)clip(pick(['dogs1','dogs2']),.5,{d:220})}
-      else if(wood){if(q<.3&&!night)clip('crows',.5,{d:180+Math.random()*250});else if(q<.55)clip('creak3',.25,{d:40,r:.8+Math.random()*.4});else if(night&&q<.75)clip(pick(['dogs1','dogs2']),.4,{d:500})}}
+      else if(wood){if(q<.3&&!night)clip('crows',.5,{d:180+Math.random()*250});else if(q<.5)clip(pick(SNAP),.35,{d:25+Math.random()*50,r:.4+Math.random()*.3})}}
     // long after: weakened things keep coming down
     else if(OB.t>6&&OB.dp>.08&&S.t<900){A.next=t+1.5+Math.random()*6;const d=25+Math.random()*220;
       if(city)q<.4?clip(pick(GLASS),.9,{d,r:.8+Math.random()*.3}):q<.75?crumble(.9,d):clip(pick(['creak1','metal2']),.7,{d,r:.4+Math.random()*.2});
-      else if(wood)q<.6?fell(.9,d):clip(pick(['creak1','creak2','crack']),.7,{d,r:.6+Math.random()*.4})}}
+      else if(wood)q<.6?fell(.9,d):crackle_(.8,d,0,3)}}
   set(A.muffle.frequency,20000*Math.pow(.022,clamp(OB.conc*1.15,0,1)),.12);set(A.ring.gain,OB.conc>.05?.022*clamp(OB.conc*1.6,0,1):0,.2);
 }
 // masonry giving way: real impacts slowed down until they weigh tons, then grit raining after
 function crumble(v,d,at=0){clip('tree1',v*1.2,{d,at,r:.34+Math.random()*.12,lp:5000});clip('metal1',v*.8,{d,at:at+.15+Math.random()*.3,r:.38+Math.random()*.2,lp:4500});clip('metal1',v*.45,{d,at:at+.6+Math.random()*.6,r:.7+Math.random()*.3});
   clip('stepDirt',v*1.6,{d,at:at+.4,r:.55,in:.5,len:4.5,off:Math.random()*.3,hp:120});clip('stepRoad',v*.9,{d,at:at+1,r:.7,in:.8,len:4,off:Math.random()*.3})}
-// a tree: the trunk cracks, the crown tears down, it lands
-function fell(v,d,at=0){const r=.7+Math.random()*.35,p=Math.random()*1.6-.8;clip('crack',v*.9,{d,at,r,pan:p,off:Math.random()*.2});clip('tree2',v,{d,at:at+.25,r:r*.95,pan:p});clip('tree1',v*1.1,{d,at:at+1.6+Math.random()*.9,r:r*.62,pan:p,lp:9000})}
+// green wood failing: a run of real cracks, slowed until they sound as thick as a trunk
+function crackle_(v,d,at,n,p=Math.random()*1.6-.8){let x=at;for(let i=0;i<n;i++){const r=.24+Math.random()*.3;clip(pick(SNAP),v*(.5+.5*Math.random()),{d,at:x,r,pan:p+Math.random()*.2-.1,late:at?0:1,lp:9000});x+=.04+Math.random()**2*.45}return x}
+// a tree: the trunk cracks, the crown tears down through its neighbours, it lands
+function fell(v,d,at=0){const p=Math.random()*1.6-.8,x=crackle_(v*1.1,d,at+.01,5,p);clip('leaves',v*1.5,{d,at:at+.35,r:.8+Math.random()*.25,in:.5,len:2.4,off:Math.random()*.4,pan:p,late:0});clip('tree1',v*1.2,{d,at:Math.max(x,at+1.5)+Math.random()*.5,r:.42+Math.random()*.18,pan:p,lp:7000,late:0});crackle_(v*.7,d,at+2.1,3,p)}
 // the shock reaching the viewer
 function hit(dp,d,W){
   if(!ac||!A||!S.sound)return;ac.resume();const t=ac.currentTime+.015,a=clamp(.10+Math.sqrt(dp)*1.5,0,1.7),len=clamp(4+W**.22*2.6,4,14),gr=S.cam!=='orbit';
@@ -100,9 +105,9 @@ function hit(dp,d,W){
     // car alarms where the cars survived: real horns, over and over
     if(dp<.2)many(3,k=>{const h=pick(['horn1','horn2','horn3']),q=.85+R()*.4,g=.42+R()*.3,p=R()*1.8-.9,d=50+k*70;many(26,i=>clip(h,.5*(i>21?(26-i)/5:1),{at:1.1+k*.7+i*g*1.5,len:g,r:q,pan:p,d,late:0}))})}
   if(S.env===1&&dp>.07)many(clamp(2+dp*12,2,6)|0,i=>crumble(clamp(dp*4,.35,1.2),i*45*R()+10,.35+i*.8+R()*.5));
-  if(S.env===4&&dp>.02){const v=clamp(dp*7,.25,1.2);many(4,i=>clip(pick(['creak1','creak2']),v*.8,{at:i*.35*R(),d:i*18,late:0,r:.55+R()*.5}));many(5,()=>clip('crack',v,{at:.05+R()*1.8,d:R()*50,late:0,r:.8+R()*.7,off:R()*.5,len:1.3}));
+  if(S.env===4&&dp>.02){const v=clamp(dp*7,.25,1.2);many(5,i=>crackle_(v,i*10,.04+i*.3*R(),4));many(2,i=>clip('leaves',v*1.8,{at:.02+i*.7,d:5,late:0,r:.9+R()*.3,in:.08,len:3.2,off:R()*.2}));
     if(dp>.05)many(clamp(3+dp*18,3,8)|0,i=>fell(v,i*14*R()+6,.3+i*.55+R()*.5))}
-  if(dp>.04)many(3,i=>clip(S.env===3?'stepSnow':'stepDirt',clamp(dp*9,.3,1.4),{at:.1+i*.5,r:1.2+R()*.5,in:.1,len:3.5,off:R()*.3,hp:500,d:4,late:0}));
-  if(S.cam==='ground'&&dp>.06){OB.br=clamp(dp*5,.4,1.2);if(OB.dust>.004)many(3,i=>clip(pick(['cough1','cough2','cough3']),.45,{at:4.5+i*4+R()*2,len:1.4,pan:0,r:.95+R()*.1}))}
+  if(dp>.04&&S.env!==2)many(3,i=>clip(S.env===3?'stepSnow':'stepDirt',clamp(dp*9,.3,1.4),{at:.1+i*.5,r:1.2+R()*.5,in:.1,len:3.5,off:R()*.3,hp:500,d:4,late:0}));
+  if(S.cam==='ground'&&dp>.06){OB.br=clamp(dp*5,.4,1.2);if(OB.dust>.004&&S.env!==2)many(3,i=>clip(pick(['cough1','cough2','cough3']),.45,{at:4.5+i*4+R()*2,len:1.4,pan:0,r:.95+R()*.1}))}
 }
 for(const k of ['pointerdown','keydown'])addEventListener(k,audioInit); // browsers only allow sound after a click or key

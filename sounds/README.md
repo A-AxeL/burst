@@ -24,8 +24,7 @@ Every recording is CC0 1.0 (public domain). Most come by way of the ESC-50 colle
 | dogs1 | Dog barking at night (nice reflection).wav | rickyjezz | https://freesound.org/people/rickyjezz/sounds/122104/ |
 | dogs2 | Dog barking at night (nice reflection).wav | rickyjezz | https://freesound.org/people/rickyjezz/sounds/122104/ |
 | crows | ANML_M_Ext_Crows_Flock_Angry2.wav | conleec | https://freesound.org/people/conleec/sounds/173865/ |
-| siren1 | civildefense.wav | guitarguy1985 | https://freesound.org/people/guitarguy1985/sounds/54084/ |
-| siren | Whelen WPS-3016 Siren.mp3 | 2887679652 | https://freesound.org/people/2887679652/sounds/133989/ |
+| siren | 01052010 Tornado siren test.flac | thaighaudio | https://freesound.org/people/thaighaudio/sounds/121532/ |
 | breath | Frightened Breathing.aiff | nickrave | https://freesound.org/people/nickrave/sounds/112557/ |
 | cough1 | Male sick cough | tgfcoder | https://freesound.org/people/tgfcoder/sounds/146873/ |
 | cough2 | cough.wav | Sempoo | https://freesound.org/people/Sempoo/sounds/123896/ |
@@ -35,9 +34,15 @@ Every recording is CC0 1.0 (public domain). Most come by way of the ESC-50 colle
 | stepWood | footsteps woodland.wav | soundmary | https://freesound.org/people/soundmary/sounds/117630/ |
 | stepSnow | footsteps wet snow.wav | lwdickens | https://freesound.org/people/lwdickens/sounds/263501/ |
 | creak1 | kast_extreem_kraken.mp3 | stijnjobse | https://freesound.org/people/stijnjobse/sounds/103401/ |
-| creak2 | kast_extreem_kraken.mp3 | stijnjobse | https://freesound.org/people/stijnjobse/sounds/103401/ |
-| creak3 | Creaking pier | morosopher | https://freesound.org/people/morosopher/sounds/191497/ |
-| crack | kast_extreem_kraken.mp3 | stijnjobse | https://freesound.org/people/stijnjobse/sounds/103401/ |
+| snap1 | fire burning.mp3 | SoundCollectah | https://freesound.org/people/SoundCollectah/sounds/158476/ |
+| snap2 | fire burning.mp3 | SoundCollectah | https://freesound.org/people/SoundCollectah/sounds/158476/ |
+| snap3 | fire burning.mp3 | SoundCollectah | https://freesound.org/people/SoundCollectah/sounds/158476/ |
+| snap4 | Fire Crackling 01.mp3 | kingsrow | https://freesound.org/people/kingsrow/sounds/182369/ |
+| snap5 | fire burning.mp3 | SoundCollectah | https://freesound.org/people/SoundCollectah/sounds/158476/ |
+| snap6 | Burning Fire | Vurca | https://freesound.org/people/Vurca/sounds/189212/ |
+| snap7 | Fire Crackling 01.mp3 | kingsrow | https://freesound.org/people/kingsrow/sounds/182369/ |
+| snap8 | Fire Crackling 01.mp3 | kingsrow | https://freesound.org/people/kingsrow/sounds/182369/ |
+| leaves | Fotsteg i p\xe5 v\xe5ta l\xf6v.wav | Ryding | https://freesound.org/people/Ryding/sounds/94342/ |
 | tree1 | A Tree Falling Down.wav | ecfike | OpenSFX osfx_54, edited by Wuzzy |
 | tree2 | cutting_tree.wav | fkurz | OpenSFX osfx_55, edited by Wuzzy |
 | metal1 | Dumpster_Diving.wav | 1sticky8 | OpenSFX osfx_16, edited by Wuzzy |

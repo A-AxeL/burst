@@ -226,6 +226,14 @@ override PH:i32=0;
  let u=(p-dt*v-U.domO.xyz)/LO;var d=vec3f(0);
  if(all(u>=vec3f(0))&&all(u<=vec3f(1))){d=textureSampleLevel(td,smp,u,0.).xyz;}
  textureStore(o,id,vec4f(d+v*dt,0));}`;
+// the gas velocity kept for drawing: lets the renderer carry the cloud along between fluid steps
+W_SIM.vkeep=/*wgsl*/`
+@group(0) @binding(1) var smp:sampler;
+@group(0) @binding(2) var tv:texture_3d<f32>;
+@group(0) @binding(3) var o:texture_storage_3d<rgba16float,write>;
+@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
+ let N=U.sim.z*.5;if(any(vec3f(id)>=vec3f(N))){return;}
+ textureStore(o,id,vec4f(textureSampleLevel(tv,smp,(vec3f(id)+.5)/N,0.).xyz,0.));}`;
 W_SIM.occ=/*wgsl*/`
 @group(0) @binding(1) var smp:sampler;
 @group(0) @binding(2) var tv:texture_3d<f32>;
