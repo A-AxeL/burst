@@ -6,7 +6,7 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f};
 struct F{@location(0) c:vec4f,@builtin(frag_depth) z:f32};
 @vertex fn vs(@builtin(vertex_index) vi:u32)->V{let f=vi/6u;let k=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[vi%6u];let a=f/2u;let s=f32(f&1u)*2.-1.;
  var q=vec3f(s,k.y,-k.x*s);if(a==1u){q=vec3f(k.x*s,s,-k.y);}else if(a==2u){q=vec3f(k.x*s,k.y,s);}
- let P=U.bp.xyz+vec3f(0,U.bb.x,0)+q*U.bb.yzw;var O:V;O.q=U.vp*vec4f(P,1);O.p=P;return O;}
+ let P=U.bp.xyz+vec3f(0,U.bb.x,0)+q*U.bb.yzw;var O:V;O.q=bvp(P);O.p=P;return O;}
 fn bx(p:vec3f,b:vec3f)->f32{let q=abs(p)-b;return length(max(q,vec3f(0)))+min(max(q.x,max(q.y,q.z)),0.);}
 fn cy(p:vec3f,r:f32,h:f32)->f32{let d=vec2f(length(p.xz)-r,abs(p.y)-h);return min(max(d.x,d.y),0.)+length(max(d,vec2f(0)));}
 fn el(p:vec3f,r:vec3f)->f32{let k=length(p/r);return k*(k-1.)/length(p/(r*r));}
@@ -103,4 +103,4 @@ fn nrm(p:vec3f,e:f32)->vec3f{let k=vec2f(1,-1);return normalize(k.xyy*map(p+k.xy
   var gl=pow(sat(1.75-x*.75),3.)*.8;if(m==20.){gl=.85+.3*g;}
   // the first light comes through the joints of the case, then the whole case
   let cs=step(length(q),2.6)*U.bb.x*0.+step(length(q),select(1.6,4.6,i32(U.bm.x+.5)==3));let lk=sat(U.bm.w/.75);gl=select(gl,gl*lk*lk,U.bm.w<.75);let sm=smoothstep(.60,.74,vn3(q*7.)*.6+vn3(q*23.)*.4)+smoothstep(.045,.0,abs(fract(length(q.xz)*4.3)-.5))*.25;gl=max(gl,cs*(pow(lk,5.)*.9+sm*sat(lk*5.)*.10));c+=hot*gl;}
- let w=P;let z=U.vp*vec4f(w,1);O.z=z.z/z.w;O.c=vec4f(min(c,vec3f(3e4)),1);return O;}`;
+ let w=P;let z=bvp(w);O.z=z.z/z.w;O.c=vec4f(min(c,vec3f(3e4)),1);return O;}`;

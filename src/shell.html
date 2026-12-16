@@ -44,6 +44,8 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 #map-k{position:absolute;left:8px;bottom:6px;width:calc(100% - 16px);font-size:13px;text-shadow:0 0 3px #000,0 0 3px #000}#map-b{display:block;height:3px;background:#fff;margin-top:2px;box-shadow:0 0 3px #000}#map-w{position:absolute;right:8px;top:8px;width:30px;height:30px}
 .lg{display:grid;grid-template-columns:repeat(5,1fr);font-size:13px;font-variant-numeric:tabular-nums}.lg span::before{content:'';display:block;height:8px;margin-bottom:2px;background:var(--c)}.lg small{grid-column:1/-1;color:var(--dim);font-size:13px}
 .rd{display:grid;grid-template-columns:1fr auto;gap:5px 10px;margin:10px 0 0}.rd dt{color:var(--dim)}.rd dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.where{margin:-4px 0 10px}.where b{display:block;font-size:20px;line-height:1.15}.where span{color:var(--dim);font-variant-numeric:tabular-nums}
+#pin{position:fixed;left:0;top:0;pointer-events:none;will-change:transform}#pin i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border:2px solid var(--lamp);border-radius:50%;box-shadow:0 0 0 1px #0007,inset 0 0 0 1px #0007}#pin b{position:absolute;left:16px;top:-10px;white-space:nowrap;font-size:16px;font-weight:600;text-shadow:0 0 4px #000,0 0 2px #000}.globe #c{cursor:pointer}.bare #pin{display:none}.globe #hud>h3,.globe #hud>dl{display:none}.globe #hud .small h3{margin-top:0}
 /* readings */
 #hud{right:var(--gap);top:var(--gap);width:236px;padding:12px 14px 14px}#hud h3{margin:14px 0 0}#hud>h3{margin-top:0}#hud .rd{margin-top:6px}#hud dd small{display:block;font-size:13px;font-weight:500;color:var(--lamp)}
 /* transport */
@@ -60,6 +62,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 @media(prefers-reduced-motion:no-preference){#draw section.show{animation:in .16s ease-out}@keyframes in{from{opacity:0;transform:translateX(-8px)}}}
 </style></head><body>
 <canvas id="c"></canvas>
+<div id="pin" hidden><i></i><b></b></div>
 <nav id="rail" class="pl" aria-label="Sections">
 <button data-s="pre"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Scenes</button>
 <button data-s="wep"><svg viewBox="0 0 24 24"><path d="M12 21c3.4 0 5-4 5-8.500S15 6 12 3C9 6 7 8 7 12.500S8.600 21 12 21zM7.500 16 5 19v2h14v-2l-2.500-3"/></svg>Build</button>
@@ -106,6 +109,10 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div class="eq"><div class="sum"><span><b id="q-a"></b><small id="q-a2"></small></span><i>×</i><span><b id="q-b"></b><small>times as strong as TNT</small></span></div>
 <b id="o-eq" class="big"></b><p id="o-eq2"></p><p id="o-eq3" class="note"></p></div></section>
 <section id="s-plc"><h2>Place</h2>
+<div class="where"><b id="w-n"></b><span id="w-l"></span></div>
+<button id="w-g" style="width:100%">Pick a spot on the globe</button>
+<div class="ctl"><span>Go to a city</span><input type="text" class="val" id="w-q" list="w-c" placeholder="Type a name" autocomplete="off" aria-label="Go to a city"><datalist id="w-c"></datalist></div>
+<h3>Ground</h3>
 <div class="seg"><button data-k="env" data-v="0">Desert</button><button data-k="env" data-v="1">City</button><button data-k="env" data-v="2">Ocean</button><button data-k="env" data-v="3">Snow</button><button data-k="env" data-v="4">Forest</button></div>
 <div class="ctl"><span>Time of day</span><div class="num"><button data-n="tod" data-d="-1" aria-label="Time of day: less">−</button><input type="text" class="val" id="o-tod" autocomplete="off" aria-label="Time of day"><button data-n="tod" data-d="1" aria-label="Time of day: more">+</button></div><input type="range" id="tod" min="0" max="24" step="any" aria-label="Time of day"></div>
 <h3>Clouds</h3>
@@ -125,7 +132,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <p class="note" id="o-shel"></p>
 <div class="seg" style="margin-top:12px"><button data-k="paint" data-v="true">Paint the ground</button><button data-k="geiger" data-v="true">Geiger counter</button></div></section>
 <section id="s-view"><h2>View</h2>
-<div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="bomb2">Bomb</button></div>
+<div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button data-k="cam" data-v="planet">Planet</button><button id="bomb2">Bomb</button></div>
 <p class="note" id="help"></p>
 <div class="ctl"><span>Distance</span><div class="num"><button data-n="dist" data-d="-1" aria-label="Distance: less">−</button><input type="text" class="val" id="o-dist" autocomplete="off" aria-label="Distance"><button data-n="dist" data-d="1" aria-label="Distance: more">+</button></div><input type="range" id="dist" min="-2" max="3" step="any" aria-label="Distance"></div>
 <div class="ctl"><span>Field of view</span><div class="num"><button data-n="fov" data-d="-1" aria-label="Field of view: less">−</button><input type="text" class="val" id="o-fov" autocomplete="off" aria-label="Field of view"><button data-n="fov" data-d="1" aria-label="Field of view: more">+</button></div><input type="range" id="fov" min="4" max="100" step="any" aria-label="Field of view"></div>
@@ -136,7 +143,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <h3>Extras</h3>
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
-<dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3 4</dt><dd>Orbit, ground, fly, bomb</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
+<dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3 4 5</dt><dd>Orbit, ground, fly, bomb, planet</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
 <p class="note">Burst v__VERSION__, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
@@ -146,6 +153,6 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div><button id="pause" class="ic" aria-label="Pause"><svg viewBox="0 0 20 20"><path id="pp" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button><button id="step" class="ic" aria-label="Single step"><svg viewBox="0 0 20 20"><path d="M3 3l9 7-9 7zM13 3h3.500v14H13z"/></svg></button><button id="rst" class="ic" aria-label="Reset"><svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 1-6.700 5h2.500A4.700 4.700 0 1 0 10 5.300V8L5 4.200 10 .5z"/></svg></button></div>
 <div id="clk"><span id="h-t">0.00 s</span></div>
 <div class="sp"><button id="slow" aria-label="Slower">−</button><input type="text" class="val" id="o-spd" autocomplete="off" aria-label="Speed of time"><button id="fast" aria-label="Faster">+</button><button id="auto" data-k="speed" data-v="auto">Auto</button><input type="range" id="spd" min="-6" max="5" step="any" aria-label="Speed of time"></div>
-<div class="cm"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="center">Follow</button><button id="bomb">Bomb</button></div></div>
+<div class="cm"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button data-k="cam" data-v="planet">Planet</button><button id="center">Follow</button><button id="bomb">Bomb</button></div></div>
 <div id="load">Compiling shaders<b><i></i></b></div><div id="fail" hidden></div>
 <script>

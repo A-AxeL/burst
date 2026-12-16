@@ -14,7 +14,7 @@ const HOBT={};function bestHob(psi){if(HOBT[psi])return HOBT[psi];const s=Math.c
 // a fireball wider than the thick part of the air is not held in: the part above the weather bursts out into space and takes its share of the
 // blast with it. Nothing this size was ever tested, so this is an estimate. 1 = all of it stays
 const held=(W,h)=>h<2e4?(1+2.6*W/1e6)**-.5:1;
-// how far away the curve of the earth still lets light from a height y be seen. The maps are flat, real places are not
+// how far away the curve of the earth still lets light from a height y be seen.
 const horizon=y=>3570*Math.sqrt(Math.max(y,1));
 // the shaking, as an earthquake magnitude. Buried shots couple best, airbursts hardly at all
 const quake=D=>4.45+.75*Math.log10(D.W*(D.type>1?1:D.type?.004+.02*D.couple:.0015*Math.exp(-D.h/9000)));
@@ -83,11 +83,12 @@ const bombAt=k=>k===10||k===11||k===14||k>15&&k<20||k===22?[0,0,0]:k===20?[0,Mat
 // the newer models come in any size
 const bombBox=k=>{const B=BOMB[k],s=modelS(k);return s===1?B:{b:B.b.map(x=>x*s),v:B.v*s,up:(B.up||0)*s}};
 const QUAL={Low:{N:96,v:.4,st:150},Medium:{N:128,v:.5,st:210},High:{N:160,v:.5,st:290},Ultra:{N:224,v:.66,st:400}};
-const S={W:21,h:30,env:0,tod:7.6,rh:.35,wind:6,num:1,spread:3000,speed:'auto',paused:false,follow:true,fly:1,cam:'orbit',dist:9,rings:false,sound:true,q:'High',rs:1,ev:0,
+const S={W:21,h:30,env:0,lat:33.677,lon:-106.475,tod:7.6,rh:.35,wind:6,num:1,spread:3000,speed:'auto',paused:false,follow:true,fly:1,cam:'orbit',dist:9,rings:false,sound:true,q:'High',rs:1,ev:0,
  dets:[],queue:[],t:0,cirrus:.35};
-const FOV={orbit:46,ground:68,fly:60};
+const FOV={orbit:46,ground:68,fly:60,planet:38};
+const away=()=>S.cam==='orbit'||S.cam==='planet';
 // yaw/pitch/zoom/pan drive orbit, fy/fp drive ground and fly; g* are the goals the view eases toward
-const cam={yaw:.6,pitch:.07,zoom:1,pan:[0,0,0],gyaw:.6,gpitch:.07,gzoom:1,gpan:[0,0,0],fy:0,fp:0,gfy:0,gfp:0,aim:true,p:[0,50,9000],vel:[0,0,0],gp:[0,0],bz:1,gbz:1,nr:.5,fov:46,scale:9000,ty:800,tx:0,tz:0,shake:0,bl:0,bp:[0,0,0],bf:[0,0,1]};
+const cam={yaw:.6,pitch:.07,zoom:1,pan:[0,0,0],gyaw:.6,gpitch:.07,gzoom:1,gpan:[0,0,0],fy:0,fp:0,gfy:0,gfp:0,aim:true,p:[0,50,9000],vel:[0,0,0],gp:[0,0],bz:1,gbz:1,nr:.5,fov:46,scale:9000,ty:800,tx:0,tz:0,shake:0,bl:0,bd:.7,bp:[0,0,0],bf:[0,0,1],br:null,pl:{la:20,lo:0,alt:1.4e7,gla:20,glo:0,galt:1.4e7}};
 try{const s=JSON.parse(localStorage.getItem('burst')||'{}');if(QUAL[s.q])S.q=s.q;if(s.rs)S.rs=clamp(+s.rs,.4,1)}catch{}
 const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const save=()=>{try{localStorage.setItem('burst',JSON.stringify({q:S.q,rs:S.rs}))}catch{}};
@@ -95,7 +96,7 @@ const save=()=>{try{localStorage.setItem('burst',JSON.stringify({q:S.q,rs:S.rs})
 /* ---------- gpu ---------- */
 let dev,ctx,fmt,G={},N=160,cv=$('#c');
 const DF=32; // numbers per burst in the uniforms
-const ubuf=new Float32Array(4*(33+MAXD*DF/4+25));
+const ubuf=new Float32Array(4*(33+MAXD*DF/4+37));
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
 function mod(code,label){return dev.createShaderModule({code:W_COMMON+code,label});}
@@ -133,17 +134,17 @@ async function initGPU(){
   for(const k of ['part'])add(k,cp(W_N[k],k));
   const rp=(n,code,format,depth,o={})=>{const m=mod(code,n);add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:o.k},fragment:{module:m,entryPoint:'fs',constants:o.kf,targets:[{format,...(o.blend?{blend:o.blend}:{})}]},primitive:{topology:'triangle-list',cullMode:o.cull||'none'},
     ...(depth?{depthStencil:{format:'depth32float',depthWriteEnabled:depth===2,depthCompare:depth===2?'greater':'always'},multisample:{count:4,alphaToCoverageEnabled:!!o.a2c}}:{})}))};
-  const H='rgba16float';rp('sky',W_R.sky,H,1);rp('ter',W_R.ter,H,2);rp('bld',W_R.bld,H,2);rp('ship',W_N.ship,H,2);
+  const H='rgba16float';rp('sky',W_R.sky,H,1);rp('ter',W_R.ter,H,2);rp('bld',W_R.bld,H,2);rp('globe',W_R.globe,H,2);rp('shard',W_R.shard,H,2);rp('ship',W_N.ship,H,2);
   rp('tree0',W_N.tree,H,2,{a2c:1,k:{LOD:0}});rp('tree1',W_N.tree,H,2,{a2c:1,k:{LOD:1}});rp('grass',W_N.grass,H,2,{a2c:1});rp('prop',W_N.prop,H,2,{k:{HI:0}});rp('car',W_N.prop,H,2,{k:{HI:1}});for(const i of[0,1,2])rp('rub'+i,W_N.rub,H,2,{k:{MODE:i}});
   // the same geometry seen from the light
   const sp=(n,code,k,fe)=>{const m=mod(code,n);add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:k},...(fe?{fragment:{module:m,entryPoint:fe,targets:[]}}:{}),primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}}))};
   sp('sbld',W_R.bld);sp('sprop',W_N.prop,{HI:0});sp('scar',W_N.prop,{HI:1});sp('srub0',W_N.rub,{MODE:0});sp('srub1',W_N.rub,{MODE:1});sp('stree',W_N.tree,{LOD:1,SH:1},'fsd');
   const PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};
   rp('psprite',W_N.psprite,H,0,{blend:PM});for(const i of[0,1])rp('flame'+i,W_N.flame,H,0,{blend:PM,k:{MODE:i}});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,2);rp('plume',W_N.plume,H,0,{blend:PM});
-  rp('bomb',W_N.bomb,H,2);rp('spark',W_N.spark,H,0,{blend:PM});rp('trail',W_N.trail,H,0,{blend:PM});G.inB=dev.createBuffer({size:MAXD*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});rp('fall',W_N.fall,H,0,{blend:PM});rp('puff',W_N.puff,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
+  rp('bomb',W_N.bomb,H,2);rp('spark',W_N.spark,H,0,{blend:PM});rp('core',W_R.core,H,0,{blend:PM});rp('trail',W_N.trail,H,0,{blend:PM});G.inB=dev.createBuffer({size:MAXD*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});rp('fall',W_N.fall,H,0,{blend:PM});rp('puff',W_N.puff,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
   rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);
   let d=0;jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));
-  await Promise.all(jobs);G.P=P;
+  jobs.push(loadEarth());await Promise.all(jobs);G.P=P;
   G.skyT=dev.createTexture({size:[192,192],format:H,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING}).createView();
   const nt=tex3(128,'rgba8unorm');G.nz=nt.createView();
   const e=dev.createCommandEncoder();const c=e.beginComputePass();run(c,P.noise,{0:G.U,1:G.nz},32,32,32);c.end();dev.queue.submit([e.finish()]);
@@ -237,9 +238,10 @@ const SKY={clear:[0,0,0,0,0],thin:[0,0,0,0,.35],heaps:[.45,2300,1200,1,.2],deck:
 const skyNow=()=>{const s=SKY[S.cloud]||SKY.thin;return[s[0],s[1]*mix(1.35,.6,S.rh),s[2],s[3],s[4]]};
 const gloom=()=>{const s=skyNow();return s[3]>1?sstep(s[1]+s[2],s[1]+s[2]*.3,last.c?.p[1]??0)*.95:0};
 function sunState(){
-  const td=todNow(),el=Math.sin((td-6)/12*Math.PI)*1.02,az=(td%24-12)/12*Math.PI*.9+.9,night=el<-.13;
+  // the real sun for this latitude on a day in March: up in the east at six, highest toward the equator at noon
+  const H0=(todNow()-12)*Math.PI/12,ph=S.lat*RAD,T=[-Math.sin(H0),Math.cos(ph)*Math.cos(H0),Math.sin(ph)*Math.cos(H0)],el=T[1],night=el<-.13,tl=Math.hypot(T[0],T[2])||1;
   let e=Math.asin(clamp(el,-1,1));if(night)e=.62;
-  const a=night?2.2:az,d=[Math.cos(e)*Math.sin(a),Math.sin(e),Math.cos(e)*Math.cos(a)],E=night?.011:10;
+  const d=night?[-T[0]/tl*Math.cos(e),Math.sin(e),-T[2]/tl*Math.cos(e)]:T,E=night?.011:10; // at night a moon stands opposite the sun
   const tr=h=>{const Re=6360e3,p=[0,Re+h,0],b=p[1]*d[1],disc=b*b-(p[1]**2-(6460e3)**2),L=-b+Math.sqrt(disc);const g=b*b-(p[1]**2-(Re-4000)**2);if(g>0&&-b-Math.sqrt(g)>0)return[0,0,0];
     let r=0,m=0,o=0;for(let i=0;i<24;i++){const t=L*((i+.5)/24)**2,ds=L*(((i+1)/24)**2-(i/24)**2),y=Math.hypot(d[0]*t,p[1]+d[1]*t,d[2]*t)-Re;r+=Math.exp(-Math.max(y,0)/8000)*ds;m+=Math.exp(-Math.max(y,0)/1300)*ds;o+=Math.max(0,1-Math.abs(y-25e3)/15e3)*ds}
     const M=4.6e-6*(1+3*S.rh*S.rh)*m;return[5.8e-6*r+.65e-6*o,13.5e-6*r+1.88e-6*o,33.1e-6*r+.085e-6*o].map(x=>Math.exp(-x-M))};
@@ -250,7 +252,7 @@ function sunState(){
   const gl=gloom();if(gl){const g=(S.cloud==='rain'?.045:.085)*E*Math.max(d[1],.05)*(c0[0]+c0[1]+c0[2])/3+al*.15;am.forEach((x,i)=>am[i]=mix(x,g*[.97,1,1.05][i],gl))}
   // the biggest bombs throw so much soot and dust so high that the day itself goes dim for months
   {const D=S.dets[0],v=D?sstep(5e4,1e6,S.dets.reduce((m,D)=>m+D.W,0))*.55*sstep(500,9000,eT()):0;if(v){c0.forEach((x,i)=>c0[i]=x*(1-v*[.75,.95,1.1][i]));c1.forEach((x,i)=>c1[i]=x*(1-v*[.75,.95,1.1][i]));am.forEach((x,i)=>am[i]=x*(1-v*.7))}}
-  return{d,E,night,c0:c0.map((x,i)=>x*E*tint[i]),c1:c1.map((x,i)=>x*E*tint[i]),am};}
+  return{d,T,E,night,c0:c0.map((x,i)=>x*E*tint[i]),c1:c1.map((x,i)=>x*E*tint[i]),am};}
 
 /* ---------- simulation ---------- */
 const dom={x:0,z:0,y:0,L:2000,ox:0,oz:0,oy:0,oL:2000};
@@ -277,7 +279,7 @@ function launch(x,z,wait=0){const X=S.fx||{},q=(t,x,z,W,h)=>S.queue.push({t:S.t+
 function pump(){while(S.queue.length&&S.queue[0].t<=S.t+1e-6){const q=S.queue.shift();drop(q.x,q.z,q.W,q.h,q.X)}}
 // the clock for rain, ash, grass and sparkle: real time, but it stops with the pause button and slows down with slow motion
 let clk=0;
-function speedNow(){if(S.speed!=='auto')return+S.speed;const D=S.dets[0];if(!D)return INC.length?Math.max(1,(INC[0].T||3.4)/6):1;if(S.bomb)return 1.5e-8+S.t*.85;if(S.cam!=='orbit'&&OB.need>0)return 1;if(late())return clamp(26+(eT()-LATE)/22,26,3000);const k=Math.sqrt(D.Rf/300),t=S.cam==='orbit'?S.dets[S.dets.length-1].t:Math.max(OB.after,0)+2;return clamp(.35+t/(5.5*Math.max(k,.5)**.6),.35,26*Math.max(k,.35))}
+function speedNow(){if(S.speed!=='auto')return+S.speed;const D=S.dets[0];if(!D)return INC.length?Math.max(1,(INC[0].T||3.4)/6):1;if(S.bomb)return 1.5e-8+S.t*.85;if(!away()&&OB.need>0)return 1;if(broken())return clamp(45+D.t*.35,45,900);if(late())return clamp(26+(eT()-LATE)/22,26,3000);const k=Math.sqrt(D.Rf/300),t=away()?S.dets[S.dets.length-1].t:Math.max(OB.after,0)+2;return clamp(.35+t/(5.5*Math.max(k,.5)**.6),.35,26*Math.max(k,.35))}
 // no mushroom cloud outgrows this in its first ten minutes. Without a limit the box and the faint dust in it could feed each other
 const boxMax=()=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,W=0;for(const D of S.dets){if(D.t>LATE*1.5)continue;x0=Math.min(x0,D.x);x1=Math.max(x1,D.x);z0=Math.min(z0,D.z);z1=Math.max(z1,D.z);W=Math.max(W,D.W)}return 68e3*(Math.max(W,.001)/1000)**.27+Math.max(x1-x0,z1-z0,0)*1.2+Math.max(0,...S.dets.map(D=>D.h>2e4?D.h+6*D.Rf:0))};
 function domStep(dt){
@@ -302,7 +304,7 @@ function simStep(dt){tick(dt);flush();begin(debt);flush()}
 const LT={x:0,z:0,age:0,px:0,pz:0},ltReset=()=>Object.assign(LT,{x:0,z:0,age:0,px:0,pz:0});
 const ltC=()=>{const s=FO.wv;FO.wv=[LT.x,LT.z];const c=windY(Math.max(top*.8,300));FO.wv=s;return c};
 const eT=()=>S.t-S.ep,late=()=>eT()>LATE;S.ep=0;
-function advance(dt){tick(dt);if(!S.dets.length)return;{const D=S.dets[0];if(S.dets.length<2&&D.type<2&&!D.chem&&D.t<D.ts*.3){debt=0;top=D.h+D.Rf*ballF(D);return}} // in the first instants only the ball of light grows, nothing flows yet
+function advance(dt){tick(dt);if(!S.dets.length)return;if(broken()){flush();debt=0;solved=S.t;fire.I=0;fire.to=null;return}{const D=S.dets[0];if(S.dets.length<2&&D.type<2&&!D.chem&&D.t<D.ts*.3){debt=0;top=D.h+D.Rf*ballF(D);return}} // in the first instants only the ball of light grows, nothing flows yet
 
   if(late()){flush();debt=0;solved=S.t;fire.to=null;fire.I*=Math.exp(-dt/60);if(fire.I<1)fire.I=0;return}
   const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
@@ -350,7 +352,7 @@ function slice(){
 // t: seconds since the shock passed the camera, w: wind vector, q: heat dose cal/cm2, qr: its rate, need: seconds of real time still owed
 const OB={w:[0,0,0],t:-1,dp:0,q:0,qr:0,dust:0,shim:0,conc:0,dtP:0,rs:1,need:0,after:0,kd:0,kv:[0,0],eta:-1,seis:0,wind:0,lastT:0,o:[0,1]};
 function resetObs(){Object.assign(OB,{w:[0,0,0],t:-1,dp:0,q:0,qr:0,dust:0,shim:0,conc:0,rs:1,need:0,after:0,kd:0,kv:[0,0],eta:-1,seis:0,wind:0,lastT:0})}
-const near=()=>S.cam!=='orbit'&&last.c&&last.c.p[1]-groundY(last.c.p[0],last.c.p[2])<260;
+const near=()=>!away()&&last.c&&last.c.p[1]-groundY(last.c.p[0],last.c.p[2])<260;
 const bwind=(dp,t,W)=>{if(t<0)return 0;const u=243*dp/Math.sqrt(1+.857*dp),td=.45*Math.cbrt(Math.max(W,.001))*(dp+.01)**-.2,x=t/td;return x<1?u*(1-x)*Math.exp(-.8*x):x<4.5?-.24*u*Math.sin(Math.PI*(x-1)/3.5):0};
 function observe(p,dt){
   const was=OB.t;OB.w=[0,0,0];OB.t=-1;OB.dp=0;OB.q=0;OB.qr=0;OB.dust=0;OB.eta=1e9;OB.seis=0;let last_=-1;
@@ -368,7 +370,7 @@ function observe(p,dt){
   const ds=Math.max(S.t-OB.lastT,0);OB.nP=clamp(Math.ceil(ds/.05),1,6);OB.dtP=Math.min(ds/OB.nP,.05);OB.lastT=S.t;if(!S.dets.length){OB.nP=1;OB.dtP=Math.min(dt,.04)}
   OB.conc*=Math.exp(-dt*.32);OB.kd=Math.max(0,OB.kd-dt);
   for(const D of S.dets)if(!D.felt){const d=Math.hypot(p[0]-D.x,p[1]-D.h,p[2]-D.z);if(D.t>=tabAt(D.T,d,0)){D.felt=true;const dp=tabAt(D.T,d,1),o=[(p[0]-D.x)/d,(p[2]-D.z)/d];
-    cam.shake=Math.min(1.6,cam.shake+dp*6+.03);if(S.cam!=='orbit'&&!CALM){OB.conc=Math.max(OB.conc,sstep(.06,.55,dp));if(dp>.10&&S.cam==='ground'){OB.kd=Math.min(2+dp*9,6.5);OB.kt=OB.kd}OB.kv=[o[0]*Math.min(dp*38,24),o[1]*Math.min(dp*38,24)]}
+    cam.shake=Math.min(1.6,cam.shake+dp*6+.03);if(!away()&&!CALM){OB.conc=Math.max(OB.conc,sstep(.06,.55,dp));if(dp>.10&&S.cam==='ground'){OB.kd=Math.min(2+dp*9,6.5);OB.kt=OB.kd}OB.kv=[o[0]*Math.min(dp*38,24),o[1]*Math.min(dp*38,24)]}
     hit(dp,d,D.W)}}
 }
 /* ---------- uniforms ---------- */
@@ -395,7 +397,7 @@ function writeU(dt,to=G.U){
   {const q=!S.dets.length&&INC.length?incHead(INC[0]):null;q?set(24,q.p,q.I):set(24,fire.p,fire.I)}
   const mR=S.dets.reduce((m,D)=>Math.max(m,D.Rf),1),vm=S.dets.reduce((m,D)=>Math.max(m,4.5*Math.sqrt(9.8*D.Rf)+20,D.type>1?D.V*1.8:0),20);
   let ref=0;S.dets.forEach(D=>{const dp=tabAt(D.T,frontR(D.T,D.t),1);ref=Math.max(ref,clamp(dp*3,0,1)*(D.type<2?1:.5)*(D.chem?.5:1))});
-  const K=window.__K??150;u.set([S.ev-(S.bomb&&S.dets.length?2.6*sstep(.03,.005,S.t):0),last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, 11500,(S.dets.some(D=>D.type>1||D.Rf>2e4)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR),S.rings?1:0, (S.dets.length&&S.dets.every(D=>D.type===2)?0:window.__MO??1e-4)*clamp((Math.max(S.dets.reduce((m,D)=>Math.max(m,D.W),0),.01)/25)**-.83,.012,1.1)*Math.exp(-((eT()/330)**2)),fire.r,farK(),0, ...OB.w,OB.t, OB.dp,OB.qr,OB.q,OB.dust, near()?1:0,OB.shim,OB.conc,OB.dtP, OB.rs,groundY(c.p[0],c.p[2]),Math.exp(-(last.dtR||.016)/6.5),S.cam==='orbit'?0:1],100);
+  const K=window.__K??150;u.set([S.ev-(S.bomb&&S.dets.length?2.6*sstep(.03,.005,S.t):0),last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, 11500,(S.dets.some(D=>D.type>1||D.Rf>2e4)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR),S.rings?1:0, (S.dets.length&&S.dets.every(D=>D.type===2)?0:window.__MO??1e-4)*clamp((Math.max(S.dets.reduce((m,D)=>Math.max(m,D.W),0),.01)/25)**-.83,.012,1.1)*Math.exp(-((eT()/330)**2)),fire.r,farK(),0, ...OB.w,OB.t, OB.dp,OB.qr,OB.q,OB.dust, near()?1:0,OB.shim,OB.conc,OB.dtP, OB.rs,groundY(c.p[0],c.p[2]),Math.exp(-(last.dtR||.016)/6.5),away()?0:1],100);
   for(let i=0;i<MAXD;i++){const D=S.dets[i],o=132+i*DF;if(!D){u.fill(0,o,o+DF);u[o+3]=-1;continue}
     const tau=D.t/D.tmax,t2=tau*tau,P=D.type<2&&tau<60?D.Pmax*(2*t2/(1+t2*t2)+.5*Math.exp(-((tau/.04)**2)))*Math.exp(-Math.max(0,tau-1.2)/2.6):0,f=ballF(D),Rs=frontR(D.T,D.t),dp=tabAt(D.T,Rs,1);
     const wl=D.type===2?0:D.h<20000?clamp((S.rh-.30)/.5,0,1)*sstep(.75,.35,dp)*sstep(.085,.17,dp):0;
@@ -412,6 +414,10 @@ function writeU(dt,to=G.U){
       u.set([1,sp,Math.exp(-((LT.age/7500)**1.6)),Math.min(LT.age/10000,1), LT.x,LT.z,...c, p[0],Math.max(b.y0-dom.L/N*8,0),p[1],Math.max(eT()-LATE-LT.age,0), q[0],b.y1+dom.L/N*8,q[1],0],o+20)}else u.set([0,1,1,0, 0,0,0,0, S.dets.length===1&&D&&D.type<2&&D.t>D.ts*1.5?Math.min(Math.max(CV[2],0)*.78,1.1*Math.sqrt(9.8*D.Rf)*Math.exp(-D.t/(12*Math.sqrt(D.Rf/9.8)))):0,CV[2],lastRed?Math.min(lastRed.x1-lastRed.x0,lastRed.z1-lastRed.z0)*.5:0,0, 0,0,0,eddyK(dt)],o+20)}
   {const k=bombKind(),B=bombBox(k),q=bombAt(k),D=S.dets[0],R_=D&&D.type<2?D.Rf*ballF(D):0,o=132+MAXD*DF+88,sp=D&&k===0?sstep(2e-5,8e-5,D.t)*sstep(6e-3,2.5e-3,D.t):0,g=sp?R_*2.2:0;
     u.set([k,k===20?['ice','stone','iron'].indexOf(S.asM):Math.abs(S.h),modelS(k),R_, g?Math.min(B.b[0],0):B.b[0],Math.max(B.b[1],g),Math.max(B.b[2],g),Math.max(B.b[3],g), ...q,D?1+(sp?.5+.5*sp:0):0],o)}
+  {const o=132+MAXD*DF+100,A=axes(S.lat,S.lon),y=Math.max(c.p[1],1.5),q=c.q,L=late()&&lastRed,k=132+MAXD*DF+80,B=L?boxE([u[k],u[k+1],u[k+2]],[u[k+4],u[k+5],u[k+6]]):boxE([dom.x-dom.L/2,dom.y,dom.z-dom.L/2],[dom.x+dom.L/2,dom.y+dom.L,dom.z+dom.L/2]),w=worldFx();
+    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],hillA(), ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, ...w.gy],o);
+    // the rows above are the axes one by one, the shader wants them as columns
+    for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*DF+51]=late()?0:Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
 // light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
 const SHL=[0,0,0];
@@ -430,10 +436,10 @@ function shadowCams(u,sd){
 // CPU copy of the terrain shader, so the camera stays above ground
 const fr=x=>x-Math.floor(x),hh=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1031),c=a;const d=a*(b+33.33)+b*(c+33.33)+c*(a+33.33);a+=d;b+=d;c+=d;return fr((a+b)*c)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=x-i,g=y-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return mix(mix(hh(i,j),hh(i+1,j),f),mix(hh(i,j+1),hh(i+1,j+1),f),g)};
-function groundY(x,z){const r=Math.hypot(x,z);if(S.env===2)return 0;const R0=(S.env===1?34000:26000)*farK(),A=[2300,1300,0,2900,900][S.env];
+function groundY(x,z){const r=Math.hypot(x,z);if(S.env===2)return 0;const R0=(S.env===1?34000:26000)*farK(),A=hillA();
   const oct=(x,y,n,f)=>{for(let i=0;i<n;i++){f(x,y);[x,y]=[1.6*x-1.2*y,1.2*x+1.6*y]}};
   const m=sstep(R0,R0*2.2,r*(.8+.45*vn(x/21000+3,z/21000+3)));let h=0;
-  if(m>0){let p=x/17000+5,q=z/17000+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=1-Math.abs(vn(p,q)*2-1);s+=a*n*n*w;w=clamp(n*n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}h=(m*A*s*1.25+m*130)*sstep(7e5,2.5e5,r)}
+  if(m>0){let p=x/17000+5,q=z/17000+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=1-Math.abs(vn(p,q)*2-1);s+=a*n*n*w;w=clamp(n*n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}h=(m*A*s*1.25+m*130)*sstep(7e5,2.5e5,r);if(EARTH.ok){const q=toLL(x,z);h*=1-sstep(.35,.65,mapAt(EARTH.w,q[0],q[1])/255)}}
   else if(S.env!==1&&r>1500){let p=x/1800,q=z/1800,a=.5,s=0;for(let i=0;i<4;i++){s+=a*vn(p,q);a*=.5;[p,q]=[1.6*p-1.2*q+9.1,1.2*p+1.6*q+9.1]}h=sstep(1500,9000,r)*22*(s-.5)}
   return h;}
 const dirOf=(y,p)=>[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -441,36 +447,41 @@ const eyeH=()=>[1.75,1.75,6,1.75,1.75][S.env];
 // on foot: stand in the road facing ground zero
 const spot=a=>{let d=S.dist*1000;if(S.env===1||S.env===4){if(S.env===1){const k=Math.round(a/(Math.PI/2))*Math.PI/2;for(let i=0;i<12;i++){const x=Math.sin(k)*d,z=Math.cos(k)*d;if(Math.abs(riverD(x,z))>140&&!parkAt(x+20,z+20)&&!parkAt(x-20,z-20)&&boulD(x,z)>30)break;d+=60}}const q=S.env===4?(Math.cos(a)>=0?0:Math.PI):Math.round(a/(Math.PI/2))*Math.PI/2,o=S.env===1?2.6:.6;return[Math.sin(q)*d+Math.cos(q)*o,Math.cos(q)*d-Math.sin(q)*o]}return[Math.sin(a)*d,Math.cos(a)*d]};
 function setCam(m){ // keep the current viewpoint where the new mode allows it, ease the rest
-  S.bomb=false;if(last.c){cam.bl=1;cam.bp=last.c.p.slice();cam.bf=last.c.f.slice()}
+  S.bomb=false;const pl=m==='planet'||S.cam==='planet';if(last.c){cam.bl=1;cam.bd=pl?1.8:.7;cam.bp=last.c.p.slice();cam.bf=last.c.f.slice();cam.br=V.norm(last.c.r)}
   const p=cam.p,f=last.c?.f||[0,0,-1],was=S.cam;S.cam=m;cam.vel=[0,0,0];
   if(m==='fly'){cam.gfy=cam.fy=Math.atan2(f[0],f[2]);cam.gfp=cam.fp=Math.asin(clamp(f[1],-1,1));cam.aim=false}
   if(m==='ground'){const a=was==='orbit'?cam.yaw:Math.atan2(p[0],p[2]);cam.gp=spot(a);cam.aim=true}
-  if(m==='orbit'){const d=[p[0]-cam.tx,p[1]-cam.ty*.35-8,p[2]-cam.tz];cam.gyaw=cam.yaw=Math.atan2(d[0],d[2]);cam.gpitch=cam.pitch=clamp(Math.asin(clamp(d[1]/(V.len(d)||1),-1,1)),-.02,1.5);cam.gzoom=cam.zoom=1;cam.gpan=[0,0,0];cam.pan=[0,0,0];S.follow=true}
+  if(m==='planet'){if(was!=='planet'){const a=Math.max(last.c?.p[1]||0,S.dets.length?Math.max(...S.dets.map(D=>D.Rf*5),top*4,0):0);Object.assign(cam.pl,{la:S.lat,lo:S.lon,gla:S.lat,glo:S.lon,alt:Math.max(a,1.1e7)});cam.pl.galt=cam.pl.alt}}
+  if(m==='orbit'&&was==='planet'){Object.assign(cam,{gyaw:cam.yaw,gpitch:cam.pitch,gzoom:1,zoom:1,gpan:[0,0,0],pan:[0,0,0]});S.follow=true}
+  else if(m==='orbit'){const d=[p[0]-cam.tx,p[1]-cam.ty*.35-8,p[2]-cam.tz];cam.gyaw=cam.yaw=Math.atan2(d[0],d[2]);cam.gpitch=cam.pitch=clamp(Math.asin(clamp(d[1]/(V.len(d)||1),-1,1)),-.02,1.5);cam.gzoom=cam.zoom=1;cam.gpan=[0,0,0];cam.pan=[0,0,0];S.follow=true}
 }
 function recenter(){if(S.cam==='orbit'){cam.gzoom=1;cam.gpan=[0,0,0];S.follow=true}else cam.aim=true;}
 function camera(dt){
   const D=S.dets[0],b=lastRed,ez=r=>1-Math.exp(-dt*r),k=ez(1.2),e=ez(14);
   if(S.follow||!D){
     let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);if(S.cam==='orbit'&&D&&b&&late())want=Math.min(want+Math.hypot(...ltC())*1.9,Math.max(480e3,want));
+    if(broken())want=4.2*RE+Math.min(D.t*2500*Math.sqrt(D.W/BREAK),2e8);
     cam.scale+=(want-cam.scale)*k;
-    const ty=D?Math.max(b?b.y1*.46:0,Math.max(D.h,0)*.8):Math.max(S.h,0)*.6+S.dist*35;cam.ty+=(ty-cam.ty)*k;
+    const ty=broken()?-RE*.8:D?Math.max(b?b.y1*.46:0,Math.max(D.h,0)*.8):Math.max(S.h,0)*.6+S.dist*35;cam.ty+=(ty-cam.ty)*k;
     if(b&&late()){const c=ltC(),q=.5*Math.exp(-((LT.age/25000)**6));cam.tx+=(dom.x+c[0]*q-cam.tx)*k;cam.tz+=(dom.z+c[1]*q-cam.tz)*k}else if(b){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}}
   const ax=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0),az=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),ay=(K.KeyE?1:0)-(K.KeyQ?1:0),fast=K.ShiftLeft||K.ShiftRight?5:K.ControlLeft?.2:1;
-  let p,f;
+  let p,f,rr=null;
   if(S.bomb){ // close to the bomb, then backing away at the pace of the fireball
     const k=bombKind(),B=bombBox(k),q=bombAt(k),R_=D&&D.type<2?D.Rf*ballF(D):0;cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.bz+=(cam.gbz-cam.bz)*ez(9);
     const d=Math.max(B.v*cam.bz,R_*3.3*Math.min(cam.bz,1.6)),cp=Math.cos(cam.pitch),tg=[q[0],q[1]+(B.up||0)*sstep(1.2,.3,R_/B.v),q[2]];
     p=[tg[0]+Math.sin(cam.yaw)*cp*d,tg[1]+Math.sin(cam.pitch)*d,tg[2]+Math.cos(cam.yaw)*cp*d];p[1]=Math.max(p[1],groundY(p[0],p[2])+Math.min(1.2,d*.2));f=V.norm(V.sub(tg,p));cam.nr=clamp(d*.03,.03,.5)}
+  else if(S.cam==='planet'){cam.nr=.5;planetStep(dt);({p,f,r:rr}=planetPose())}
   else if(S.cam==='orbit'){cam.nr=.5;
     const r=[Math.cos(cam.yaw),0,-Math.sin(cam.yaw)],q=[-Math.sin(cam.yaw),0,-Math.cos(cam.yaw)],sp=cam.scale*cam.gzoom*.7*fast*dt;
     if(ax||az||ay)cam.gpan=V.add(cam.gpan,V.add(V.add(V.mul(r,ax*sp),V.mul(q,az*sp)),[0,ay*sp,0]));
     cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.zoom+=(cam.gzoom-cam.zoom)*ez(9);cam.pan=cam.pan.map((x,i)=>x+(cam.gpan[i]-x)*e);
     const pt=cam.pitch+(late()&&S.follow?.15*sstep(0,2400,LT.age)*sstep(.5,.1,cam.pitch):0),d=cam.scale*cam.zoom,cp=Math.cos(pt),tg=V.add([cam.tx,cam.ty,cam.tz],cam.pan);
-    p=[tg[0]+Math.sin(cam.yaw)*cp*d,cam.ty*.35+cam.pan[1]+Math.sin(pt)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];
+    // this view is laid out in straight space, so from far off the planet curves away under it
+    const pS=[tg[0]+Math.sin(cam.yaw)*cp*d,cam.ty*.35+cam.pan[1]+Math.sin(pt)*d+8,tg[2]+Math.cos(cam.yaw)*cp*d];p=unbJ(pS);
     p[1]=Math.max(p[1],groundY(p[0],p[2])+(S.env===1?40+(250*sstep(1800,500,d)+60*sstep(4000,1800,d))*sstep(1500,700,Math.hypot(tg[0],tg[2])):S.env===4?45:4)); // close in, look down over the roofs
     // never park the view inside a closed cloud deck: ease to just under it or just over it
     {const s=skyNow(),a=s[1]-130,b=s[1]+s[2]+130,y=p[1],g=s[3]>1&&S.follow&&y>a&&y<b?(y<(a+b)/2+(cam.av>0?-200:200)?a-y:b-y):0;cam.av=(cam.av||0)+(g-(cam.av||0))*ez(2.5);p[1]+=cam.av}
-    f=V.norm(V.sub(tg,p))}
+    {const q=frameAt(p);f=turnJ(V.norm(V.sub(tg,bendJ(p))),q,-1);rr=turnJ([Math.cos(cam.yaw),0,-Math.sin(cam.yaw)],q,-1)}}
   else{cam.nr=.5;
     const walk=S.cam==='ground',f0=dirOf(cam.fy,cam.fp),fl=walk?V.norm([f0[0],0,f0[2]]):f0,r=V.norm(V.cross(f0,[0,1,0]));
     const base=walk?5:(25+Math.max(cam.p[1]-groundY(cam.p[0],cam.p[2]),0)*.8)*S.fly;
@@ -478,26 +489,29 @@ function camera(dt){
     const gv=V.mul(m,base*fast),a=ez(n?7:10);cam.vel=cam.vel.map((x,i)=>x+(gv[i]-x)*a);if(!n&&V.len(cam.vel)<.02)cam.vel=[0,0,0]; // come to a real stop
     if(walk){cam.gp[0]+=cam.vel[0]*dt;cam.gp[1]+=cam.vel[2]*dt;const q=n&&bump(cam.gp[0],1,cam.gp[1],.45);if(q)cam.gp=q;if(n){S.dist=clamp(Math.hypot(...cam.gp)/1000,.01,1e6);show1('dist')}p=[cam.gp[0],groundY(...cam.gp)+eyeH()+(n>.1?Math.abs(Math.sin(performance.now()/190))*.05:0),cam.gp[1]]}
     else{p=V.add(cam.p,V.mul(cam.vel,dt));const q=V.len(cam.vel)<120&&V.len(cam.vel)>.01&&bump(p[0],p[1],p[2],1.2);if(q){p[0]=q[0];p[2]=q[1]}p[1]=clamp(p[1],groundY(p[0],p[2])+2,4e5)}
-    if(cam.aim){const g=V.norm(V.sub([cam.tx,Math.max(D?cam.ty:Math.max(S.h,0)*.8,eyeH()+S.dist*55),cam.tz],p));cam.gfy=cam.fy+wrap(Math.atan2(g[0],g[2])-cam.fy);cam.gfp=Math.asin(clamp(g[1],-1,1))+.02}
+    if(cam.aim){const g=turnJ(V.norm(V.sub(bendJ([cam.tx,Math.max(D?cam.ty:Math.max(S.h,0)*.8,eyeH()+S.dist*55),cam.tz]),bendJ(p))),frameAt(p),-1);cam.gfy=cam.fy+wrap(Math.atan2(g[0],g[2])-cam.fy);cam.gfp=Math.asin(clamp(g[1],-1,1))+.02}
     const q=cam.aim?ez(5):ez(26);cam.fy+=(cam.gfy-cam.fy)*q;cam.fp+=(cam.gfp-cam.fp)*q;f=dirOf(cam.fy,cam.fp)}
   cam.p=p;
-  if(cam.bl>0){cam.bl=Math.max(0,cam.bl-dt/.7);const q=cam.bl*cam.bl*(3-2*cam.bl);p=V.add(V.mul(p,1-q),V.mul(cam.bp,q));f=V.norm(V.add(V.mul(f,1-q+1e-3),V.mul(cam.bf,q)))}
+  if(cam.bl>0){cam.bl=Math.max(0,cam.bl-dt/cam.bd);const q=cam.bl*cam.bl*(3-2*cam.bl),lh=(a,b)=>Math.exp(mix(Math.log(Math.max(a,1)),Math.log(Math.max(b,1)),q)),y=cam.bd>1?lh(p[1],cam.bp[1]):mix(p[1],cam.bp[1],q); // between street and space the height changes by the same factor every moment
+    const w=cam.bd>1?clamp((y-p[1])/(cam.bp[1]-p[1]||1),0,1):q;p=[mix(p[0],cam.bp[0],w),y,mix(p[2],cam.bp[2],w)];f=V.norm(V.add(V.mul(f,1-q+1e-3),V.mul(cam.bf,q)));if(rr||cam.bd>1&&cam.br){const a=rr||V.norm(V.cross(f,[0,1,0]));rr=cam.br?V.add(V.mul(a,1-q+1e-3),V.mul(cam.br,q)):a}}
   observe(S.bomb?[S.dist*1000,50,0]:p,dt);
   const gs=S.cam==='ground',tq=performance.now()/1000,n1=(a,b)=>Math.sin(tq*a+b)*.6+Math.sin(tq*a*1.73+b*2.1)*.4;let roll=0;
-  if(S.bomb)cam.shake=0;else cam.shake*=Math.exp(-dt*(S.cam==='orbit'?1.1:.75));
+  if(S.bomb)cam.shake=0;else cam.shake*=Math.exp(-dt*(away()?1.1:.75));
   if(!CALM){
-    const buf=S.cam==='orbit'?0:clamp(OB.wind/90,0,1.2),q=cam.shake+buf*.9+OB.seis*.22*(S.cam==='fly'?.2:1),sh=q*.026;
+    const buf=away()?0:clamp(OB.wind/90,0,1.2),q=cam.shake+buf*.9+OB.seis*.22*(S.cam==='fly'?.2:1),sh=q*.026;
     f=V.norm(V.add(f,[n1(31,0)*sh,n1(37,1)*sh,n1(29,2)*sh]));roll=n1(19,3)*sh*1.6;
-    if(S.cam!=='orbit'){p=V.add(p,[n1(23,4)*q*.10,n1(27,5)*q*.07,n1(21,6)*q*.10]);
+    if(!away()){p=V.add(p,[n1(23,4)*q*.10,n1(27,5)*q*.07,n1(21,6)*q*.10]);
       if(gs){cam.gp[0]+=OB.kv[0]*dt;cam.gp[1]+=OB.kv[1]*dt;OB.kv=OB.kv.map(x=>x*Math.exp(-dt*3.2));
         // thrown to the ground, then back up
         if(OB.kd>0){const x=OB.kt-OB.kd,dn=sstep(0,.45,x)*sstep(0,1.6,OB.kd),side=Math.sin(OB.kt*7)>0?1:-1;p[1]-=(eyeH()-.38)*dn;roll+=side*.95*dn;f=V.norm(V.add(f,[0,.42*dn+.5*Math.sin(Math.min(x*5,Math.PI))*Math.exp(-x),0]))}}}
   }
   p[1]=Math.max(p[1],groundY(p[0],p[2])+.3);
-  const r0=V.norm(V.cross(f,[0,1,0])),u0=V.cross(r0,f),cr=Math.cos(roll),sr=Math.sin(roll),r=V.add(V.mul(r0,cr),V.mul(u0,sr)),u=V.sub(V.mul(u0,cr),V.mul(r0,sr)),ty2=Math.tan((cam.fov+=(FOV[S.cam]-cam.fov)*ez(8))*Math.PI/360),tx=ty2*R.w/R.h,near=cam.nr||.5,X=1/tx,Y=1/ty2;
-  const v=[r[0]*X,u[0]*Y,0,f[0], r[1]*X,u[1]*Y,0,f[1], r[2]*X,u[2]*Y,0,f[2], -V.dot(r,p)*X,-V.dot(u,p)*Y,near,-V.dot(f,p)];
+  const r0=rr?V.norm(V.sub(rr,V.mul(f,V.dot(rr,f)))):V.norm(V.cross(f,[0,1,0])),u0=V.cross(r0,f),cr=Math.cos(roll),sr=Math.sin(roll),r=V.add(V.mul(r0,cr),V.mul(u0,sr)),u=V.sub(V.mul(u0,cr),V.mul(r0,sr)),ty2=Math.tan((cam.fov+=(FOV[S.cam]-cam.fov)*ez(8))*Math.PI/360),tx=ty2*R.w/R.h,near=cam.nr||.5,X=1/tx,Y=1/ty2;
+  // everything up to here was level with the ground under the eye. The picture itself is taken in straight space
+  const q=frameAt(p),pE=bendJ(p),a=turnJ(r,q),b2=turnJ(u,q),g=turnJ(f,q);
+  const v=[a[0]*X,b2[0]*Y,0,g[0], a[1]*X,b2[1]*Y,0,g[1], a[2]*X,b2[2]*Y,0,g[2], -V.dot(a,pE)*X,-V.dot(b2,pE)*Y,near,-V.dot(g,pE)];
   if(last.c)pvp.set(last.c.vp);else pvp.set(v);
-  last.c={vp:v,r:V.mul(r,tx),u:V.mul(u,ty2),f,p,tx,ty:ty2,near};}
+  last.c={vp:v,r:V.mul(r,tx),u:V.mul(u,ty2),f,p,q,pE,tx,ty:ty2,near};}
 
 /* ---------- frame ---------- */
 let hs=0;
@@ -505,14 +519,14 @@ function render(dtR){
   if(S.bomb&&S.dets.length&&S.t>(S.dets[0].type>1?.01:Math.max(S.dets[0].tmax*1.6,.06))){setCam('orbit');sync()}
   last.dtR=dtR;clk+=Math.min(dtR,.1)*(S.dets.length?(S.paused?0:Math.min(1,speedNow())):1);resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();sortTiles();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;if(late()){const a=Math.min(eT()-LATE,LT.age+Math.min(dtR,.1)*260)-LT.age,w=wind2();LT.age+=a;LT.x+=w[0]*a;LT.z+=w[1]*a}writeU(ds);
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
-  SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*DF+i*16,132+MAXD*DF+i*16+16),0);dev.queue.writeBuffer(G.SU[i],0,v);
+  SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*DF+i*16,132+MAXD*DF+i*16+16),0);v[132+MAXD*DF+103]=0;dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
     if(S.env===4)w(P.stree,B,18,190*190);else{{let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(i!==1){w(P.sprop,B,216,2000);w(P.scar,B,1656,480);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
   if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
   const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
-  const SM={16:G.smT,17:G.smS};let f0=true;if(G.nIns)for(const t of seen(inView())){if(f0){f0=false;d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i)}else r.drawIndexed(36,thin(t),0,0,t.i)}
+  const wreck=broken(),SM={16:G.smT,17:G.smS};let f0=true;if(G.nIns&&!wreck)for(const t of seen(inView())){if(f0){f0=false;d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i)}else r.drawIndexed(36,thin(t),0,0,t.i)}
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&S.env===4){d(P.tree0,NB,660,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
   if(nr&&S.env===1){d(P.prop,NB,216,2000);d(P.car,NB,1656,480)}
@@ -520,12 +534,14 @@ function render(dtR){
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);
   if(S.fleet&&S.env===2)d(P.ship,{0:U,10:G.skyT,11:G.sC,13:G.lt},360,26);
   if(S.env===1)for(const t of fallen(inView())){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2]),B={...NB,5:G.insB};if(D-t.r<620)d(P.rub0,B,600,t.n,0,0,t.i);if(D-t.r<260)d(P.rub1,B,720,t.n,0,0,t.i);if(D+t.r>620)d(P.rub2,B,54,t.n,0,0,t.i)}
-  d(P.ter,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6);r.end();
+  const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){d(P.ter,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}
+  if(wreck)d(P.shard,{0:U,3:G.nz,4:G.sR,18:G.eaA,20:G.sE},54,2400);else d(P.globe,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,...EA},3);r.end();
   c=e.beginComputePass();run(c,P.march,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
   const h=hs,h2=1-hs;run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
   const fs=(p,v,m,load)=>{r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:load||'clear',storeOp:'store'}]});d(p,m,3);r.end()};
   fs(P.comp,R.hdr,{0:U,1:R.sc,2:R.hi[h2],3:R.vd,4:G.sC,5:R.dep,6:G.foV,7:R.ms});
-  if(foLeft()>0){const n=foPuffs();if(n){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.puff,{0:U,2:R.dep,3:G.nz,4:G.sR,5:G.foB,10:G.skyT,11:G.sC},6,nr?Math.min(n,300):n);r.end()}}
+  if(wreck){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.core,{0:U,2:R.dep,3:G.nz,4:G.sR},3);r.end()}
+  if(foLeft()>0&&!wreck){const n=foPuffs();if(n){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.puff,{0:U,2:R.dep,3:G.nz,4:G.sR,5:G.foB,10:G.skyT,11:G.sC},6,nr?Math.min(n,300):n);r.end()}}
   // tiles the heat or the shock is working on right now
   if((S.env===1||S.env===4)&&S.dets.length){const hot=t=>S.dets.some(D=>{const d=Math.hypot(t.x-D.x,t.z-D.z),a=Math.hypot(Math.max(d-t.r,0),D.h),b=Math.hypot(d+t.r,D.h);return D.t<tabAt(D.T,b,0)+8&&(D.t>tabAt(D.T,a,0)||D.type<2&&2.78e6*D.W*D.thK/(a*a)>4)});
     const L=seen(inView()).filter(hot),fo=S.env===4,B={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,6:R.hi[h2],7:R.vd,10:G.skyT,11:G.sC,12:G.shk};
@@ -555,5 +571,5 @@ function loop(now){
     let want=stepOnce?Math.max(speedNow()/30,.002):Math.min(acc,.05)*speedNow();const t0=S.t,real=acc,maxN=ema<19?4:ema<26?2:1;
     for(let i=0;i<maxN&&want>1e-12;i++){const young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),d=late()?want:Math.min(want,3.2*dom.L/N/umax,young);stepOnce?simStep(d):advance(d);want-=d}
     if(!stepOnce){const r=(S.t-t0)/Math.max(real,1e-3);rate=S.bomb?r:mix(rate,r,.15)};acc=0;stepOnce=false}}
-  render(dt);soundFrame(dt);foFrame(now);const t1=performance.now();busy++;dev.queue.onSubmittedWorkDone().then(()=>{busy--;gms=mix(gms,performance.now()-Math.max(t1,doneT),.08);doneT=performance.now()});
+  render(dt);pin();soundFrame(dt);foFrame(now);const t1=performance.now();busy++;dev.queue.onSubmittedWorkDone().then(()=>{busy--;gms=mix(gms,performance.now()-Math.max(t1,doneT),.08);doneT=performance.now()});
   if(now-hudT>120){hudT=now;hud()}}

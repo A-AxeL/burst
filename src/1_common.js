@@ -16,13 +16,35 @@ struct Uni{
  // the cloud after the fluid has stopped. lt: on, spread, what is left, how broken up. lt2: wind run so far, wind run per second of this frame. rb0, rb1: the box that holds it
  lt:vec4f,lt2:vec4f,rb0:vec4f,rb1:vec4f,
  // the bomb model. bm: kind, height, -, fireball radius. bb: box centre height and half sizes. bp: where, how lit
- bm:vec4f,bb:vec4f,bp:vec4f
+ bm:vec4f,bb:vec4f,bp:vec4f,
+ // the planet. ce: the eye in straight space, radius (0: draw flat, as the shadow maps want it). cq: which way the eye lies from ground zero, sine and cosine of the angle between them
+ // pe: east, up and south of ground zero as seen from the planet, and in w: sine of the dip of the horizon, how far the weather has turned, steepness of the relief
+ // sunT: the real sun, also at night. sl: the same as the eye sees it, and how much of it lights the night sky. be0, be1: the straight box around the bent cloud
+ // gx: ash round the planet: how far it has got, how thick, how hot. molten surface. gy: breaking up: seconds since, strength
+ ce:vec4f,cq:vec4f,pe:array<vec4f,3>,sunT:vec4f,sl:vec4f,be0:vec4f,be1:vec4f, // be0.w: how high the hills are here, be1.w: where the real map takes over
+ gx:vec4f,gy:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
 // depths are kept in half precision: one unit is at least 100 m, more when the picture spans continents
 fn DSC()->f32{return max(100.,U.dom.w*U.sim.z*4e-4);}
 fn sat(x:f32)->f32{return clamp(x,0.,1.);}
+/* The world is kept flat: x and z are metres walked along the ground from ground zero, y is height above the sea. Everything that is drawn goes through
+   bend() on its way to the screen, and every point along a ray comes back through unb(). Nothing else in the program needs to know the planet is round */
+const RE=6371e3;
+fn snc(x:f32)->f32{let q=x*x;return select(sin(x)/max(x,1e-6),1.-q/6.*(1.-q/20.*(1.-q/42.)),x<.6);} // sin(x)/x, exact for the tiny angles that matter most
+fn bend(p:vec3f)->vec3f{let a=length(p.xz)/RE;let s=.5*a*snc(.5*a);let k=snc(a)*(1.+p.y/RE);return vec3f(p.x*k,p.y-2.*s*s*(RE+p.y),p.z*k);}
+fn unb(p:vec3f)->vec3f{let h=RE+p.y;let r2=dot(p.xz,p.xz);let l=sqrt(r2+h*h);let r=sqrt(r2);let q=r/max(h,1.);let q2=q*q;
+ let k=select(atan2(r,h)/max(r,1.),(1.-q2*(1./3.-q2*(.2-q2*(1./7.-q2/9.))))/h,h>0.&&q<.25)*RE;return vec3f(p.x*k,select(l-RE,p.y+r2/(l+h),h>0.),p.z*k);}
+// directions: from level with the ground under the eye to straight space, and back
+fn turn(v:vec3f,s:f32)->vec3f{let u=U.cq.xy;let r=dot(v.xz,u);let k=s*v.y-s*s/(1.+U.cq.w)*r;if(U.cq.w<-.999){return vec3f(v.x-2.*u.x*r,-v.y,v.z-2.*u.y*r);}return vec3f(v.x+u.x*k,v.y*U.cq.w-s*r,v.z+u.y*k);}
+fn g2e(v:vec3f)->vec3f{return turn(v,U.cq.z);}
+fn e2g(v:vec3f)->vec3f{return turn(v,-U.cq.z);}
+fn bvp(p:vec3f)->vec4f{if(U.ce.w<=0.){return U.vp*vec4f(p,1.);}return U.vp*vec4f(bend(p),1.);}
+// where a look in direction d (level frame) crosses the ball of height h
+fn sph(h:f32,d:vec3f)->vec2f{let b=(RE+U.cam.y)*d.y;let c=(U.cam.y-h)*(U.cam.y+h+2.*RE);let q=b*b-c;if(q<0.){return vec2f(1e9,-1e9);}let s=sqrt(q);let m=-(b+select(-s,s,b>=0.));let e=c/select(m,1e-3,abs(m)<1e-3);return vec2f(min(m,e),max(m,e));}
+// the first stretch of that look between two heights, as far as the ground
+fn layr(lo:f32,hi:f32,d:vec3f)->vec2f{let o=sph(hi,d);if(o.y<=0.){return vec2f(1e9,-1.);}let i=sph(lo,d);if(U.cam.y<lo){return vec2f(max(i.y,0.),o.y);}return vec2f(max(o.x,0.),select(o.y,min(o.y,i.x),i.y>0.&&i.x>0.));}
 fn h11(p0:f32)->f32{var p=fract(p0*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 fn h13(p:vec3f)->f32{var q=fract(p*.1031);q+=dot(q,q.zyx+31.32);return fract((q.x+q.y)*q.z);}
 fn h12(p:vec2f)->f32{var q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
