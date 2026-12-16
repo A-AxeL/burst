@@ -66,7 +66,7 @@ select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);bord
 <section id="s-wep"><h2>Weapon</h2>
 <select id="real" aria-label="Load a real bomb"></select>
 <button id="see" style="width:100%;margin:6px 0 4px">Look at the bomb</button>
-<label><span style="align-self:end">Yield</span><output id="o-W" class="big"></output><input type="range" id="W" min="-2" max="5" step=".01"></label>
+<label><span style="align-self:end">Yield</span><output id="o-W" class="big"></output><input type="range" id="W" min="-2" max="6" step=".01"></label>
 <div class="bar" aria-hidden="true"><i id="b-fi" style="--c:#e9a63c"></i><i id="b-fu" style="--c:#8fc3d9"></i><i id="b-ja" style="--c:#dd6a4c"></i></div>
 <dl class="mk"><i style="--c:#e9a63c"></i><dt>Fission core</dt><dd id="m-fi"></dd><i style="--c:#8fc3d9"></i><dt>Fusion fuel</dt><dd id="m-fu"></dd><i style="--c:#dd6a4c"></i><dt>Jacket</dt><dd id="m-ja"></dd></dl>
 <label>Fusion share<output id="o-fu"></output><input type="range" id="fu" min="0" max="0.98" step=".01"></label>
@@ -104,7 +104,7 @@ select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);bord
 <section id="s-view"><h2>View</h2>
 <div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="bomb2">Bomb</button></div>
 <p class="note" id="help"></p>
-<label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-1" max="2.5" step=".01"></label>
+<label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-1" max="3" step=".01"></label>
 <label>Field of view<output id="o-fov"></output><input type="range" id="fov" min="4" max="100" step="1"></label>
 <label>Exposure<output id="o-ev"></output><input type="range" id="ev" min="-4" max="4" step=".1"></label>
 <h3>Quality</h3>
@@ -117,7 +117,7 @@ select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);bord
 <p class="note">Burst v__VERSION__, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
-<dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
+<dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-m0">Ground shake</dt><dd id="h-m"></dd><dt id="h-k0">Lost to space</dt><dd id="h-k"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
 <div class="small"><h3>The cloud</h3><dl class="rd"><dt>Top</dt><dd id="h-top"></dd><dt>Shock front</dt><dd id="h-r"></dd></dl></div></aside>
 <div id="act" class="pl" role="toolbar" aria-label="Detonation and time"><button id="go">Detonate</button>
 <div><button id="pause" class="ic" aria-label="Pause"><svg viewBox="0 0 20 20"><path id="pp" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button><button id="step" class="ic" aria-label="Single step"><svg viewBox="0 0 20 20"><path d="M3 3l9 7-9 7zM13 3h3.500v14H13z"/></svg></button><button id="rst" class="ic" aria-label="Reset"><svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 1-6.700 5h2.500A4.700 4.700 0 1 0 10 5.300V8L5 4.200 10 .5z"/></svg></button></div>

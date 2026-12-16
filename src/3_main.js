@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mi
 const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]}};
 
 /* ---------- blast physics ---------- */
-const C0=340,KT=4.184e12;
+const C0=340,KT=4.184e12,TX=11.9; // TX: the blast tables run from 10 m to 10 m times e to this, about 1500 km
 const pAmb=y=>101325*Math.exp(-y/7600);
 const overP=z=>z<1.0877?6.7/z**3+1:.975/z+1.455/z**2+5.85/z**3;       // Brode, z in m/kg^(1/3), result / ambient
 // what the ground adds. The wave bounces off it, catches up with itself and merges into one steep front (the Mach stem), which is why an
@@ -11,15 +11,22 @@ const overP=z=>z<1.0877?6.7/z**3+1:.975/z+1.455/z**2+5.85/z**3;       // Brode, 
 const mach=(h,x)=>{const r=h/Math.max(x,1);return(1+0.932*r/(r+.12)+0.714*Math.exp(-(((r-0.554)/0.352)**2))*r/(r+.05))/(1+(Math.hypot(h,x)/3206)**1.998)};
 // best burst height and the reach it gives for a wanted pressure, in metres per cube root of a kiloton
 const HOBT={};function bestHob(psi){if(HOBT[psi])return HOBT[psi];const s=Math.cbrt(.875e6),P=(h,x)=>overP(Math.hypot(h,x)/s)*14.7*mach(h,x),at=h=>{let x=4000;while(x>4&&P(h,x)<psi)x-=4;return x};let b=[0,0];for(let h=0;h<1500;h+=10){const x=at(h);if(x>b[1])b=[h,x]}return HOBT[psi]={h:b[0],x:b[1],s:at(0)}}
+// a fireball wider than the thick part of the air is not held in: the part above the weather bursts out into space and takes its share of the
+// blast with it. Nothing this size was ever tested, so this is an estimate. 1 = all of it stays
+const held=(W,h)=>h<2e4?1/(1+.9*W/1e6):1;
+// how far away the curve of the earth still lets light from a height y be seen. The maps are flat, real places are not
+const horizon=y=>3570*Math.sqrt(Math.max(y,1));
+// the shaking, as an earthquake magnitude. Buried shots couple best, airbursts hardly at all
+const quake=D=>4.45+.75*Math.log10(D.W*(D.type>1?1:D.type?.004+.02*D.couple:.0015*Math.exp(-D.h/9000)));
 function shockTable(W,hob){
   const k=pAmb(Math.max(hob,0))/101325,att=hob<0?.7:1;
-  const cw=Math.cbrt(W),We=.5*W*1e6*(hob<0?.3:1.75),s=Math.cbrt(We/Math.max(k,1e-5)),o=new Float32Array(128);let t=0,pd=0;
-  for(let i=0;i<64;i++){const d=10*Math.exp(10.3*i/63),p=overP(d/s),u=C0*Math.sqrt(1+.857*p);
+  const cw=Math.cbrt(W),We=.5*W*1e6*(hob<0?.3:1.75)*held(W,hob),s=Math.cbrt(We/Math.max(k,1e-5)),o=new Float32Array(128);let t=0,pd=0;
+  for(let i=0;i<64;i++){const d=10*Math.exp(TX*i/63),p=overP(d/s),u=C0*Math.sqrt(1+.857*p);
     t+=i?(d-pd)/((u+C0*Math.sqrt(1+.857*overP(pd/s)))*.5):.4*d/u;pd=d;o[i*2]=t;o[i*2+1]=p*att*(hob>8000?k**.6:mach(Math.max(hob,0)/cw,Math.sqrt(Math.max(d*d-hob*hob,0))/cw));}
   return o;}
-const tabAt=(T,d,c)=>{const x=clamp(Math.log(Math.max(d,10)/10)/10.3*63,0,62.99),i=x|0;return mix(T[i*2+c],T[i*2+2+c],x-i)};
-const frontR=(T,t)=>{if(t<=T[0])return 10*Math.max(t/T[0],0)**.4;let i=0;while(i<62&&T[i*2+2]<t)i++;return 10*Math.exp(10.3*(i+clamp((t-T[i*2])/(T[i*2+2]-T[i*2]),0,1))/63)};
-const rangeFor=(T,p)=>{let i=0;while(i<62&&T[i*2+3]>p)i++;const a=T[i*2+1],b=T[i*2+3];return 10*Math.exp(10.3*(i+clamp((a-p)/(a-b+1e-9),0,1))/63)};
+const tabAt=(T,d,c)=>{const x=clamp(Math.log(Math.max(d,10)/10)/TX*63,0,62.99),i=x|0;return mix(T[i*2+c],T[i*2+2+c],x-i)};
+const frontR=(T,t)=>{if(t<=T[0])return 10*Math.max(t/T[0],0)**.4;let i=0;while(i<62&&T[i*2+2]<t)i++;return 10*Math.exp(TX*(i+clamp((t-T[i*2])/(T[i*2+2]-T[i*2]),0,1))/63)};
+const rangeFor=(T,p)=>{let i=0;while(i<62&&T[i*2+3]>p)i++;const a=T[i*2+1],b=T[i*2+3];return 10*Math.exp(TX*(i+clamp((a-p)/(a-b+1e-9),0,1))/63)};
 function fireballR(W,h){const E=.45*W*KT*(h>45e3?.12:1),P=pAmb(Math.max(h,0));let r=Math.cbrt(3*E/(4*Math.PI*3.5*P*.95));r=Math.min(r,17000);return r;}
 function makeDet(W,x,z,h){
   let Rf=fireballR(W,h),type=0,couple=0;
@@ -27,7 +34,7 @@ function makeDet(W,x,z,h){
   const T=shockTable(W,h),D={W,x,z,h,Rf,type,couple,T,t:0,seed:Math.random()*50,heard:false};
   D.tmax=.0417*W**.44;D.Pmax=3.18*W**.56*KT;D.ts=5*(W/1000)**.4;
   const g=d=>d>Math.abs(h)?Math.sqrt(d*d-h*h):0;
-  D.Rd=h<20000?g(rangeFor(T,.27)):0;D.Rfire=h<30000?g(530*Math.sqrt(W)):0;
+  D.Rd=h<20000?g(rangeFor(T,.27)):0;D.Rfire=h<30000?g(Math.min(530*Math.sqrt(W),.72*horizon(h+Rf))):0;
   const land=S.env!==2;
   D.dust=type>1?.5:(land?[1,.85,0,.75,.6][S.env]:.32)*sstep(Rf*5+300,Rf*1.2,h);
   const sd=-h/W**(1/3);
@@ -59,6 +66,7 @@ const PRE=[
  {n:'Forest road',W:340,h:1500,env:4,tod:16.4,rh:.5,wind:4,cam:'ground',d:4.6,fu:.5,jk:'uranium'},
  {n:'Rain over a city',W:20,h:560,env:1,tod:10,rh:.8,wind:5,cam:'ground',d:2.6,cloud:'rain'},
  {n:'Six-warhead salvo',W:150,h:700,env:1,tod:19.0,rh:.5,wind:5,cam:'orbit',d:11,num:6,spread:3600,fu:.5,jk:'uranium'},
+ {n:'Gnomon, 1 gigaton',W:1e6,h:60,env:0,tod:9.5,rh:.45,wind:8,cam:'orbit',d:120,pt:.12,fu:.5,jk:'uranium',s:'Never built. Edward Teller put it forward in 1954, as the trigger for one ten times bigger. Its fireball is wider than the thick part of the atmosphere.'},
 ];
 // box around each model: centre height and half sizes. v: how far off to stand, up: where to look
 const BOMB=[{b:[-12,15,18,15],v:8.5},{b:[0,2,2,2],v:4.2},{b:[0,2.2,2.2,2.2],v:4.6},{b:[14,11,20,11],v:15,up:1.5},{b:[0,31,9,27],v:21,up:1.5},{b:[0,17,14,7],v:24,up:-1},{b:[0,31,9,27],v:17,up:.5},{b:[0,1.2,1.2,1.2],v:2.1},{b:[-6,15,41,15],v:9,up:.4},{b:[0,.6,.6,.6],v:1.15},{b:[-5,33,27,7],v:58,up:5},{b:[7,12,9,7],v:24,up:6},{b:[-5,2.2,10,2.2],v:17,up:-5},{b:[0,1.2,1.2,1.2],v:2.9}];
@@ -169,27 +177,47 @@ function bump(x,y,z,r){if(S.env!==1)return null;let hit=null;
 const riverD=(x,z)=>{const s=x*.42+z*.907;return x*.907-z*.42-1750-420*Math.sin(s/1900+.6)-170*Math.sin(s/730)};
 const h12=(x,y)=>{const f=Math.fround,fr=v=>f(v-Math.floor(v));let a=fr(f(x*f(.1031))),b=fr(f(y*f(.1031))),c=a;const q=f(f(a*f(b+33.33))+f(b*f(c+33.33))+f(c*f(a+33.33)));a=f(a+q);b=f(b+q);c=f(c+q);return fr(f(f(a+b)*c))};
 const parkAt=(x,z)=>{const a=Math.floor(Math.floor(x/110)/4),b=Math.floor(Math.floor(z/110)/3);return h12(a+61,b+17)<=.075&&Math.hypot((a*4+2)*110,(b*3+1.5)*110)>700};
+const vn2=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);return mix(mix(h12(i,j),h12(i+1,j),u),mix(h12(i,j+1),h12(i+1,j+1),u),v)};
+const builtC=(a,b)=>{const x=(a+.5)*110,z=(b+.5)*110;return Math.hypot(x,z)*(.80+.42*vn2(x/2300+5,z/2300+5))+h12(a+31,b+31)*900<=6900};
+const subC=(a,b)=>{const x=(a+.5)*110,z=(b+.5)*110;return Math.hypot(x,z)>=2300&&Math.hypot(x-2600,z+1500)>=850&&h12(a+7,b+7)>=.13};
+const laneA=(k,r)=>k*Math.PI/3+.35+.16*Math.sin(r/2300+k*2);
+const laneD=(x,z)=>{const r=Math.hypot(x,z),a=Math.atan2(z,x);let m=1e5;for(let k=0;k<6;k++){const d=a-laneA(k,r);m=Math.min(m,Math.abs(d-2*Math.PI*Math.round(d/2/Math.PI))*r)}return m};
 const boulD=(x,z)=>Math.min(x*x+z*z>8.1e5?Math.abs(x*.62-z*.785):1e5,Math.abs(Math.hypot(x,z)-3650));
 function buildInst(){
   const a=[],r=rng(7),low=S.q==='Low';
   foot.clear();
   const tr2=rng(21),tree=(x,z,h)=>{if(Math.abs(riverD(x,z))<100)return;const w=h*(.55+.25*tr2());a.push(x,0,z,tr2()*100,w,h,w,-h)};
-  const box=(x,z,w,d,h)=>{const q=Math.max(w,d)*.6;if(Math.abs(riverD(x,z))<100+q||boulD(x,z)<19+q*.9)return;for(const kx of[0,1])for(const kz of[0,1]){const k=Math.floor((x+(kx?1:-1)*w/2)/110)+','+Math.floor((z+(kz?1:-1)*d/2)/110);let l=foot.get(k);if(!l)foot.set(k,l=[]);const b=[x,z,w/2,d/2,h];if(!l.some(q=>q[0]===x&&q[1]===z&&q[2]>=w/2))l.push(b)}const big=h>34,nx=big&&!low?2:1,ny=Math.max(1,Math.min(big?9:2,Math.round(h/(big?17:7))));
+  const solid=(x,z,w,d,h)=>{for(const kx of[0,1])for(const kz of[0,1]){const k=Math.floor((x+(kx?1:-1)*w/2)/110)+','+Math.floor((z+(kz?1:-1)*d/2)/110);let l=foot.get(k);if(!l)foot.set(k,l=[]);const b=[x,z,w/2,d/2,h];if(!l.some(q=>q[0]===x&&q[1]===z&&q[2]>=w/2))l.push(b)}};
+  // a house: walls and a pitched roof, marked by a negative seed
+  const house=(x,z,w,d,h)=>{if(Math.abs(riverD(x,z))<106||boulD(x,z)<24)return;solid(x,z,w,d,h*.7);a.push(x,0,z,-(tr2()*100+.01),w,h,d,h)};
+  const box=(x,z,w,d,h)=>{const q=Math.max(w,d)*.6;if(Math.abs(riverD(x,z))<100+q||boulD(x,z)<19+q*.9)return;solid(x,z,w,d,h);const big=h>34,nx=big&&!low?2:1,ny=Math.max(1,Math.min(big?9:2,Math.round(h/(big?17:7))));
     for(let i=0;i<nx;i++)for(let k=0;k<nx;k++)for(let j=0;j<ny;j++)a.push(x+(i-(nx-1)/2)*w/nx,j*h/ny,z+(k-(nx-1)/2)*d/nx,r()*100+.01,w/nx,h/ny,d/nx,h)};
-  if(S.env===1){const p=110,m=low?45:64;
-    for(let i=-m;i<=m;i++)for(let k=-m;k<=m;k++){const x=i*p+55-55+0,z=k*p,R0=Math.hypot(x,z);if(R0>m*p||r()<.05+.35*(R0/(m*p))**3)continue;
-      const c=Math.exp(-((R0/950)**2))+.45*Math.exp(-((Math.hypot(x-2600,z+1500)/520)**2)),cx=x+55,cz=z+55;
+  if(S.env===1){const p=110,m=80;
+    for(let i=-m;i<=m;i++)for(let k=-m;k<=m;k++){const x=i*p+55-55+0,z=k*p,R0=Math.hypot(x,z);if(!builtC(i,k)||r()<.05)continue;
+      const c=Math.exp(-((R0/950)**2))+.45*Math.exp(-((Math.hypot(x-2600,z+1500)/520)**2)),cx=x+55,cz=z+55,sb=subC(i,k);
       if(parkAt(cx,cz)){for(let q=low?7:16;q--;)tree(cx+(tr2()-.5)*112,cz+(tr2()-.5)*112,8+tr2()*9);continue}
-      if(R0>1300&&tr2()<.9)for(let q=(low?2:3)+tr2()*(low?2:5)|0;q--;){const e=tr2()<.6;tree(cx+(e?(tr2()-.5)*84:(tr2()<.5?-1:1)*41),cz+(e?(tr2()<.5?-1:1)*(tr2()<.5?41:2):(tr2()-.5)*84),6+tr2()*7)}
+      if(R0>1300&&!sb&&tr2()<.9)for(let q=(low?2:3)+tr2()*(low?2:5)|0;q--;){const e=tr2()<.6;tree(cx+(e?(tr2()-.5)*84:(tr2()<.5?-1:1)*41),cz+(e?(tr2()<.5?-1:1)*(tr2()<.5?41:2):(tr2()-.5)*84),6+tr2()*7)}
+      if(sb){ // two rows of houses back to back, gardens between
+        for(const s of[-1,1])for(let q=0;q<4;q++){if(tr2()<(low?.55:.10))continue;const w=9+tr2()*4.5,d=7.5+tr2()*2,two=tr2()<.62;house(cx-31.5+q*21+(tr2()-.5)*2,cz+s*(27.5+tr2()*2),w,d,(two?5.5:3)+.36*Math.min(w,d))}
+        for(let q=(low?1:4)+tr2()*(low?2:5)|0;q--;){const e=tr2()<.5;tree(cx+(tr2()-.5)*84,e?cz+(tr2()<.5?-1:1)*(39+tr2()*2):cz+(tr2()-.5)*30,5+tr2()*8)}continue}
       if(c>.16){const w=42+r()*34,d=42+r()*34,h=18+c*(60+r()**2.2*230);box(cx,cz,w,d,h);if(h>95&&r()<.6)box(cx,cz,w*.55,d*.55,h*(1.1+.25*r()));}
-      else{const n=c>.03||r()<.3?2:3,s=84/n;for(let u=0;u<n;u++)for(let v=0;v<n;v++){if(r()<.18)continue;const h=n===2?9+r()**2*26:5+r()*5;box(cx-42+s*(u+.5),cz-42+s*(v+.5),s*(.55+.3*r()),s*(.55+.3*r()),h)}}}}
+      else{const n=c>.03||r()<.3?2:3,s=84/n;for(let u=0;u<n;u++)for(let v=0;v<n;v++){if(r()<.18)continue;const h=n===2?9+r()**2*26:5+r()*5;box(cx-42+s*(u+.5),cz-42+s*(v+.5),s*(.55+.3*r()),s*(.55+.3*r()),h)}}}
+    // beyond the last street: roads out of town lined with trees, villages on them, farms, copses
+    const free=(x,z,q=0)=>!builtC(Math.floor(x/p),Math.floor(z/p))&&Math.abs(riverD(x,z))>130+q&&laneD(x,z)>9+q;
+    for(let k=0;k<6;k++){for(let q=5600;q<15000;q+=low?60:24)for(const s of[-1,1]){if(tr2()<.5)continue;const t=laneA(k,q),x=Math.cos(t)*q-Math.sin(t)*s*9.5,z=Math.sin(t)*q+Math.cos(t)*s*9.5;if(free(x,z,-2))tree(x,z,7+tr2()*8)}
+      for(const c of[8900+tr2()*1500,12300+tr2()*1800]){const n=low?14:34;for(let q=0;q<n;q++){const e=c+(q/n-.5)*n*11,s=q&1?1:-1,o=s*(17+tr2()*5+(tr2()<.3?30:0)),t=laneA(k,e),x=Math.cos(t)*e-Math.sin(t)*o,z=Math.sin(t)*e+Math.cos(t)*o;if(!free(x,z,4))continue;house(x,z,8+tr2()*6,7.5+tr2()*5,5.5+tr2()*4);if(tr2()<.7)tree(x+12*(tr2()-.5),z+(tr2()<.5?-1:1)*(9+tr2()*6),6+tr2()*7)}
+        const t=laneA(k,c),x=Math.cos(t)*c-Math.sin(t)*46,z=Math.sin(t)*c+Math.cos(t)*46;if(free(x,z,10)){house(x,z,26,12,13);box(x-16,z,6.5,6.5,25)}}}
+    for(let q=low?90:260;q--;){const R1=6800+tr2()*7600,t=tr2()*6.2832,x=Math.cos(t)*R1,z=Math.sin(t)*R1;if(!free(x,z,28))continue;house(x,z,11,8,8);house(x+24,z+6,13,28,10);if(tr2()<.6)house(x+4,z+27,24,11,8);for(let j=5;j--;)tree(x+(tr2()-.5)*70,z-14-tr2()*16,8+tr2()*8)}
+    for(let q=low?30:100;q--;){const R1=6900+tr2()*8000,t=tr2()*6.2832,x=Math.cos(t)*R1,z=Math.sin(t)*R1,w=40+tr2()*90,d=30+tr2()*60;for(let j=(low?12:46);j--;){const u=x+(tr2()+tr2()-1)*w,v=z+(tr2()+tr2()-1)*d;if(free(u,v))tree(u,v,9+tr2()*9)}}}
   if(S.env===4){const n=low?30000:90000;for(let i=0;i<n;i++){const R0=60+7000*Math.sqrt(r())*Math.sqrt(r()),t=r()*6.2832,h=13+r()*15,w=h*(.3+.12*r()),x=Math.cos(t)*R0,z=Math.sin(t)*R0,s=r()*100;
       a.push(x,h*.12,z,s,w,h*.55,w,-h, x,h*.42,z,s,w*.68,h*.58,w*.68,-h)}}
   // group by 660 m tile so whole tiles can be skipped when out of view
   const tl=new Map(),TS=660;for(let i=0;i<a.length;i+=8){const k=Math.floor(a[i]/TS)+','+Math.floor(a[i+2]/TS);let l=tl.get(k);if(!l)tl.set(k,l=[]);l.push(i)}
-  const b2=new Float32Array(a.length);let o2=0;tiles=[];for(const l of tl.values()){const t={i:o2/8,n:l.length,x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,h:0};for(const i of l){for(let j=0;j<8;j++)b2[o2++]=a[i+j];const w=a[i+4]/2,d=a[i+6]/2;t.x0=Math.min(t.x0,a[i]-w);t.x1=Math.max(t.x1,a[i]+w);t.z0=Math.min(t.z0,a[i+2]-d);t.z1=Math.max(t.z1,a[i+2]+d);t.h=Math.max(t.h,a[i+1]+a[i+5])}
+  const b2=new Float32Array(a.length);let o2=0;tiles=[];for(const l of tl.values()){if(S.env===1)l.sort((p,q)=>(a[p+7]<0)-(a[q+7]<0));const t={i:o2/8,n:l.length,nb:l.filter(i=>a[i+7]>=0).length,x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,h:0};for(const i of l){for(let j=0;j<8;j++)b2[o2++]=a[i+j];const w=a[i+4]/2,d=a[i+6]/2;t.x0=Math.min(t.x0,a[i]-w);t.x1=Math.max(t.x1,a[i]+w);t.z0=Math.min(t.z0,a[i+2]-d);t.z1=Math.max(t.z1,a[i+2]+d);t.h=Math.max(t.h,a[i+1]+a[i+5])}
     t.x=(t.x0+t.x1)/2;t.z=(t.z0+t.z1)/2;t.r=Math.hypot(t.x1-t.x0,t.h,t.z1-t.z0)/2;tiles.push(t)}
   G.insB?.destroy();G.nIns=a.length/8;G.insEnv=S.env+S.q;if(G.nIns){G.insB=dev.createBuffer({size:a.length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(G.insB,0,b2);}cacheBG.clear();}
+// far off, part of the trees will do: they stand last in each tile
+const thin=t=>{if(S.env!==1)return t.n;const d=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2],last.c.p[1]);return t.nb+Math.ceil((t.n-t.nb)*clamp(1.35-d/6500,.22,1))};
 // the weather layer: cover, base, depth, kind. Damp air condenses lower
 const SKY={clear:[0,0,0,0,0],thin:[0,0,0,0,.35],heaps:[.45,2300,1200,1,.2],deck:[.80,1500,620,2,.2],rain:[1,1250,900,2,0]};
 const skyNow=()=>{const s=SKY[S.cloud]||SKY.thin;return[s[0],s[1]*mix(1.35,.6,S.rh),s[2],s[3],s[4]]};
@@ -206,6 +234,8 @@ function sunState(){
   const al=am[0]*.3+am[1]*.5+am[2]*.2,k=mix(.45,.12,f);am.forEach((x,i)=>am[i]=mix(x,al,k));
   // under a closed deck the light comes from everywhere, grey and weak
   const gl=gloom();if(gl){const g=(S.cloud==='rain'?.045:.085)*E*Math.max(d[1],.05)*(c0[0]+c0[1]+c0[2])/3+al*.15;am.forEach((x,i)=>am[i]=mix(x,g*[.97,1,1.05][i],gl))}
+  // the biggest bombs throw so much soot and dust so high that the day itself goes dim for months
+  {const D=S.dets[0],v=D?sstep(5e4,1e6,S.dets.reduce((m,D)=>m+D.W,0))*.55*sstep(500,9000,eT()):0;if(v){c0.forEach((x,i)=>c0[i]=x*(1-v*[.75,.95,1.1][i]));c1.forEach((x,i)=>c1[i]=x*(1-v*[.75,.95,1.1][i]));am.forEach((x,i)=>am[i]=x*(1-v*.7))}}
   return{d,E,night,c0:c0.map((x,i)=>x*E*tint[i]),c1:c1.map((x,i)=>x*E*tint[i]),am};}
 
 /* ---------- simulation ---------- */
@@ -304,7 +334,7 @@ const bwind=(dp,t,W)=>{if(t<0)return 0;const u=243*dp/Math.sqrt(1+.857*dp),td=.4
 function observe(p,dt){
   const was=OB.t;OB.w=[0,0,0];OB.t=-1;OB.dp=0;OB.q=0;OB.qr=0;OB.dust=0;OB.eta=1e9;OB.seis=0;let last_=-1;
   for(const D of S.dets){const v=[p[0]-D.x,p[1]-D.h,p[2]-D.z],d=V.len(v),a=tabAt(D.T,d,0),dp=tabAt(D.T,d,1),t=D.t-a,h=Math.hypot(v[0],v[2])||1,o=[v[0]/h,v[2]/h];
-    if(D.type<2){const Q=2.78e6*D.W/(d*d)*Math.exp(-d/18000),tm=.104*D.W**.44,e=Math.exp(-D.t/tm);OB.q+=Q*(1-e);OB.qr+=Q*e/tm}
+    if(D.type<2){const hc=D.h+D.Rf,Q=2.78e6*D.W/(d*d)*Math.exp(-d/(18000*(1+hc/1500)))*(1-.97*sstep(horizon(Math.max(hc-D.Rf,30)),horizon(hc+D.Rf),d-horizon(Math.max(p[1],2)))),tm=.104*D.W**.44,e=Math.exp(-D.t/tm);OB.q+=Q*(1-e);OB.qr+=Q*e/tm}
     OB.eta=Math.min(OB.eta,t<0?-t:1e9);
     const ts=D.t-d/3200;if(ts>0&&t<1)OB.seis+=Math.min(.35,.9*Math.sqrt(dp))*(D.type?1.5:1)*Math.exp(-ts*.35)*(1-Math.exp(-ts*3));
     if(t>0){if(dp>OB.dp){OB.dp=dp;OB.t=t;OB.o=o}const w=bwind(dp,t,D.W);OB.w[0]+=o[0]*w;OB.w[2]+=o[1]*w;
@@ -455,11 +485,11 @@ function render(dtR){
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
   SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*20+i*16,132+MAXD*20+i*16+16),0);dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
-    if(S.env===4)w(P.stree,B,18,190*190);else{for(const t of seen(inLight(i)))w(P.sbld,{...B,5:G.insB},36,t.n,0,0,t.i);if(i!==1){w(P.sprop,B,216,2000);w(P.scar,B,1656,480);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
+    if(S.env===4)w(P.stree,B,18,190*190);else{for(const t of seen(inLight(i)))w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i);if(i!==1){w(P.sprop,B,216,2000);w(P.scar,B,1656,480);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'discard',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
   const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
-  const SM={16:G.smT,17:G.smS};if(G.nIns)for(const t of seen(inView()))d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,t.n,0,0,t.i);
+  const SM={16:G.smT,17:G.smS};if(G.nIns)for(const t of seen(inView()))d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i);
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&S.env===4){d(P.tree0,NB,660,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
   if(nr&&S.env===1){d(P.prop,NB,216,2000);d(P.car,NB,1656,480)}

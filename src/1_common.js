@@ -30,6 +30,15 @@ fn vn2(p:vec2f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);
 fn riverD(p:vec2f)->f32{let s=p.x*.42+p.y*.907;return p.x*.907-p.y*.42-1750.-420.*sin(s/1900.+.6)-170.*sin(s/730.);}
 fn parkAt(p:vec2f)->f32{let g=floor(floor(p/110.)/vec2f(4.,3.));return step(h12(g+vec2f(61.,17.)),.075)*step(700.,length((g*vec2f(4.,3.)+vec2f(2.,1.5))*110.));}
 fn boulD(p:vec2f)->f32{return min(select(1e5,abs(p.x*.62-p.y*.785),dot(p,p)>8.1e5),abs(length(p)-3650.));}
+// which blocks are built on: the edge of town is ragged, with fingers of housing and gaps. c: block number (the CPU has the same two)
+fn builtC(c:vec2f)->f32{let q=(c+.5)*110.;return step(length(q)*(.80+.42*vn2(q/2300.+5.))+h12(c+31.)*900.,6900.);}
+// blocks of houses with gardens, as against flats, shops and yards
+fn subC(c:vec2f)->f32{let q=(c+.5)*110.;return step(2300.,length(q))*step(850.,distance(q,vec2f(2600.,-1500.)))*step(.13,h12(c+7.));}
+// 1 on a built block or on the street along one
+fn builtAt(p:vec2f)->f32{let c=floor(p/110.);let b=(fract(p/110.+.5)-.5)*110.;let n=vec2f(select(1.,-1.,b.x>0.),select(1.,-1.,b.y>0.));let k=step(abs(b),vec2f(13.5));
+ var m=builtC(c);if(m<.5&&k.x>.5){m=builtC(c+vec2f(n.x,0.));}if(m<.5&&k.y>.5){m=builtC(c+vec2f(0.,n.y));}if(m<.5&&k.x*k.y>.5){m=builtC(c+n);}return m;}
+// metres to the nearest of the six roads that leave town
+fn laneD(p:vec2f)->f32{let r=length(p);let a=atan2(p.y,p.x);var m=1e5;for(var k=0;k<6;k++){let d=a-(f32(k)*1.0471976+.35+.16*sin(r/2300.+f32(k)*2.));m=min(m,abs(d-6.2831853*round(d/6.2831853))*r);}return m;}
 // fires take hold in clusters and leave gaps between them
 fn burnF(p:vec2f)->f32{return smoothstep(.43,.66,vn2(p/340.+3.)*.62+vn2(p/115.+9.)*.38);}
 fn emis(T:f32)->f32{return 2.2*pow(max(T,0.)/2.,5.)*smoothstep(.65,1.1,T);}

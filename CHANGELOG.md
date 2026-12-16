@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 - 2026-12-15
+- Yields up to 1 gigaton, with a preset for Gnomon, the 1 Gt bomb proposed in 1954 and never built.
+- What changes at that size: the part of the blast that bursts out of the top of the air no longer counts towards damage below, heat is limited by the curve of the earth and carries further over the haze, the upper air glows red as the shock passes through, dust walls stop growing with the blast, and daylight dims afterwards.
+- The panel shows how hard the ground shakes, as an earthquake magnitude, and how much of the blast is lost to space.
+- Blast tables reach 1500 km, the distance slider 1000 km.
+- New edge of town: a ragged border with streets of pitched-roof houses, gardens, drives and hedges, then six tree-lined roads, villages, farms and copses among the fields. Streets and sidewalks no longer run out over grass.
+
 ## 0.8.0 - 2026-12-15
 - Flat maps. Terrain, buildings, trees, clouds, dust and shadows now share one level ground that runs to the horizon, with a sky made to match it from high up.
 - Ground dust stays. The wall of dust keeps its billows, drifts with the wind and thins over half an hour or more. What hangs on far out gathers in separate low banks.

@@ -115,7 +115,7 @@ fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=
  let camA=select(U.cam.zx,U.cam.xz,ax==0u);// x: across, y: along
  let road=(floor(camA.x/110.+.5)+ln)*110.;let slot=floor(camA.y/st)+s;let al=(slot+.5)*st;let key=vec2f(road*.013+f32(ax)*3.+sd,slot);let r=h12(key+1.);let r2=h12(key*1.9+4.);let r3=h12(key*2.7+8.);
  let b0=abs((fract(al/110.+.5)-.5)*110.);if(b0<select(11.,15.,car)){return O;}if(car&&r<.48){return O;}
- let acr=road+sd*select(10.9,7.2+.3*r2,car);var base=select(vec3f(al,0.,acr),vec3f(acr,0.,al),ax==0u);if(length(base.xz)>6900.||abs(riverD(base.xz))<(select(99.,0.,abs(fract(road/330.+.5)-.5)<.02&&car))||parkAt(base.xz)>.5||boulD(base.xz)<22.){return O;}
+ let acr=road+sd*select(10.9,7.2+.3*r2,car);var base=select(vec3f(al,0.,acr),vec3f(acr,0.,al),ax==0u);if(builtAt(base.xz)<.5||abs(riverD(base.xz))<(select(99.,0.,abs(fract(road/330.+.5)-.5)<.02&&car))||parkAt(base.xz)>.5||boulD(base.xz)<22.){return O;}
  let f=(vi%36u)/6u;let pt=vi/36u;let k=corner(vi%6u)*2.-1.;let a3=f/2u;let sg=f32(f&1u)*2.-1.;var n=vec3f(0);var q=vec3f(0);
  if(a3==0u){n=vec3f(sg,0,0);q=vec3f(sg,k.y,-k.x*sg);}else if(a3==1u){n=vec3f(0,sg,0);q=vec3f(k.x*sg,sg,-k.y);}else{n=vec3f(0,0,sg);q=vec3f(k.x*sg,k.y,sg);}
  if(!hi&&car&&abs(s+.5)<12.){return O;}
@@ -382,7 +382,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
 const NP=12u;
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let D0=U.det[0];let c=vec2f(f32(ii%64u),f32(ii/64u))-32.;let h=vec2f(h12(c+5.),h12(c*1.7+31.));let h2=h12(c*2.3+11.);let g=D0.p.xz+(c+h)*230.;
- let city=U.env.x==1.;if(city&&(dot(g,g)>4.9e7||abs(riverD(g))<120.)){return O;}
+ let city=U.env.x==1.;if(city&&(builtAt(g)<.5||abs(riverD(g))<120.)){return O;}
  var burn=0.;var to=vec2f(0);var t=0.;
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.||D.b.y>=1.5){continue;}let v=D.p.xz-g;let b=smoothstep(D.d.z*1.05,D.d.z*.62,length(v));if(b>burn){burn=b;to=v/max(length(v),1.);t=min(D.p.w,(D.a.z-length(vec2f(length(v),D.p.y)))/345.+4.);}}
  let S=burn*mix(.35+.65*h2,1.,.3)*burnF(g)*step(select(.40,.12,city),h2);t-=5.+30.*h.x;if(S<.12||t<=0.){return O;}

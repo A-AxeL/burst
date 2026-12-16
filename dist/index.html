@@ -66,7 +66,7 @@ select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);bord
 <section id="s-wep"><h2>Weapon</h2>
 <select id="real" aria-label="Load a real bomb"></select>
 <button id="see" style="width:100%;margin:6px 0 4px">Look at the bomb</button>
-<label><span style="align-self:end">Yield</span><output id="o-W" class="big"></output><input type="range" id="W" min="-2" max="5" step=".01"></label>
+<label><span style="align-self:end">Yield</span><output id="o-W" class="big"></output><input type="range" id="W" min="-2" max="6" step=".01"></label>
 <div class="bar" aria-hidden="true"><i id="b-fi" style="--c:#e9a63c"></i><i id="b-fu" style="--c:#8fc3d9"></i><i id="b-ja" style="--c:#dd6a4c"></i></div>
 <dl class="mk"><i style="--c:#e9a63c"></i><dt>Fission core</dt><dd id="m-fi"></dd><i style="--c:#8fc3d9"></i><dt>Fusion fuel</dt><dd id="m-fu"></dd><i style="--c:#dd6a4c"></i><dt>Jacket</dt><dd id="m-ja"></dd></dl>
 <label>Fusion share<output id="o-fu"></output><input type="range" id="fu" min="0" max="0.98" step=".01"></label>
@@ -104,7 +104,7 @@ select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);bord
 <section id="s-view"><h2>View</h2>
 <div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="bomb2">Bomb</button></div>
 <p class="note" id="help"></p>
-<label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-1" max="2.5" step=".01"></label>
+<label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-1" max="3" step=".01"></label>
 <label>Field of view<output id="o-fov"></output><input type="range" id="fov" min="4" max="100" step="1"></label>
 <label>Exposure<output id="o-ev"></output><input type="range" id="ev" min="-4" max="4" step=".1"></label>
 <h3>Quality</h3>
@@ -114,10 +114,10 @@ select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);bord
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
 <dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3 4</dt><dd>Orbit, ground, fly, bomb</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
-<p class="note">Burst v0.8.0, <span id="h-f"></span></p></section>
+<p class="note">Burst v0.9.0, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
-<dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
+<dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-m0">Ground shake</dt><dd id="h-m"></dd><dt id="h-k0">Lost to space</dt><dd id="h-k"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
 <div class="small"><h3>The cloud</h3><dl class="rd"><dt>Top</dt><dd id="h-top"></dd><dt>Shock front</dt><dd id="h-r"></dd></dl></div></aside>
 <div id="act" class="pl" role="toolbar" aria-label="Detonation and time"><button id="go">Detonate</button>
 <div><button id="pause" class="ic" aria-label="Pause"><svg viewBox="0 0 20 20"><path id="pp" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button><button id="step" class="ic" aria-label="Single step"><svg viewBox="0 0 20 20"><path d="M3 3l9 7-9 7zM13 3h3.500v14H13z"/></svg></button><button id="rst" class="ic" aria-label="Reset"><svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 1-6.700 5h2.500A4.700 4.700 0 1 0 10 5.300V8L5 4.200 10 .5z"/></svg></button></div>
@@ -160,6 +160,15 @@ fn vn2(p:vec2f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);
 fn riverD(p:vec2f)->f32{let s=p.x*.42+p.y*.907;return p.x*.907-p.y*.42-1750.-420.*sin(s/1900.+.6)-170.*sin(s/730.);}
 fn parkAt(p:vec2f)->f32{let g=floor(floor(p/110.)/vec2f(4.,3.));return step(h12(g+vec2f(61.,17.)),.075)*step(700.,length((g*vec2f(4.,3.)+vec2f(2.,1.5))*110.));}
 fn boulD(p:vec2f)->f32{return min(select(1e5,abs(p.x*.62-p.y*.785),dot(p,p)>8.1e5),abs(length(p)-3650.));}
+// which blocks are built on: the edge of town is ragged, with fingers of housing and gaps. c: block number (the CPU has the same two)
+fn builtC(c:vec2f)->f32{let q=(c+.5)*110.;return step(length(q)*(.80+.42*vn2(q/2300.+5.))+h12(c+31.)*900.,6900.);}
+// blocks of houses with gardens, as against flats, shops and yards
+fn subC(c:vec2f)->f32{let q=(c+.5)*110.;return step(2300.,length(q))*step(850.,distance(q,vec2f(2600.,-1500.)))*step(.13,h12(c+7.));}
+// 1 on a built block or on the street along one
+fn builtAt(p:vec2f)->f32{let c=floor(p/110.);let b=(fract(p/110.+.5)-.5)*110.;let n=vec2f(select(1.,-1.,b.x>0.),select(1.,-1.,b.y>0.));let k=step(abs(b),vec2f(13.5));
+ var m=builtC(c);if(m<.5&&k.x>.5){m=builtC(c+vec2f(n.x,0.));}if(m<.5&&k.y>.5){m=builtC(c+vec2f(0.,n.y));}if(m<.5&&k.x*k.y>.5){m=builtC(c+n);}return m;}
+// metres to the nearest of the six roads that leave town
+fn laneD(p:vec2f)->f32{let r=length(p);let a=atan2(p.y,p.x);var m=1e5;for(var k=0;k<6;k++){let d=a-(f32(k)*1.0471976+.35+.16*sin(r/2300.+f32(k)*2.));m=min(m,abs(d-6.2831853*round(d/6.2831853))*r);}return m;}
 // fires take hold in clusters and leave gaps between them
 fn burnF(p:vec2f)->f32{return smoothstep(.43,.66,vn2(p/340.+3.)*.62+vn2(p/115.+9.)*.38);}
 fn emis(T:f32)->f32{return 2.2*pow(max(T,0.)/2.,5.)*smoothstep(.65,1.1,T);}
@@ -518,7 +527,7 @@ fn fireAt(p:vec3f,n:vec3f,wrap:f32)->vec3f{var s=vec3f(0);
 `;
 const R_SHK=/*wgsl*/`
 @group(0) @binding(12) var<storage,read> shk:array<vec2f>;
-fn shkAt(i:i32,d:f32)->vec2f{let x=clamp(log(max(d,10.)/10.)/10.3*63.,0.,62.99);let k=i32(x);return mix(shk[i*64+k],shk[i*64+k+1],x-f32(k));}
+fn shkAt(i:i32,d:f32)->vec2f{let x=clamp(log(max(d,10.)/10.)/11.9*63.,0.,62.99);let k=i32(x);return mix(shk[i*64+k],shk[i*64+k+1],x-f32(k));}
 `;
 const R_SHAD=/*wgsl*/`
 @group(0) @binding(13) var ltT:texture_3d<f32>;
@@ -633,7 +642,7 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
  let v=i.p-U.cam.xyz;let dist=length(v);let d=v/dist;let p=i.p.xz;let ty=U.env.x;
  let px=dist*U.cr.w*2./U.res.x/pow(max(abs(d.y),.02),.72);var n=normalize(i.n);
  let a0=mix(nt(p/9000.,.13),nt(vec2f(p.x*.6+p.y*.8,-p.x*.8+p.y*.6)/23700.,.43),.5);let a1=mix(nt(p/1400.,.37),nt(vec2f(p.x*.83-p.y*.56,p.x*.56+p.y*.83)/2310.,.61),.5);let a2=ntl(p/170.,.71,vec2f(p.x*.28+p.y*.96,-p.x*.96+p.y*.28)/287.,.17,lod(40.,px));let a3=ntl(p/19.,.29,vec2f(p.x*.73+p.y*.68,-p.x*.68+p.y*.73)/47.,.53,lod(7.,px));
- var alb=vec3f(.3);var plan=0.;var rough=1.;var em=vec3f(0);let slope=1.-n.y;
+ var bu=0.;var alb=vec3f(.3);var plan=0.;var rough=1.;var em=vec3f(0);let slope=1.-n.y;
  if(ty==0.){alb=mix(vec3f(.52,.40,.28),vec3f(.40,.29,.20),sat(a0.z*1.6-.3));alb*=.78+.3*a1.x+.22*(a2.z-.5)+.25*(a3.z-.5);
   let veg=smoothstep(.30,.62,a0.x*.5+a1.z*.5+.10*(a2.x-.5))*(.25+.75*smoothstep(500.,2600.,length(p)+700.*(a1.x-.5)));let wash=smoothstep(.06,.0,abs(a1.z-.5+.25*(a2.z-.5)));
   alb=mix(alb,vec3f(.175,.145,.095)*(.75+.5*a2.x),veg*.62);alb=mix(alb,vec3f(.50,.41,.31),wash*.35*veg);
@@ -641,18 +650,24 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
  else if(ty==1.){
   let r=length(p);let g=vec3f(.19,.175,.14);alb=mix(g,vec3f(.115,.135,.075),smoothstep(.45,.65,a1.x+a2.z*.2));
   let b=(fract(p/110.+.5)-.5)*110.;let e=min(abs(b.x),abs(b.y));var rd=1.-smoothstep(9.,10.+px,e);let f=lod(60.,px);
-  let urb=smoothstep(9500.,6500.,r);let rv=riverD(p);let bl=boulD(p);let pk=parkAt(p)*step(11.,e)*step(95.,abs(rv));
+  bu=select(builtAt(p),1.,r<4600.);if(r>9200.){bu=0.;}let urb=bu;let ce=floor(p/110.);let sbc=subC(ce);let lq=p-(ce+.5)*110.;let lan=select(1e5,laneD(p),r>5200.&&bu<.5);let rv=riverD(p);let bl=boulD(p);let pk=parkAt(p)*step(11.,e)*step(95.,abs(rv));
   // inside a park the block streets disappear
   let pin=parkAt(p+sign(b)*-14.)*parkAt(p);if(pin>.5){rd=0.;}plan=max(max(parkAt(p)*pin,step(abs(rv),95.)),step(bl,17.));
-  let sub=smoothstep(1300.,3000.,r)*(1.-.75*step(.62,h12(floor(p/110.)+7.)));
+  let sub=max(sbc,smoothstep(1300.,3000.,r)*(1.-.75*step(.62,h12(floor(p/110.)+7.))));
   // farmland around the city: fields of different crops, tracks and hedges between them
   if(urb<1.){let wq=p+vec2f(a0.x-.5,a0.z-.5)*900.;let rg=floor(p/6400.+.3);let an=h12(rg+3.)*1.2;let fp=vec2f(wq.x*cos(an)+wq.y*sin(an),wq.y*cos(an)-wq.x*sin(an))/vec2f(820.,430.);var fc=floor(fp);var ff=fract(fp);
    let sp=step(.5,h12(fc+9.));ff.x=mix(ff.x,fract(ff.x*2.),sp);fc.x+=sp*.5*floor(fract(fp.x)*2.);let fh=h12(fc*1.3+5.);
    var fa=mix(vec3f(.15,.165,.07),vec3f(.27,.23,.135),step(.38,fh));fa=mix(fa,vec3f(.085,.115,.045),step(.66,fh));fa=mix(fa,vec3f(.19,.145,.10),step(.86,fh));fa*=.82+.36*h12(fc+21.);
-   let row=.5+.5*sin(ff.y*mix(140.,90.,fh));fa*=1.-.10*row*lod(6.,px);let ed=min(min(ff.x,1.-ff.x)*820.*(1.-.5*sp),min(ff.y,1.-ff.y)*430.);fa=mix(fa,vec3f(.05,.07,.03),smoothstep(9.+px,4.,ed)*step(.45,h12(fc+31.))*.8);
-   let wd=smoothstep(.60,.66,a0.x*.55+a1.x*.45);fa=mix(fa,vec3f(.045,.065,.028)*(.7+.6*a2.x),wd);alb=mix(fa,alb,smoothstep(0.,.6,urb));}
+   let row=.5+.5*sin(ff.y*mix(140.,90.,fh));fa*=1.-.10*row*lod(6.,px);fa*=1.-.34*smoothstep(-.3,.9,sin(ff.y*430.*7.4+.9*(a3.x-.5)))*lod(.5,px)*step(fh,.86);fa*=mix(1.,.72+.56*a3.z,lod(9.,px));let ed=min(min(ff.x,1.-ff.x)*820.*(1.-.5*sp),min(ff.y,1.-ff.y)*430.);fa=mix(fa,vec3f(.05,.07,.03),smoothstep(9.+px,4.,ed)*step(.45,h12(fc+31.))*.8);
+   // the road out: asphalt, worn edges, a dashed line, grass verges and a ditch
+   fa=mix(fa,vec3f(.105,.125,.055)*(.8+.4*a3.x),smoothstep(12.+px,9.,lan));let ro=smoothstep(3.6+px,3.4,lan+.5*(a3.z-.5));
+   let wd=smoothstep(.60,.66,a0.x*.55+a1.x*.45)*step(13.,lan);fa=mix(fa,vec3f(.045,.065,.028)*(.7+.6*a2.x),wd);fa=mix(fa,vec3f(.10,.10,.102)*(.85+.3*a3.x),ro);fa=mix(fa,vec3f(.42),ro*lod(1.,px)*step(lan,.07)*step(.5,fract(r/8.)));fa=mix(fa,vec3f(.40),ro*lod(1.,px)*step(abs(lan-3.15),.06));alb=mix(fa,alb,urb);}
   let lawn=mix(vec3f(.085,.105,.045),vec3f(.155,.140,.080),smoothstep(.4,.62,a2.x*.6+h12(floor(p/55.)+3.)*.4))*(.75+.5*a3.x);let yard=mix(vec3f(.15,.15,.15),lawn,sub);
   alb=mix(alb,mix(yard,vec3f(.085,.085,.09),rd),urb*f);alb=mix(alb,mix(vec3f(.135),vec3f(.112,.118,.085),sub),urb*(1.-f)*.8);
+  // gardens: a drive up to every house, hedges between the lots, beds along the fence
+  if(sbc*urb>.5&&e>13.1){let lx=fract((lq.x+42.)/21.);let ay=abs(lq.y);let lf=lod(5.,px);let inx=step(abs(lq.x),42.);
+   alb=mix(alb,vec3f(.27,.262,.25)*(.85+.3*a3.x),inx*step(.70,lx)*step(lx,.84)*step(27.,ay)*lf);alb=mix(alb,vec3f(.036,.055,.022),(smoothstep(.035+px/21.,.02,min(lx,1.-lx))*step(ay,39.)*inx+smoothstep(.9+px,.5,ay)*inx)*lf*.9);
+   alb=mix(alb,vec3f(.105,.075,.05)*(.7+.6*a3.z),step(ay,3.2)*step(1.,ay)*inx*step(.45,h12(floor(p/21.)+5.))*lf*.8);}
   let grass=mix(vec3f(.060,.078,.034),vec3f(.112,.110,.058),a2.x)*(.7+.6*a3.z);let path=smoothstep(2.6+px*.5,1.4,abs(sin(p.x/61.+1.7*sin(p.y/83.))*26.))*lod(8.,px);
   alb=mix(alb,mix(grass,vec3f(.30,.27,.22),path),max(pin,pk*parkAt(p))*urb);
   // boulevard and ring road: dark lanes either side of a planted strip
@@ -669,7 +684,7 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
   // from the edge of space a forest is nearly black-green
   alb=mix(alb,vec3f(.050,.064,.040)*(.75+.5*a0.x),.85*smoothstep(25.,220.,px));}
  let a4=nt1(vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/3.7,.83,lod(.9,px));let a5=nt1(p/.83,.47,lod(.16,px));
- if(ty==1.&&plan<.5&&dot(p,p)<5.2e7){let bb=(fract(p/110.+.5)-.5)*110.;let ee=min(abs(bb.x),abs(bb.y));let walk=smoothstep(9.95,10.05,ee)*smoothstep(13.05,12.95,ee);let f1=lod(2.,px);
+ if(ty==1.&&plan<.5&&bu>.5){let bb=(fract(p/110.+.5)-.5)*110.;let ee=min(abs(bb.x),abs(bb.y));let walk=smoothstep(9.95,10.05,ee)*smoothstep(13.05,12.95,ee);let f1=lod(2.,px);
   let jo=step(.97,max(fract(p.x/1.5),fract(p.y/1.5)));alb=mix(alb,vec3f(.30,.295,.28)*(1.-.35*jo*lod(.2,px)),walk*f1);alb*=1.-.6*f1*smoothstep(.12,.0,abs(ee-10.));
   let crk=smoothstep(.022,.0,abs(a4.z-.5))*lod(.3,px)*smoothstep(.52,.66,a2.z+.25*(a3.z-.5));alb*=1.-.32*crk*step(ee,10.);
   let am=max(abs(bb.x),abs(bb.y));let cr2=select(bb.x,bb.y,abs(bb.y)<abs(bb.x));let lnk=lod(1.5,px)*step(ee,9.);
@@ -695,7 +710,7 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
   alb*=1.-.22*g*smoothstep(.50,.74,vn2(p/9.)*.6+a3.x*.4);n=normalize(n+vec3f(g1.x-.5,0.,g1.z-.5)*.8*g*lod(.05,px)+vec3f(g2.x-.5,0.,g2.z-.5)*.5*g*lod(.18,px));}
  var c=vec3f(0);let sh=shadow(i.p);let up=vec3f(0,1,0);
  // the river, except where every third street bridges it
- let bq=abs((fract(p/330.+.5)-.5)*330.);let riv=ty==1.&&abs(riverD(p))<85.&&min(bq.x,bq.y)>10.&&boulD(p)>17.&&dot(p,p)<9e7;
+ let bq=abs((fract(p/330.+.5)-.5)*330.);let riv=ty==1.&&abs(riverD(p))<85.&&min(bq.x,bq.y)>10.&&boulD(p)>17.&&dot(p,p)<2.4e8&&(dot(p,p)<2.7e7||laneD(p)>6.);
  if((ty==2.&&terH(p)<0.)||riv){
   let t=U.sim.y;let dp=select(-terH(p),40.,riv);var g=vec2f(0);var amp=select(.10,.035,riv);var s=select(90.,34.,riv);
   let wd=normalize(U.env.zw+vec2f(.01));
@@ -726,7 +741,7 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
 W_R.bld=R_SKY+R_FIRE+R_SHK+R_SHAD+/*wgsl*/`
 struct I{p:vec4f,s:vec4f};
 @group(0) @binding(5) var<storage,read> ins:array<I>;
-struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) l:vec3f,@location(3) @interpolate(flat) m:vec4f,@location(4) @interpolate(flat) z:vec4f};
+struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) l:vec3f,@location(3) @interpolate(flat) m:vec4f,@location(4) @interpolate(flat) z:vec4f,@location(5) e:vec2f};
 fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c);}
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  let J=ins[ii];let f=vi/6u;let k=vi%6u;let c=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[k];
@@ -736,6 +751,10 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
  let tree=J.s.w<0.;let sz=J.s.xyz*.5;var lc=q*sz;
  var wb=0.;if(tree&&U.obs2.x>.5&&distance(J.p.xz,U.cam.xz)<select(640.,150.,U.env.x==1.)){var N:V;N.q=vec4f(0,0,-1,0);return N;}
  if(tree){let tp=select(1.,select(.03,1.,U.env.x==1.),q.y>0.);lc.x*=tp;lc.z*=tp;}if(tree&&n.y==0.){n=normalize(n+vec3f(0,.35,0));}
+ let hs=J.p.w<0.;var he=vec2f(0.,2.); // a house: the ends run up to the ridge and are trimmed to the gable later, the top face becomes two slopes with eaves
+ if(hs){let ax0=sz.x>=sz.z;let lh=max(sz.x,sz.z);let sh=min(sz.x,sz.z);let rise=.72*sh;let ev=sz.y-rise;
+  if(ax==1u){let t=c.y*.5+.5;let al=c.x*(lh+.35);let ac=sg*mix(sh+.5,0.,t);let y=mix(ev-.5*rise/sh,sz.y,t)+.06;lc=select(vec3f(ac,y,al),vec3f(al,y,ac),ax0);let m=normalize(vec2f(sg*rise,sh));n=select(vec3f(m.x,m.y,0.),vec3f(0.,m.y,m.x),ax0);}
+  else if((ax==0u)==ax0){he=vec2f(select(lc.x,lc.z,ax0)/sh,(sz.y-lc.y)/rise);}else if(q.y>0.){lc.y=ev;}}
  let ct=vec3f(J.p.x,J.p.y+sz.y,J.p.z);let sd=J.p.w;let H=abs(J.s.w);
  var P=ct+lc;var dmg=0.;var burn=0.;var off=step(.5,U.sim.w);
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}
@@ -747,24 +766,24 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
    let base=vec3f(J.p.x,0.,J.p.z);let kx=normalize(vec3f(o.y,0.,-o.x));P=base+rot(P-base,kx,a);n=rot(n,kx,a);dmg=max(dmg,g);
    if(length(ct.xz-D.p.xz)<D.a.y*1.3){P=base-vec3f(0,40,0);}continue;}
   wb=max(wb,smoothstep(.015,.07,s.y)*step(0.,t0));
-  let res=.16+.28*h11(floor(J.p.x/55.)*7.1+floor(J.p.z/55.)*3.7)+.0012*H;let ov=s.y/res;
+  let res=(.16+.28*h11(floor(J.p.x/55.)*7.1+floor(J.p.z/55.)*3.7)+.0012*H)*select(1.,.72,hs);let ov=s.y/res;
   let hf=J.p.y/max(H,1.);dmg=max(dmg,smoothstep(.15,1.,ov));
   let top=select(0.,1.,ov>1.||(ov>.45&&hf>.95-(ov-.35)*1.3*h11(J.p.x*1.31+J.p.z*.77)));if(top<.5){continue;}
   let tt=max(t0-(1.-sat(ov-1.))*(.3+1.6*(1.-hf))*(.6+rb),0.);
-  let push=min(s.y*45.,110.)*(.4+ra);let vy=min(s.y*7.,16.)*(rb-.3);
+  let push=min(s.y*45.,110.)*(.4+ra)*select(1.,.45,hs);let vy=min(s.y*7.,16.)*(rb-.3);
   let y0=ct.y;let yl=sz.y*.25+2.5*rc;let tl=(vy+sqrt(vy*vy+19.6*max(y0-yl,0.)))/9.8;let te=min(tt,tl);
   let dr=push*(1.-exp(-te*1.1))/1.1;let kx=normalize(vec3f(o.y+.5*(ra-.5),.3*(rb-.5),-o.x+.5*(rc-.5)));
-  let an=te*(.4+1.6*rb)*min(ov,3.);
+  let an=te*(.4+1.6*rb)*min(ov,3.)*select(1.,.12,hs);
   var cp=ct+vec3f(o.x*dr,vy*te-4.9*te*te,o.y*dr)+vec3f(ra-.5,0.,rc-.5)*te*6.;cp.y=max(cp.y,yl);
-  var sc=mix(vec3f(1.),vec3f(.75,.5,.75),sat(tt));if(s.y>6.){sc*=sat(1.-tt*3.);}
+  var sc=mix(vec3f(1.),select(vec3f(.75,.5,.75),vec3f(1.08,.24,1.08),hs),sat(tt));if(hs){cp.y-=(1.-sc.y)*sz.y*.9;cp.y=max(cp.y,sz.y*sc.y*.8);}if(s.y>6.){sc*=sat(1.-tt*3.);}
   P=cp+rot(lc*sc,kx,an);n=rot(n,kx,an);
  }
  P.y=max(P.y,-60.);let dd=P.xz;
  var O:V;O.q=U.vp*vec4f(P,1);O.p=P;O.n=n;O.l=lc+vec3f(0,ct.y,0);O.m=vec4f(sd,dmg,burn,select(off,2.,tree));
- O.z=vec4f(f32(ax),select(h11(floor(J.p.x/19.)*3.3+floor(J.p.z/19.)*8.9),J.s.x,tree),H,wb);return O;}
+ O.z=vec4f(f32(ax),select(h11(floor(J.p.x/19.)*3.3+floor(J.p.z/19.)*8.9),J.s.x,tree),H,wb);O.e=he;return O;}
 @fragment fn fs(i:V,@builtin(front_facing) ff:bool)->@location(0) vec4f{
  let v=i.p-U.cam.xyz;let dist=length(v);let d=v/dist;var n=normalize(i.n);let px=dist*U.cr.w*2./U.res.x;
- var alb=vec3f(.1);var em=vec3f(0);var sp=0.;let dm=i.m.y;
+ var alb=vec3f(.1);var em=vec3f(0);var sp=0.;let dm=i.m.y;let hs=i.m.x<0.;if(i.e.y<abs(i.e.x)){discard;}
  if(i.m.w<=1.5&&dm>.02){ // chew the walls into ragged edges and holes as damage grows
   let hole=vn3(i.l*.42+i.m.x*13.)*.55+vn3(i.l*1.3+i.m.x*7.)*.30+vn3(i.l*4.1)*.15;if(hole<dm*.47-.03*sat(px*2.)){discard;}}
  if(!ff){n=-n;}
@@ -781,7 +800,7 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
   var wq=1.;let h=i.z.y;alb=mix(vec3f(.34,.32,.29),mix(vec3f(.30,.20,.16),vec3f(.42,.42,.43),step(.5,fract(h*5.))),step(.35,h));
   if(i.z.x!=1.){let u=select(i.l.xy,i.l.zy,i.z.x==0.);let g=u/vec2f(3.4,3.6);let id=floor(g);let f=fract(g);
    let aa=sat(1.6-px/1.6);let gl=step(.7,fract(h*13.))*step(40.,i.z.z);let wx=mix(.2,.06,gl);let wy=mix(.28,.1,gl);
-   let w=step(wx,f.x)*step(f.x,1.-wx)*step(wy,f.y)*step(f.y,.92);let cov=mix(.36,.72,gl);let W=mix(cov,w,aa);
+   let w=step(wx,f.x)*step(f.x,1.-wx)*step(wy,f.y)*step(f.y,.92);let cov=mix(.36,.72,gl)*select(1.,.6,hs);let W=mix(cov,w,aa)*step(1.,i.e.y)*select(1.,step(.22,h12(id+i.m.x)),hs);
    let near=sat(1.2-px*9.);wq=mix(1.,.08+1.5*W*smoothstep(1.,.2,f.y*.6)+.5*smoothstep(.75,1.,f.y)*step(.2,f.x)*step(f.x,.8),near);let wo=step(h12(id*1.7+i.m.x*31.),i.z.w);let jag=step(.5+.4*vn2(f*7.+id*3.),abs(f.x-.5)*2.+abs(f.y-.5));let gls=W*(1.-wo*(1.-jag*.8*near));
    alb=mix(alb*.95,vec3f(.035,.045,.055),W*(1.-dm*.5));sp=gls*(1.-dm);
    // close up: frames, sills, brick courses, curtains and dark rooms behind broken glass
@@ -811,7 +830,8 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
    if(U.sunC0.w>.5&&i.m.w<.5){em=mix(vec3f(1.,.68,.36),vec3f(.75,.86,1.),step(.75,h12(id+3.)))*mix(.38*cov,lit*w,aa)*.28*(1.-gk);em+=vec3f(1.,.80,.55)*shopL*gk*.16*(.6+.4*vn2(u*3.));}
   }else{alb=vec3f(.2)+.12*h;
    if(i.z.z<14.){let rh=h11(i.m.x*7.7);alb=mix(vec3f(.215,.105,.070),vec3f(.135,.130,.130),step(.34,rh));alb=mix(alb,vec3f(.150,.112,.085),step(.60,rh));alb=mix(alb,vec3f(.30,.29,.27),step(.84,rh));alb*=.85+.3*h11(i.m.x*3.1);}
-   let q=i.l.xz;let c=floor(q/6.5);let k=h12(c+i.m.x*9.);let e=abs(fract(q/6.5)-.5);let box=step(max(e.x,e.y*1.4),.22)*step(.62,k)*sat(1.5-px);alb=mix(alb,vec3f(.34,.35,.35)*(.6+.4*step(.1,fract(q.x*1.6))),box);alb*=.8+.35*vn2(q*.9);}
+   if(hs){let rw=i.l.y*1.9/.3;alb*=1.-.28*smoothstep(.5,.12,px/.3)*step(.82,fract(rw))-.10*smoothstep(.5,.12,px/.3)*step(.5,fract(i.l.x*2.2+i.l.z*2.2+.5*floor(rw)));}
+   let q=i.l.xz;let c=floor(q/6.5);let k=h12(c+i.m.x*9.);let e=abs(fract(q/6.5)-.5);let box=step(max(e.x,e.y*1.4),.22)*step(.62,k)*sat(1.5-px)*select(1.,0.,hs);alb=mix(alb,vec3f(.34,.35,.35)*(.6+.4*step(.1,fract(q.x*1.6))),box);alb*=.8+.35*vn2(q*.9);}
   if(!ff){let fl=fract(i.l.y/3.6);alb=mix(vec3f(.16,.15,.14),vec3f(.34,.33,.31),step(fl,.09))*(.5+.5*vn3(i.l*.8));sp=0.;em*=.3;}
   alb*=.82+.3*vn3(i.l*.35+i.m.x*50.);let soot=smoothstep(.25,.75,vn3(vec3f(i.l.x*.22,i.l.y*.09,i.l.z*.22)+i.m.x*11.)*.7+vn3(i.l*.9)*.3+i.m.z*.12);alb=mix(alb,alb*.22,max(i.m.z*(.25+.75*soot),dm*.40));
   let fl=i.m.z*burnF(i.p.xz)*step(.45,fract(i.m.x*17.3))*smoothstep(1.,8.,U.det[0].p.w-9.*fract(i.m.x*5.1))*smoothstep(1400.,300.,U.det[0].p.w);
@@ -864,7 +884,9 @@ fn dLife()->f32{return max(700.,1.3/U.nB.z);}
 fn dLeft(t:f32)->f32{let x=t/dLife();return exp(-x*x*.9)*smoothstep(2.6,2.1,x);}
 // how far the low wind has carried it
 fn dRun(t:f32)->vec2f{return windAt(120.).xz*.7*t;}
-fn bankH(Rd:f32,t:f32)->f32{return (12.+Rd*.055)*1.3*(1.+.5*smoothstep(20.,900.,t));}
+// dust walls do not grow with the blast for ever: the air is only so deep
+fn hk(Rd:f32)->f32{return 1./sqrt(1.+Rd*Rd/3.0e9);}
+fn bankH(Rd:f32,t:f32)->f32{return (12.+Rd*hk(Rd)*.055)*1.3*(1.+.5*smoothstep(20.,900.,t));}
 fn domeR(D:Det)->f32{let m=1750.*pow(D.a.x/23.,.3333);return .84*m*(1.-exp(-D.a.z/m*1.12));}
 fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=0.;let up=max(smoothstep(40.,900.,U.cam.y),1.-U.obs3.w);
   for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}let R=D.a.z;
@@ -875,7 +897,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=
      let g=q*(Rd/max(Ro,1.))/Rd;let sd0=D.c.w*.137;
      let b1=nzl(vec3f(g*.61+sd0,.31+age*.12)).z;let b2=nzl(vec3f(g.x*1.31-g.y*.94,g.x*.94+g.y*1.31,.67+sd0+age*.25)).x;
      let lob=sat(.5+(b1-.5)*1.5+(b2-.52)*1.15);
-     let toe=exp(-w*w*60.);let H=Rd*(1.55+.35*step(abs(U.env.x-1.),.5))*(.010+.075*toe*smoothstep(0.,.06,w)*(1.2-fr)+.060*(1.-exp(-w*3.))*(1.-fr*.75)+.034*(1.-exp(-age*1.6)))*(.22+1.55*lob)*(1.+.55*up*smoothstep(.75,.2,fr))
+     let toe=exp(-w*w*60.);let H=Rd*hk(Rd)*(1.55+.35*step(abs(U.env.x-1.),.5))*(.010+.075*toe*smoothstep(0.,.06,w)*(1.2-fr)+.060*(1.-exp(-w*3.))*(1.-fr*.75)+.034*(1.-exp(-age*1.6)))*(.22+1.55*lob)*(1.+.55*up*smoothstep(.75,.2,fr))
       // the dust has to climb: nothing stands tall the moment the front goes by
       *(1.-exp(-max(R-length(vec2f(rr,D.p.y)),0.)/max(345.,.4*R/D.p.w)*1.5/(1.+Rd/2500.)))+1.;
      let y=p.y/H;
@@ -899,7 +921,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=
       let dr=sat(.5+(sk-.5)*2.6+(wd-.5)*.8+(wm-.52)*.6);
       // from the air the front has a ragged, filling-in edge; spray over water and powder snow are thinner than soil
       let edge=x/min(Ro,Rf)+(sk-.5)*.55+(wm-.5)*.22;let lift=mix(1.,smoothstep(.02,.42,edge),up)*select(select(1.,.5,U.env.x==3.),mix(.35,.10,up),U.env.x==2.);
-      let hf=min((8.+D.a.w*.034*s)*(1.-exp(-x/(22.+D.a.w*.016)))*(1.+.35*(1.-exp(-ag*.25))+.25*(1.-exp(-ag/420.)))*(.45+1.15*dr)*mix(1.,.35+1.1*smoothstep(.40,.70,wd),smoothstep(30.,150.,ag))+2.5,hm*.95);
+      let hf=min((8.+D.a.w*hk(D.a.w)*.034*s)*(1.-exp(-x/(22.+D.a.w*.016)))*(1.+.35*(1.-exp(-ag*.25))+.25*(1.-exp(-ag/420.)))*(.45+1.15*dr)*mix(1.,.35+1.1*smoothstep(.40,.70,wd),smoothstep(30.,150.,ag))+2.5,hm*.95);
       if(p.y<hf*1.02){let c3=vec3f(lq.x,p.y*1.5-min(ag,60.)*3.-max(ag-60.,0.)*.5,lq.y)/sc;
        let n=nzl(c3*.5).x*.42+nzl(c3.zyx*1.27+.4).x*.33+nzl(c3*3.1).x*.25;
        // a deep bank seen from inside it; from the air it thins to drifts over bare ground
@@ -914,7 +936,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=
   if(D.b.w>0.){let dv=p-D.p.xyz;let dd=length(dv)/R;
    if(dd<.97&&p.y>0.){let s=p/(R*.55+400.);let n=textureSampleLevel(nz,smpR,s,0.).z;let n3=textureSampleLevel(nz,smpR,s.zxy*3.1+.3,0.).x;let s1=vn2(vec2f(p.y/170.,7.3+D.c.w))*.55+vn2(vec2f(p.y/610.,1.7))*.45;let hy=(.85+.15*sin(p.y/(260.+.06*R)+n*9.))*mix(2.6*smoothstep(.50,.80,s1+.22*(n-.5)+.10*(n3-.5)),1.,smoothstep(.60,.90,U.env.y));
     let sh=smoothstep(.97,.92,dd)*smoothstep(.45,.80,dd);let dn=D.b.w*sh*sat((n-.50)*4.2+(n3-.5)*1.6+.22)*hy*.6*exp(-max(p.y-2500.,0.)/2600.)*abs(U.m1.y)/R;r.d+=dn;r.v+=dn*.8;r.alb+=dn*vec3f(.98);}}
-  if(D.p.y>45e3){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.93)/.05;let k=exp(-kx*kx)*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
+  if(D.p.y>45e3||(D.a.x>2e5&&p.y>45e3)){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.93)/.05;let k=exp(-kx*kx)*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
  }
  let pc=pil(p);if(pc>.002){let dn=pc*6.5/U.cap.w*U.dom.w*U.sim.z/(U.m0.w*1.5);r.d+=dn;r.v+=dn*.95;r.alb+=dn*vec3f(.985);}
  if(r.d>0.){r.alb/=r.d;r.v/=r.d;}return r;}
@@ -958,7 +980,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
    if(k>0.&&Ro>1.){let s=sqrt(k);let t0=max((-B-s)/A,y0);let t1=min((-B+s)/A,y1);if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,-hm*.13/max(abs(d.y),.02));xn++;}}}
   if(D.b.y>1.5&&D.b.y<2.5&&D.p.w<7.){let rd=domeR(D);let sc=vec3f(1.,1./.74,1.);let o1=(ro-vec3f(D.p.x,.34*rd,D.p.z))*sc;let d1=d*sc;let A=dot(d1,d1);let B=dot(o1,d1);let k=B*B-A*(dot(o1,o1)-1.09*rd*rd);
    if(k>0.){let s=sqrt(k);let t0=max((-B-s)/A,0.);let t1=(-B+s)/A;if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,rd*.035);xn++;}}}
-  if(D.b.w>0.||D.p.y>45e3){let B=dot(oc,d);let k=B*B-dot(oc,oc)+D.a.z*D.a.z;if(k>0.){let s=sqrt(k);let t0=max(-B-s,0.);let t1=-B+s;if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,D.a.z*.05);xn++;}}}
+  if(D.b.w>0.||D.p.y>45e3||(D.a.x>2e5&&D.p.w<400.)){let B=dot(oc,d);let k=B*B-dot(oc,oc)+D.a.z*D.a.z;if(k>0.){let s=sqrt(k);let t0=max(-B-s,0.);let t1=-B+s;if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,D.a.z*.05);xn++;}}}
   if(D.d.y>0.){let R=D.d.x;let B=dot(oc,d);let k=B*B-dot(oc,oc)+R*R;if(k>0.){let t=max(-B-sqrt(k),0.);if(t<ft&&-B+sqrt(k)>0.){let p=(oc+d*t)/R;
     let n=vn3(p*5.+D.c.w)*.6+vn3(p*13.+D.c.w)*.4;let mu=sat(-dot(p,d));ft=t;fa=sat(D.c.z*1.25/max(D.p.w,1e-4)-1.)*smoothstep(0.,.12,mu);fa=min(fa,1.);
     fe=bb(D.d.y)*min(emis(D.d.y*(.86+.28*n)*(.75+.25*sqrt(mu))),2.5e4);if(D.p.w<.03){fe=mix(vec3f(.93,.97,1.06)*9000.*(.45+1.1*n)*(.8+.5*pow(1.-mu,2.)),fe,smoothstep(.002,.03,D.p.w));}}}}
@@ -1247,7 +1269,7 @@ fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=
  let camA=select(U.cam.zx,U.cam.xz,ax==0u);// x: across, y: along
  let road=(floor(camA.x/110.+.5)+ln)*110.;let slot=floor(camA.y/st)+s;let al=(slot+.5)*st;let key=vec2f(road*.013+f32(ax)*3.+sd,slot);let r=h12(key+1.);let r2=h12(key*1.9+4.);let r3=h12(key*2.7+8.);
  let b0=abs((fract(al/110.+.5)-.5)*110.);if(b0<select(11.,15.,car)){return O;}if(car&&r<.48){return O;}
- let acr=road+sd*select(10.9,7.2+.3*r2,car);var base=select(vec3f(al,0.,acr),vec3f(acr,0.,al),ax==0u);if(length(base.xz)>6900.||abs(riverD(base.xz))<(select(99.,0.,abs(fract(road/330.+.5)-.5)<.02&&car))||parkAt(base.xz)>.5||boulD(base.xz)<22.){return O;}
+ let acr=road+sd*select(10.9,7.2+.3*r2,car);var base=select(vec3f(al,0.,acr),vec3f(acr,0.,al),ax==0u);if(builtAt(base.xz)<.5||abs(riverD(base.xz))<(select(99.,0.,abs(fract(road/330.+.5)-.5)<.02&&car))||parkAt(base.xz)>.5||boulD(base.xz)<22.){return O;}
  let f=(vi%36u)/6u;let pt=vi/36u;let k=corner(vi%6u)*2.-1.;let a3=f/2u;let sg=f32(f&1u)*2.-1.;var n=vec3f(0);var q=vec3f(0);
  if(a3==0u){n=vec3f(sg,0,0);q=vec3f(sg,k.y,-k.x*sg);}else if(a3==1u){n=vec3f(0,sg,0);q=vec3f(k.x*sg,sg,-k.y);}else{n=vec3f(0,0,sg);q=vec3f(k.x*sg,k.y,sg);}
  if(!hi&&car&&abs(s+.5)<12.){return O;}
@@ -1514,7 +1536,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
 const NP=12u;
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let D0=U.det[0];let c=vec2f(f32(ii%64u),f32(ii/64u))-32.;let h=vec2f(h12(c+5.),h12(c*1.7+31.));let h2=h12(c*2.3+11.);let g=D0.p.xz+(c+h)*230.;
- let city=U.env.x==1.;if(city&&(dot(g,g)>4.9e7||abs(riverD(g))<120.)){return O;}
+ let city=U.env.x==1.;if(city&&(builtAt(g)<.5||abs(riverD(g))<120.)){return O;}
  var burn=0.;var to=vec2f(0);var t=0.;
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.||D.b.y>=1.5){continue;}let v=D.p.xz-g;let b=smoothstep(D.d.z*1.05,D.d.z*.62,length(v));if(b>burn){burn=b;to=v/max(length(v),1.);t=min(D.p.w,(D.a.z-length(vec2f(length(v),D.p.y)))/345.+4.);}}
  let S=burn*mix(.35+.65*h2,1.,.3)*burnF(g)*step(select(.40,.12,city),h2);t-=5.+30.*h.x;if(S<.12||t<=0.){return O;}
@@ -1686,7 +1708,7 @@ const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mi
 const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]}};
 
 /* ---------- blast physics ---------- */
-const C0=340,KT=4.184e12;
+const C0=340,KT=4.184e12,TX=11.9; // TX: the blast tables run from 10 m to 10 m times e to this, about 1500 km
 const pAmb=y=>101325*Math.exp(-y/7600);
 const overP=z=>z<1.0877?6.7/z**3+1:.975/z+1.455/z**2+5.85/z**3;       // Brode, z in m/kg^(1/3), result / ambient
 // what the ground adds. The wave bounces off it, catches up with itself and merges into one steep front (the Mach stem), which is why an
@@ -1695,15 +1717,22 @@ const overP=z=>z<1.0877?6.7/z**3+1:.975/z+1.455/z**2+5.85/z**3;       // Brode, 
 const mach=(h,x)=>{const r=h/Math.max(x,1);return(1+0.932*r/(r+.12)+0.714*Math.exp(-(((r-0.554)/0.352)**2))*r/(r+.05))/(1+(Math.hypot(h,x)/3206)**1.998)};
 // best burst height and the reach it gives for a wanted pressure, in metres per cube root of a kiloton
 const HOBT={};function bestHob(psi){if(HOBT[psi])return HOBT[psi];const s=Math.cbrt(.875e6),P=(h,x)=>overP(Math.hypot(h,x)/s)*14.7*mach(h,x),at=h=>{let x=4000;while(x>4&&P(h,x)<psi)x-=4;return x};let b=[0,0];for(let h=0;h<1500;h+=10){const x=at(h);if(x>b[1])b=[h,x]}return HOBT[psi]={h:b[0],x:b[1],s:at(0)}}
+// a fireball wider than the thick part of the air is not held in: the part above the weather bursts out into space and takes its share of the
+// blast with it. Nothing this size was ever tested, so this is an estimate. 1 = all of it stays
+const held=(W,h)=>h<2e4?1/(1+.9*W/1e6):1;
+// how far away the curve of the earth still lets light from a height y be seen. The maps are flat, real places are not
+const horizon=y=>3570*Math.sqrt(Math.max(y,1));
+// the shaking, as an earthquake magnitude. Buried shots couple best, airbursts hardly at all
+const quake=D=>4.45+.75*Math.log10(D.W*(D.type>1?1:D.type?.004+.02*D.couple:.0015*Math.exp(-D.h/9000)));
 function shockTable(W,hob){
   const k=pAmb(Math.max(hob,0))/101325,att=hob<0?.7:1;
-  const cw=Math.cbrt(W),We=.5*W*1e6*(hob<0?.3:1.75),s=Math.cbrt(We/Math.max(k,1e-5)),o=new Float32Array(128);let t=0,pd=0;
-  for(let i=0;i<64;i++){const d=10*Math.exp(10.3*i/63),p=overP(d/s),u=C0*Math.sqrt(1+.857*p);
+  const cw=Math.cbrt(W),We=.5*W*1e6*(hob<0?.3:1.75)*held(W,hob),s=Math.cbrt(We/Math.max(k,1e-5)),o=new Float32Array(128);let t=0,pd=0;
+  for(let i=0;i<64;i++){const d=10*Math.exp(TX*i/63),p=overP(d/s),u=C0*Math.sqrt(1+.857*p);
     t+=i?(d-pd)/((u+C0*Math.sqrt(1+.857*overP(pd/s)))*.5):.4*d/u;pd=d;o[i*2]=t;o[i*2+1]=p*att*(hob>8000?k**.6:mach(Math.max(hob,0)/cw,Math.sqrt(Math.max(d*d-hob*hob,0))/cw));}
   return o;}
-const tabAt=(T,d,c)=>{const x=clamp(Math.log(Math.max(d,10)/10)/10.3*63,0,62.99),i=x|0;return mix(T[i*2+c],T[i*2+2+c],x-i)};
-const frontR=(T,t)=>{if(t<=T[0])return 10*Math.max(t/T[0],0)**.4;let i=0;while(i<62&&T[i*2+2]<t)i++;return 10*Math.exp(10.3*(i+clamp((t-T[i*2])/(T[i*2+2]-T[i*2]),0,1))/63)};
-const rangeFor=(T,p)=>{let i=0;while(i<62&&T[i*2+3]>p)i++;const a=T[i*2+1],b=T[i*2+3];return 10*Math.exp(10.3*(i+clamp((a-p)/(a-b+1e-9),0,1))/63)};
+const tabAt=(T,d,c)=>{const x=clamp(Math.log(Math.max(d,10)/10)/TX*63,0,62.99),i=x|0;return mix(T[i*2+c],T[i*2+2+c],x-i)};
+const frontR=(T,t)=>{if(t<=T[0])return 10*Math.max(t/T[0],0)**.4;let i=0;while(i<62&&T[i*2+2]<t)i++;return 10*Math.exp(TX*(i+clamp((t-T[i*2])/(T[i*2+2]-T[i*2]),0,1))/63)};
+const rangeFor=(T,p)=>{let i=0;while(i<62&&T[i*2+3]>p)i++;const a=T[i*2+1],b=T[i*2+3];return 10*Math.exp(TX*(i+clamp((a-p)/(a-b+1e-9),0,1))/63)};
 function fireballR(W,h){const E=.45*W*KT*(h>45e3?.12:1),P=pAmb(Math.max(h,0));let r=Math.cbrt(3*E/(4*Math.PI*3.5*P*.95));r=Math.min(r,17000);return r;}
 function makeDet(W,x,z,h){
   let Rf=fireballR(W,h),type=0,couple=0;
@@ -1711,7 +1740,7 @@ function makeDet(W,x,z,h){
   const T=shockTable(W,h),D={W,x,z,h,Rf,type,couple,T,t:0,seed:Math.random()*50,heard:false};
   D.tmax=.0417*W**.44;D.Pmax=3.18*W**.56*KT;D.ts=5*(W/1000)**.4;
   const g=d=>d>Math.abs(h)?Math.sqrt(d*d-h*h):0;
-  D.Rd=h<20000?g(rangeFor(T,.27)):0;D.Rfire=h<30000?g(530*Math.sqrt(W)):0;
+  D.Rd=h<20000?g(rangeFor(T,.27)):0;D.Rfire=h<30000?g(Math.min(530*Math.sqrt(W),.72*horizon(h+Rf))):0;
   const land=S.env!==2;
   D.dust=type>1?.5:(land?[1,.85,0,.75,.6][S.env]:.32)*sstep(Rf*5+300,Rf*1.2,h);
   const sd=-h/W**(1/3);
@@ -1743,6 +1772,7 @@ const PRE=[
  {n:'Forest road',W:340,h:1500,env:4,tod:16.4,rh:.5,wind:4,cam:'ground',d:4.6,fu:.5,jk:'uranium'},
  {n:'Rain over a city',W:20,h:560,env:1,tod:10,rh:.8,wind:5,cam:'ground',d:2.6,cloud:'rain'},
  {n:'Six-warhead salvo',W:150,h:700,env:1,tod:19.0,rh:.5,wind:5,cam:'orbit',d:11,num:6,spread:3600,fu:.5,jk:'uranium'},
+ {n:'Gnomon, 1 gigaton',W:1e6,h:60,env:0,tod:9.5,rh:.45,wind:8,cam:'orbit',d:120,pt:.12,fu:.5,jk:'uranium',s:'Never built. Edward Teller put it forward in 1954, as the trigger for one ten times bigger. Its fireball is wider than the thick part of the atmosphere.'},
 ];
 // box around each model: centre height and half sizes. v: how far off to stand, up: where to look
 const BOMB=[{b:[-12,15,18,15],v:8.5},{b:[0,2,2,2],v:4.2},{b:[0,2.2,2.2,2.2],v:4.6},{b:[14,11,20,11],v:15,up:1.5},{b:[0,31,9,27],v:21,up:1.5},{b:[0,17,14,7],v:24,up:-1},{b:[0,31,9,27],v:17,up:.5},{b:[0,1.2,1.2,1.2],v:2.1},{b:[-6,15,41,15],v:9,up:.4},{b:[0,.6,.6,.6],v:1.15},{b:[-5,33,27,7],v:58,up:5},{b:[7,12,9,7],v:24,up:6},{b:[-5,2.2,10,2.2],v:17,up:-5},{b:[0,1.2,1.2,1.2],v:2.9}];
@@ -1853,27 +1883,47 @@ function bump(x,y,z,r){if(S.env!==1)return null;let hit=null;
 const riverD=(x,z)=>{const s=x*.42+z*.907;return x*.907-z*.42-1750-420*Math.sin(s/1900+.6)-170*Math.sin(s/730)};
 const h12=(x,y)=>{const f=Math.fround,fr=v=>f(v-Math.floor(v));let a=fr(f(x*f(.1031))),b=fr(f(y*f(.1031))),c=a;const q=f(f(a*f(b+33.33))+f(b*f(c+33.33))+f(c*f(a+33.33)));a=f(a+q);b=f(b+q);c=f(c+q);return fr(f(f(a+b)*c))};
 const parkAt=(x,z)=>{const a=Math.floor(Math.floor(x/110)/4),b=Math.floor(Math.floor(z/110)/3);return h12(a+61,b+17)<=.075&&Math.hypot((a*4+2)*110,(b*3+1.5)*110)>700};
+const vn2=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);return mix(mix(h12(i,j),h12(i+1,j),u),mix(h12(i,j+1),h12(i+1,j+1),u),v)};
+const builtC=(a,b)=>{const x=(a+.5)*110,z=(b+.5)*110;return Math.hypot(x,z)*(.80+.42*vn2(x/2300+5,z/2300+5))+h12(a+31,b+31)*900<=6900};
+const subC=(a,b)=>{const x=(a+.5)*110,z=(b+.5)*110;return Math.hypot(x,z)>=2300&&Math.hypot(x-2600,z+1500)>=850&&h12(a+7,b+7)>=.13};
+const laneA=(k,r)=>k*Math.PI/3+.35+.16*Math.sin(r/2300+k*2);
+const laneD=(x,z)=>{const r=Math.hypot(x,z),a=Math.atan2(z,x);let m=1e5;for(let k=0;k<6;k++){const d=a-laneA(k,r);m=Math.min(m,Math.abs(d-2*Math.PI*Math.round(d/2/Math.PI))*r)}return m};
 const boulD=(x,z)=>Math.min(x*x+z*z>8.1e5?Math.abs(x*.62-z*.785):1e5,Math.abs(Math.hypot(x,z)-3650));
 function buildInst(){
   const a=[],r=rng(7),low=S.q==='Low';
   foot.clear();
   const tr2=rng(21),tree=(x,z,h)=>{if(Math.abs(riverD(x,z))<100)return;const w=h*(.55+.25*tr2());a.push(x,0,z,tr2()*100,w,h,w,-h)};
-  const box=(x,z,w,d,h)=>{const q=Math.max(w,d)*.6;if(Math.abs(riverD(x,z))<100+q||boulD(x,z)<19+q*.9)return;for(const kx of[0,1])for(const kz of[0,1]){const k=Math.floor((x+(kx?1:-1)*w/2)/110)+','+Math.floor((z+(kz?1:-1)*d/2)/110);let l=foot.get(k);if(!l)foot.set(k,l=[]);const b=[x,z,w/2,d/2,h];if(!l.some(q=>q[0]===x&&q[1]===z&&q[2]>=w/2))l.push(b)}const big=h>34,nx=big&&!low?2:1,ny=Math.max(1,Math.min(big?9:2,Math.round(h/(big?17:7))));
+  const solid=(x,z,w,d,h)=>{for(const kx of[0,1])for(const kz of[0,1]){const k=Math.floor((x+(kx?1:-1)*w/2)/110)+','+Math.floor((z+(kz?1:-1)*d/2)/110);let l=foot.get(k);if(!l)foot.set(k,l=[]);const b=[x,z,w/2,d/2,h];if(!l.some(q=>q[0]===x&&q[1]===z&&q[2]>=w/2))l.push(b)}};
+  // a house: walls and a pitched roof, marked by a negative seed
+  const house=(x,z,w,d,h)=>{if(Math.abs(riverD(x,z))<106||boulD(x,z)<24)return;solid(x,z,w,d,h*.7);a.push(x,0,z,-(tr2()*100+.01),w,h,d,h)};
+  const box=(x,z,w,d,h)=>{const q=Math.max(w,d)*.6;if(Math.abs(riverD(x,z))<100+q||boulD(x,z)<19+q*.9)return;solid(x,z,w,d,h);const big=h>34,nx=big&&!low?2:1,ny=Math.max(1,Math.min(big?9:2,Math.round(h/(big?17:7))));
     for(let i=0;i<nx;i++)for(let k=0;k<nx;k++)for(let j=0;j<ny;j++)a.push(x+(i-(nx-1)/2)*w/nx,j*h/ny,z+(k-(nx-1)/2)*d/nx,r()*100+.01,w/nx,h/ny,d/nx,h)};
-  if(S.env===1){const p=110,m=low?45:64;
-    for(let i=-m;i<=m;i++)for(let k=-m;k<=m;k++){const x=i*p+55-55+0,z=k*p,R0=Math.hypot(x,z);if(R0>m*p||r()<.05+.35*(R0/(m*p))**3)continue;
-      const c=Math.exp(-((R0/950)**2))+.45*Math.exp(-((Math.hypot(x-2600,z+1500)/520)**2)),cx=x+55,cz=z+55;
+  if(S.env===1){const p=110,m=80;
+    for(let i=-m;i<=m;i++)for(let k=-m;k<=m;k++){const x=i*p+55-55+0,z=k*p,R0=Math.hypot(x,z);if(!builtC(i,k)||r()<.05)continue;
+      const c=Math.exp(-((R0/950)**2))+.45*Math.exp(-((Math.hypot(x-2600,z+1500)/520)**2)),cx=x+55,cz=z+55,sb=subC(i,k);
       if(parkAt(cx,cz)){for(let q=low?7:16;q--;)tree(cx+(tr2()-.5)*112,cz+(tr2()-.5)*112,8+tr2()*9);continue}
-      if(R0>1300&&tr2()<.9)for(let q=(low?2:3)+tr2()*(low?2:5)|0;q--;){const e=tr2()<.6;tree(cx+(e?(tr2()-.5)*84:(tr2()<.5?-1:1)*41),cz+(e?(tr2()<.5?-1:1)*(tr2()<.5?41:2):(tr2()-.5)*84),6+tr2()*7)}
+      if(R0>1300&&!sb&&tr2()<.9)for(let q=(low?2:3)+tr2()*(low?2:5)|0;q--;){const e=tr2()<.6;tree(cx+(e?(tr2()-.5)*84:(tr2()<.5?-1:1)*41),cz+(e?(tr2()<.5?-1:1)*(tr2()<.5?41:2):(tr2()-.5)*84),6+tr2()*7)}
+      if(sb){ // two rows of houses back to back, gardens between
+        for(const s of[-1,1])for(let q=0;q<4;q++){if(tr2()<(low?.55:.10))continue;const w=9+tr2()*4.5,d=7.5+tr2()*2,two=tr2()<.62;house(cx-31.5+q*21+(tr2()-.5)*2,cz+s*(27.5+tr2()*2),w,d,(two?5.5:3)+.36*Math.min(w,d))}
+        for(let q=(low?1:4)+tr2()*(low?2:5)|0;q--;){const e=tr2()<.5;tree(cx+(tr2()-.5)*84,e?cz+(tr2()<.5?-1:1)*(39+tr2()*2):cz+(tr2()-.5)*30,5+tr2()*8)}continue}
       if(c>.16){const w=42+r()*34,d=42+r()*34,h=18+c*(60+r()**2.2*230);box(cx,cz,w,d,h);if(h>95&&r()<.6)box(cx,cz,w*.55,d*.55,h*(1.1+.25*r()));}
-      else{const n=c>.03||r()<.3?2:3,s=84/n;for(let u=0;u<n;u++)for(let v=0;v<n;v++){if(r()<.18)continue;const h=n===2?9+r()**2*26:5+r()*5;box(cx-42+s*(u+.5),cz-42+s*(v+.5),s*(.55+.3*r()),s*(.55+.3*r()),h)}}}}
+      else{const n=c>.03||r()<.3?2:3,s=84/n;for(let u=0;u<n;u++)for(let v=0;v<n;v++){if(r()<.18)continue;const h=n===2?9+r()**2*26:5+r()*5;box(cx-42+s*(u+.5),cz-42+s*(v+.5),s*(.55+.3*r()),s*(.55+.3*r()),h)}}}
+    // beyond the last street: roads out of town lined with trees, villages on them, farms, copses
+    const free=(x,z,q=0)=>!builtC(Math.floor(x/p),Math.floor(z/p))&&Math.abs(riverD(x,z))>130+q&&laneD(x,z)>9+q;
+    for(let k=0;k<6;k++){for(let q=5600;q<15000;q+=low?60:24)for(const s of[-1,1]){if(tr2()<.5)continue;const t=laneA(k,q),x=Math.cos(t)*q-Math.sin(t)*s*9.5,z=Math.sin(t)*q+Math.cos(t)*s*9.5;if(free(x,z,-2))tree(x,z,7+tr2()*8)}
+      for(const c of[8900+tr2()*1500,12300+tr2()*1800]){const n=low?14:34;for(let q=0;q<n;q++){const e=c+(q/n-.5)*n*11,s=q&1?1:-1,o=s*(17+tr2()*5+(tr2()<.3?30:0)),t=laneA(k,e),x=Math.cos(t)*e-Math.sin(t)*o,z=Math.sin(t)*e+Math.cos(t)*o;if(!free(x,z,4))continue;house(x,z,8+tr2()*6,7.5+tr2()*5,5.5+tr2()*4);if(tr2()<.7)tree(x+12*(tr2()-.5),z+(tr2()<.5?-1:1)*(9+tr2()*6),6+tr2()*7)}
+        const t=laneA(k,c),x=Math.cos(t)*c-Math.sin(t)*46,z=Math.sin(t)*c+Math.cos(t)*46;if(free(x,z,10)){house(x,z,26,12,13);box(x-16,z,6.5,6.5,25)}}}
+    for(let q=low?90:260;q--;){const R1=6800+tr2()*7600,t=tr2()*6.2832,x=Math.cos(t)*R1,z=Math.sin(t)*R1;if(!free(x,z,28))continue;house(x,z,11,8,8);house(x+24,z+6,13,28,10);if(tr2()<.6)house(x+4,z+27,24,11,8);for(let j=5;j--;)tree(x+(tr2()-.5)*70,z-14-tr2()*16,8+tr2()*8)}
+    for(let q=low?30:100;q--;){const R1=6900+tr2()*8000,t=tr2()*6.2832,x=Math.cos(t)*R1,z=Math.sin(t)*R1,w=40+tr2()*90,d=30+tr2()*60;for(let j=(low?12:46);j--;){const u=x+(tr2()+tr2()-1)*w,v=z+(tr2()+tr2()-1)*d;if(free(u,v))tree(u,v,9+tr2()*9)}}}
   if(S.env===4){const n=low?30000:90000;for(let i=0;i<n;i++){const R0=60+7000*Math.sqrt(r())*Math.sqrt(r()),t=r()*6.2832,h=13+r()*15,w=h*(.3+.12*r()),x=Math.cos(t)*R0,z=Math.sin(t)*R0,s=r()*100;
       a.push(x,h*.12,z,s,w,h*.55,w,-h, x,h*.42,z,s,w*.68,h*.58,w*.68,-h)}}
   // group by 660 m tile so whole tiles can be skipped when out of view
   const tl=new Map(),TS=660;for(let i=0;i<a.length;i+=8){const k=Math.floor(a[i]/TS)+','+Math.floor(a[i+2]/TS);let l=tl.get(k);if(!l)tl.set(k,l=[]);l.push(i)}
-  const b2=new Float32Array(a.length);let o2=0;tiles=[];for(const l of tl.values()){const t={i:o2/8,n:l.length,x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,h:0};for(const i of l){for(let j=0;j<8;j++)b2[o2++]=a[i+j];const w=a[i+4]/2,d=a[i+6]/2;t.x0=Math.min(t.x0,a[i]-w);t.x1=Math.max(t.x1,a[i]+w);t.z0=Math.min(t.z0,a[i+2]-d);t.z1=Math.max(t.z1,a[i+2]+d);t.h=Math.max(t.h,a[i+1]+a[i+5])}
+  const b2=new Float32Array(a.length);let o2=0;tiles=[];for(const l of tl.values()){if(S.env===1)l.sort((p,q)=>(a[p+7]<0)-(a[q+7]<0));const t={i:o2/8,n:l.length,nb:l.filter(i=>a[i+7]>=0).length,x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,h:0};for(const i of l){for(let j=0;j<8;j++)b2[o2++]=a[i+j];const w=a[i+4]/2,d=a[i+6]/2;t.x0=Math.min(t.x0,a[i]-w);t.x1=Math.max(t.x1,a[i]+w);t.z0=Math.min(t.z0,a[i+2]-d);t.z1=Math.max(t.z1,a[i+2]+d);t.h=Math.max(t.h,a[i+1]+a[i+5])}
     t.x=(t.x0+t.x1)/2;t.z=(t.z0+t.z1)/2;t.r=Math.hypot(t.x1-t.x0,t.h,t.z1-t.z0)/2;tiles.push(t)}
   G.insB?.destroy();G.nIns=a.length/8;G.insEnv=S.env+S.q;if(G.nIns){G.insB=dev.createBuffer({size:a.length*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(G.insB,0,b2);}cacheBG.clear();}
+// far off, part of the trees will do: they stand last in each tile
+const thin=t=>{if(S.env!==1)return t.n;const d=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2],last.c.p[1]);return t.nb+Math.ceil((t.n-t.nb)*clamp(1.35-d/6500,.22,1))};
 // the weather layer: cover, base, depth, kind. Damp air condenses lower
 const SKY={clear:[0,0,0,0,0],thin:[0,0,0,0,.35],heaps:[.45,2300,1200,1,.2],deck:[.80,1500,620,2,.2],rain:[1,1250,900,2,0]};
 const skyNow=()=>{const s=SKY[S.cloud]||SKY.thin;return[s[0],s[1]*mix(1.35,.6,S.rh),s[2],s[3],s[4]]};
@@ -1890,6 +1940,8 @@ function sunState(){
   const al=am[0]*.3+am[1]*.5+am[2]*.2,k=mix(.45,.12,f);am.forEach((x,i)=>am[i]=mix(x,al,k));
   // under a closed deck the light comes from everywhere, grey and weak
   const gl=gloom();if(gl){const g=(S.cloud==='rain'?.045:.085)*E*Math.max(d[1],.05)*(c0[0]+c0[1]+c0[2])/3+al*.15;am.forEach((x,i)=>am[i]=mix(x,g*[.97,1,1.05][i],gl))}
+  // the biggest bombs throw so much soot and dust so high that the day itself goes dim for months
+  {const D=S.dets[0],v=D?sstep(5e4,1e6,S.dets.reduce((m,D)=>m+D.W,0))*.55*sstep(500,9000,eT()):0;if(v){c0.forEach((x,i)=>c0[i]=x*(1-v*[.75,.95,1.1][i]));c1.forEach((x,i)=>c1[i]=x*(1-v*[.75,.95,1.1][i]));am.forEach((x,i)=>am[i]=x*(1-v*.7))}}
   return{d,E,night,c0:c0.map((x,i)=>x*E*tint[i]),c1:c1.map((x,i)=>x*E*tint[i]),am};}
 
 /* ---------- simulation ---------- */
@@ -1988,7 +2040,7 @@ const bwind=(dp,t,W)=>{if(t<0)return 0;const u=243*dp/Math.sqrt(1+.857*dp),td=.4
 function observe(p,dt){
   const was=OB.t;OB.w=[0,0,0];OB.t=-1;OB.dp=0;OB.q=0;OB.qr=0;OB.dust=0;OB.eta=1e9;OB.seis=0;let last_=-1;
   for(const D of S.dets){const v=[p[0]-D.x,p[1]-D.h,p[2]-D.z],d=V.len(v),a=tabAt(D.T,d,0),dp=tabAt(D.T,d,1),t=D.t-a,h=Math.hypot(v[0],v[2])||1,o=[v[0]/h,v[2]/h];
-    if(D.type<2){const Q=2.78e6*D.W/(d*d)*Math.exp(-d/18000),tm=.104*D.W**.44,e=Math.exp(-D.t/tm);OB.q+=Q*(1-e);OB.qr+=Q*e/tm}
+    if(D.type<2){const hc=D.h+D.Rf,Q=2.78e6*D.W/(d*d)*Math.exp(-d/(18000*(1+hc/1500)))*(1-.97*sstep(horizon(Math.max(hc-D.Rf,30)),horizon(hc+D.Rf),d-horizon(Math.max(p[1],2)))),tm=.104*D.W**.44,e=Math.exp(-D.t/tm);OB.q+=Q*(1-e);OB.qr+=Q*e/tm}
     OB.eta=Math.min(OB.eta,t<0?-t:1e9);
     const ts=D.t-d/3200;if(ts>0&&t<1)OB.seis+=Math.min(.35,.9*Math.sqrt(dp))*(D.type?1.5:1)*Math.exp(-ts*.35)*(1-Math.exp(-ts*3));
     if(t>0){if(dp>OB.dp){OB.dp=dp;OB.t=t;OB.o=o}const w=bwind(dp,t,D.W);OB.w[0]+=o[0]*w;OB.w[2]+=o[1]*w;
@@ -2139,11 +2191,11 @@ function render(dtR){
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
   SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*20+i*16,132+MAXD*20+i*16+16),0);dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
-    if(S.env===4)w(P.stree,B,18,190*190);else{for(const t of seen(inLight(i)))w(P.sbld,{...B,5:G.insB},36,t.n,0,0,t.i);if(i!==1){w(P.sprop,B,216,2000);w(P.scar,B,1656,480);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
+    if(S.env===4)w(P.stree,B,18,190*190);else{for(const t of seen(inLight(i)))w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i);if(i!==1){w(P.sprop,B,216,2000);w(P.scar,B,1656,480);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'discard',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
   const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
-  const SM={16:G.smT,17:G.smS};if(G.nIns)for(const t of seen(inView()))d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,t.n,0,0,t.i);
+  const SM={16:G.smT,17:G.smS};if(G.nIns)for(const t of seen(inView()))d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i);
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&S.env===4){d(P.tree0,NB,660,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
   if(nr&&S.env===1){d(P.prop,NB,216,2000);d(P.car,NB,1656,480)}
@@ -2450,7 +2502,7 @@ function hit(dp,d,W){
 for(const k of ['pointerdown','keydown'])addEventListener(k,audioInit); // browsers only allow sound after a click or key
 /* ---------- controls ---------- */
 const K={};
-const fW=W=>W<1?(W*1000).toPrecision(W<.1?2:3).replace(/\.0+$/,'')*1+' t':W<1000?+W.toPrecision(3)+' kt':+(W/1000).toPrecision(3)+' Mt';
+const fW=W=>W<1?(W*1000).toPrecision(W<.1?2:3).replace(/\.0+$/,'')*1+' t':W<1000?+W.toPrecision(3)+' kt':W<1e6*.9995?+(W/1000).toPrecision(3)+' Mt':+(W/1e6).toPrecision(3)+' Gt';
 const fD=m=>Math.abs(m)<1000?Math.round(m)+' m':(m/1000).toFixed(Math.abs(m)<1e4?1:0)+' km';
 const h2s=h=>h<0?-Math.sqrt(-h/500):Math.cbrt(h/1e5),s2h=s=>s<0?-500*s*s:1e5*s**3;
 const fH=h=>h<-.5?fD(-h)+(S.env===2?' under water':' buried'):h<5?'Surface':fD(h);
@@ -2468,7 +2520,7 @@ function sync(){for(const k in SL){const e=$('#'+k),s=SL[k];e.value=s.get?s.get(
   $('#lg').innerHTML=[['0.1',-1],['1',0],['10',1],['100',2],['1000',3]].map(([t,l])=>`<span style="--c:rgb(${foCol(l)})">${S.map==='rate'?t:['1','10','100','1000','10k'][l+1]}</span>`).join('')+`<small>${S.map==='rate'?'R per hour, and up':'R in total, and up'}</small>`;FO.dirty=true;foT1=0;$('#help').textContent=HELP[S.cam];$('#center').textContent=S.cam==='orbit'?'Follow':'Aim';$('#center').title=S.cam==='orbit'?'Keep the cloud in view':'Keep aiming at the cloud';$('#center').setAttribute('aria-pressed',S.cam==='orbit'?S.follow:cam.aim);last.sun=null;}
 for(const k in SL)$('#'+k).addEventListener('input',e=>{const v=+e.target.value;SL[k].set?SL[k].set(v):S[k]=v;if(k==='h'||k==='W')S.m=null;if(k==='rs')save();sync()});
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;let v=b.dataset.v;if(v==='true')v=!S[k];else if(k==='env')v=+v;
-  if(k==='jk'){const b=S.W/(1+S.fu*JACKET[S.jk].u);S.jk=v;S.W=Math.min(b*(1+S.fu*JACKET[v].u),1e5);sync();return}
+  if(k==='jk'){const b=S.W/(1+S.fu*JACKET[S.jk].u);S.jk=v;S.W=Math.min(b*(1+S.fu*JACKET[v].u),1e6);sync();return}
   if(k==='cam'){setCam(v);sync();return}
   S[k]=v;if(k==='q'){save();reset();dyn=1}if(k==='env')reset();if(b.dataset.v==='true')b.setAttribute('aria-pressed',S[k]);sync()});
 // burst heights as people think of them. Airburst is the height that spreads 5 psi furthest
@@ -2531,6 +2583,7 @@ function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#hud').hidden=!has||S.bomb;$('
   val('#h-q',(q<10?q.toFixed(1):Math.round(q))+' cal/cm²',q>=8?'3rd degree burns':q>=5?'2nd degree burns':q>=2?'1st degree burns':'');
   vis('w',w>0);val('#h-w',w+' mph');vis('n',FO.prompt>=1);val('#h-n',fR(FO.prompt)+' R');
   vis('g',s);val('#h-g',r<.001?'none':fR(r)+' R/h',FO.arr?'came at '+fClock(FO.arr):'');vis('d',s||d>1);val('#h-d',fR(d)+' R',d>=50?harm(d):'');
+  {const m=Math.max(...S.dets.map(quake)),k=1-held(D.W,D.h);vis('m',m>=3.5);val('#h-m','magnitude '+m.toFixed(1),m>=7?'like a major earthquake':m>=6?'like a strong earthquake':'');vis('k',k>.04);val('#h-k',Math.round(k*100)+'% of blast','')}
   vis('v',S.cam==='fly');val('#h-v',fD(V.len(cam.vel))+'/s');
   val('#h-top',!late()?top?fD(top):'–':LT.age<24000?fD(top)+', drifting':'gone');val('#h-r',fD(frontR(D.T,D.t)));
   if(s&&FO.stat){const n=x=>x<10?x.toFixed(1):Math.round(x).toLocaleString('en');$('#f-a').textContent=n(FO.stat.a)+' km²';$('#f-r').textContent=FO.stat.far?fD(FO.stat.far):'none';let g=0;for(let i=0;i<FO.n;i++)g+=1-FO.on[i];$('#f-g').textContent=Math.round(g/FN*100)+'%'}}
