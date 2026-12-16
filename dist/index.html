@@ -337,7 +337,7 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
    let R6=.6*max(U.cap.w,U.rb0.z)/LO;let cc=(vec3f(U.cap.x,p.y,U.cap.y)-U.domO.xyz)/LO;var vr=0.;for(var i=0;i<4;i++){let a=f32(i)*1.5708+.4;vr+=.25*max(textureSampleLevel(tv,smp,cc+vec3f(cos(a),0.,sin(a))*R6,0.).y,0.);}
    let ta=sqrt(U.det[0].a.y/9.8);let lim=vr*1.3+.05*sqrt(9.8*U.det[0].a.y)+3.*sqrt(9.8*U.det[0].a.y)*smoothstep(13.,5.,U.det[0].p.w/min(ta,15.));if(v.y>lim){v.y=mix(v.y,lim,min(k*2.5,1.)*smoothstep(U.cap.z-1.3*U.cap.w,U.cap.z-.7*U.cap.w,p.y));}s=max(s+k*(a-textureSampleLevel(ts,smp,u1,0.)),vec4f(-1.,0.,0.,0.));}}
  // the draught that follows the cap up: it holds the stem together under a cloud that leans with the wind
- if(U.rb0.x>0.&&U.lt.x<.5){let D=U.det[0];let f=p.y/max(U.cap.z-.75*U.cap.w,1.);if(f<1.15){let ax=mix(D.p.xz,U.cap.xy,f*sqrt(f));let q=length(p.xz-ax)/select(U.cap.w*mix(.34,.22,sat(f)),U.gy.z*mix(1.12,.92,sat(f))*(.85+.3*vn3(vec3f(normalize(p.xz-ax+.01)*1.7,p.y/U.gy.z*.8))),U.gy.z>0.);
+ if(U.rb0.x>0.&&U.lt.x<.5){let D=U.det[0];let f=p.y/max(U.cap.z-.75*U.cap.w,1.);if(f<1.15){let ax=mix(D.p.xz,U.cap.xy,f*sqrt(f));let q=length(p.xz-ax)/select(U.cap.w*mix(.34,.22,sat(f)),U.gy.z*(1.2-.85*sat(f)+.5*sat(f)*sat(f))*(.85+.3*vn3(vec3f(normalize(p.xz-ax+.01)*1.7,p.y/U.gy.z*.8))),U.gy.z>0.);
   let k=exp(-q*q*select(1.,q*q,U.gy.z>0.))*smoothstep(.95,.6,f)*min(D.c.y*1.2,1.)*(1.-exp(-dt*.5*sqrt(9.8/D.a.y)));v.y=mix(v.y,max(v.y,U.rb0.x),k);if(U.gy.z>0.){let dn=exp(-q*q*q*q)*smoothstep(.98,.80,f)*U.gy.w*max(smoothstep(0.,.10,s.y+s.z)*smoothstep(1.05,.75,f),smoothstep(.10,.02,f))*(.55+.75*vn3(p/(U.gy.z*.6)));let pull=1.-exp(-dt*.12);if(U.env.x==2.){s.z+=max(dn-s.z,0.)*pull;}else{s.y+=max(dn-s.y,0.)*pull;}}else{s.y=max(s.y,k*.55*smoothstep(0.,.3,s.y)*smoothstep(.6,.0,f));}}}
  // lifted through layers that grow warmer, for the same pressure, a cloud loses its lift a little with every metre. Only water condensing in it gives some back
  s.x-=dt*v.y*N2g(p.y)*(1.-max(s.x,0.));
@@ -692,7 +692,7 @@ fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
  else{let R0=select(26000.,34000.,t==1.)*U.sim2.z;let m=smoothstep(R0,R0*2.2,r*(.8+.45*vn2(p/21000.+3.)));
   let A=U.be0.w;
   h=(m*A*ridg(p/17000.+5.)*1.25+m*120.*fb(p/2600.))*smoothstep(7e5,2.5e5,r);h+=smoothstep(1500.,9000.,r)*(1.-m)*select(22.,0.,t==1.)*(fb(p/1800.)-.5);}
- if(U.vo.x>0.){let c=vo_h(r);h=select(h+c,max(h,c),t==2.);}
+ if(U.vo.x>0.){let c=vo_h(r);h=select(h+c,max(h,c-32.),t==2.);}
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.c.x<=0.){continue;}let q=length(p-D.p.xz)/D.c.x;
   let w=1.+.12*(vn2(normalize(p-D.p.xz+.01)*5.+D.c.w)-.5);let x=q/w;
   let Z=select(D.c.x,2000.*pow(D.c.x/2000.,.3),D.c.x>2000.); // the biggest holes are wide and shallow: their walls cannot hold
@@ -2244,6 +2244,8 @@ const planetPose=()=>{const P=cam.pl,A=axes(S.lat,S.lon),B=axes(P.la,P.lo),L=v=>
 function planetStep(dt){const P=cam.pl,k=1-Math.exp(-dt*7),d=((P.glo-P.lo+540)%360+360)%360-180;P.la+=(P.gla-P.la)*k;P.lo+=d*k;P.alt*=Math.exp(Math.log(P.galt/P.alt)*k)}
 // the space station: 420 km up at 7.66 km/s on a circle tilted 51.6 degrees. It comes up from the south-west and passes about 300 km to the side of ground zero.
 // Places nearer the poles than its orbit goes are seen from the edge of it. It flies on a clock of its own, so that speeding up the cloud does not whip it out of sight
+// the lens an astronaut would pick: the whole view for something huge, a long one for a small cloud or a far one. It never shuts out the curve of the Earth
+function issLens(){const p=issAt(40),D=S.dets[0],Rf=D?.Rf||fireballR(S.W,Math.max(S.h,0))||100;if((D?D.h:S.h)>1.5e5)return 52;return clamp(57.3*20*Math.min(Rf,1e5)/V.len(bendJ(p)),13,52)}
 function issAt(t){const h=42e4,i=51.64,la=clamp(S.lat-2*Math.sign(S.lat||1),-i+.05,i-.05),A=axes(S.lat,S.lon),B=axes(la,S.lon+2/Math.max(Math.cos(la*RAD),.2)),z=Math.asin(clamp(Math.cos(i*RAD)/Math.cos(la*RAD),-1,1)),
   g=[0,1,2].map(k=>B.e[k]*Math.sin(z)-B.s[k]*Math.cos(z)),a=(t*7660-11e5)/(RE+h),q=[0,1,2].map(k=>(B.u[k]*Math.cos(a)+g[k]*Math.sin(a))*(RE+h));return unbJ([V.dot(q,A.e),V.dot(q,A.u)-RE,V.dot(q,A.s)])}
 // where ground zero is on the screen, for the marker
@@ -2263,7 +2265,7 @@ const topOf=W=>{const l=Math.log10(Math.max(W,1e-9));let i=0;while(i<TOPS.length
 // the climb ahead of the cloud that is up now: H final top, T seconds to get there, R half width of the cap after ten minutes, s half width of the stem
 function riseOf(){const L=S.dets.filter(D=>D.t<=S.t-S.ep+1),D=L[0];if(!D||D.type>1||D.h>2e4||D.Rf>2e4||D.X.free)return null;if(D.rise&&D.rise.n===L.length)return D.rise;
   const W=L.reduce((m,D)=>m+D.W*(D.X.lift?.35:1),0),H=topOf(W)+Math.max(D.h,0)*.5,T=240*Math.max(W,1e-6)**.062,R=Math.min(W>1?873*W**.427:873*W**.40,52e3)*(D.X.wide||1),l=Math.log10(W);
-  return D.rise={n:L.length,H:H*(D.X.tall||1),T,R,sp:L.length>1?S.spread:0,q:(l<1.3?.5:l<3?mix(.5,.2,(l-1.3)/1.7):mix(.2,.085,clamp(l-3,0,1)))*(D.X.stem??1)}}
+  return D.rise={n:L.length,H:H*(D.X.tall||1),T,R,sp:L.length>1?S.spread:0,q:(l<1.3?.43:l<3?mix(.43,.2,(l-1.3)/1.7):mix(.2,.085,clamp(l-3,0,1)))*(D.X.stem??1)}}
 const capH=(D,r,t)=>{const a=D.h+D.Rf;return a+Math.max(r.H-a,0)*(1-(1-Math.min(t/r.T,1))**2.4)};
 // while it climbs it widens by a quarter of the climb, as every rising bubble does. Then it runs into air as light as itself and spreads
 const capR=(D,r,t)=>{const A=D.Rf*1.05+.25*(capH(D,r,t)-D.h-D.Rf),k=clamp((t-.35*r.T)/Math.max(600-.35*r.T,60),0,1)**.85;return mix(A,Math.max(r.R,A*.8),k)+r.sp*.6};
@@ -2738,7 +2740,7 @@ function setCam(m){ // keep the current viewpoint where the new mode allows it, 
   if(m==='fly'){cam.gfy=cam.fy=Math.atan2(f[0],f[2]);cam.gfp=cam.fp=Math.asin(clamp(f[1],-1,1));cam.aim=false}
   if(m==='ground'){const a=was==='orbit'?cam.yaw:Math.atan2(p[0],p[2]);cam.gp=spot(a);cam.aim=true}
   if(m==='planet'){if(was!=='planet'){const a=Math.max(last.c?.p[1]||0,S.dets.length?Math.max(...S.dets.map(D=>D.Rf*5),top*4,0):0);Object.assign(cam.pl,{la:S.lat,lo:S.lon,gla:S.lat,glo:S.lon,alt:Math.max(a,1.1e7)});cam.pl.galt=cam.pl.alt}}
-  if(m==='iss'){cam.iss=0;cam.aim=true}
+  if(m==='iss'){cam.iss=0;cam.aim=true;FOV.iss=issLens()}
   if(m==='orbit'&&hi.test(was)){Object.assign(cam,{gyaw:cam.yaw,gpitch:cam.pitch,gzoom:1,zoom:1,gpan:[0,0,0],pan:[0,0,0]});S.follow=true}
   else if(m==='orbit'){const d=[p[0]-cam.tx,p[1]-cam.ty*.35-8,p[2]-cam.tz];cam.gyaw=cam.yaw=Math.atan2(d[0],d[2]);cam.gpitch=cam.pitch=clamp(Math.asin(clamp(d[1]/(V.len(d)||1),-1,1)),-.02,1.5);cam.gzoom=cam.zoom=1;cam.gpan=[0,0,0];cam.pan=[0,0,0];S.follow=true}
 }
@@ -2777,7 +2779,7 @@ function camera(dt){
     if(walk){cam.gp[0]+=cam.vel[0]*dt;cam.gp[1]+=cam.vel[2]*dt;const q=n&&bump(cam.gp[0],1,cam.gp[1],.45);if(q)cam.gp=q;if(n){S.dist=clamp(Math.hypot(...cam.gp)/1000,.01,1e6);show1('dist')}p=[cam.gp[0],groundY(...cam.gp)+eyeH()+(n>.1?Math.abs(Math.sin(performance.now()/190))*.05:0),cam.gp[1]]}
     else if(S.cam==='iss'){cam.vel=[0,0,0];if(!S.paused)cam.iss+=dt;p=issAt(cam.iss)}
     else{p=V.add(cam.p,V.mul(cam.vel,dt));const q=V.len(cam.vel)<120&&V.len(cam.vel)>.01&&bump(p[0],p[1],p[2],1.2);if(q){p[0]=q[0];p[2]=q[1]}p[1]=clamp(p[1],groundY(p[0],p[2])+2,4e5)}
-    if(cam.aim){const g=turnJ(V.norm(V.sub(bendJ([cam.tx,Math.max(D?cam.ty:Math.max(S.h,0)*.8,eyeH()+S.dist*55),cam.tz]),bendJ(p))),frameAt(p),-1);cam.gfy=cam.fy+wrap(Math.atan2(g[0],g[2])-cam.fy);cam.gfp=Math.asin(clamp(g[1],-1,1))+(S.cam==='iss'?.10:.02)}
+    if(cam.aim){const g=turnJ(V.norm(V.sub(bendJ([cam.tx,Math.max(D?cam.ty:Math.max(S.h,0)*.8,eyeH()+S.dist*55),cam.tz]),bendJ(p))),frameAt(p),-1);cam.gfy=cam.fy+wrap(Math.atan2(g[0],g[2])-cam.fy);cam.gfp=Math.asin(clamp(g[1],-1,1))+(S.cam==='iss'?.0012*FOV.iss:.02)}
     const q=cam.aim?ez(5):ez(26);cam.fy+=(cam.gfy-cam.fy)*q;cam.fp+=(cam.gfp-cam.fp)*q;f=dirOf(cam.fy,cam.fp)}
   cam.p=p;
   if(cam.bl>0){cam.bl=Math.max(0,cam.bl-dt/cam.bd);const q=cam.bl*cam.bl*(3-2*cam.bl),lh=(a,b)=>Math.exp(mix(Math.log(Math.max(a,1)),Math.log(Math.max(b,1)),q)),y=cam.bd>1?lh(p[1],cam.bp[1]):mix(p[1],cam.bp[1],q); // between street and space the height changes by the same factor every moment
@@ -3378,7 +3380,7 @@ function seeBomb(on=!S.bomb){if(on&&S.kind==='vol')return;if(on){if(S.dets.lengt
 $('#bomb').onclick=$('#bomb2').onclick=()=>seeBomb();$('#see').onclick=()=>seeBomb(true);
 const fClk=t=>!t?'0 s':t<1e-6?(t*1e9).toFixed(0)+' ns':t<1e-3?(t*1e6).toFixed(t<1e-4?1:0)+' µs':t<.1?(t*1e3).toFixed(1)+' ms':t<60?t.toFixed(t<10?2:1)+' s':fClock(t);
 $('#pre').onclick=e=>{const b=e.target.closest('button');if(b)preset(+b.dataset.i)};
-function preset(i){const p=PRE[i];{const q=SPOT[p.n]||HOME[p.env];S.lat=q[0];S.lon=q[1];S.placed=!!SPOT[p.n];EARTH.hand=false}Object.assign(S,{W:p.W??1,h:p.h??2,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin',wdir:p.wdir??37,m:p.m??null,fleet:!!p.fleet,hm:null,line:0,pair:0,kind:p.kind||(p.fu?'hyd':'fis'),eff:p.W&&p.kg?p.W*1e6/p.kg:0,lvl:'fifties'},p.p);S.des=Object.keys(DESIGN).find(k=>isNuke()&&DESIGN[k].fu===S.fu&&DESIGN[k].jk===S.jk)||'own';S.kg=p.kg??p.W*1e6/KIND[S.kind].rate();kgU=bestU(S.kg);derive();S.bomb=false;const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:S.h>0?S.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;cam.iss=0;if(p.cam==='iss')cam.aim=true;Object.assign(FOV,{orbit:46,ground:68,fly:60,iss:52});curPre=i;reset();sync();
+function preset(i){const p=PRE[i];{const q=SPOT[p.n]||HOME[p.env];S.lat=q[0];S.lon=q[1];S.placed=!!SPOT[p.n];EARTH.hand=false}Object.assign(S,{W:p.W??1,h:p.h??2,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin',wdir:p.wdir??37,m:p.m??null,fleet:!!p.fleet,hm:null,line:0,pair:0,kind:p.kind||(p.fu?'hyd':'fis'),eff:p.W&&p.kg?p.W*1e6/p.kg:0,lvl:'fifties'},p.p);S.des=Object.keys(DESIGN).find(k=>isNuke()&&DESIGN[k].fu===S.fu&&DESIGN[k].jk===S.jk)||'own';S.kg=p.kg??p.W*1e6/KIND[S.kind].rate();kgU=bestU(S.kg);derive();S.bomb=false;const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:S.h>0?S.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;Object.assign(FOV,{orbit:46,ground:68,fly:60});curPre=i;reset();cam.iss=0;if(p.cam==='iss'){cam.aim=true;FOV.iss=issLens()}sync();
   // keep the light falling on each scene from the side it was composed for
   if(p.cam==='orbit'){const a=(p.tod-12)/12*Math.PI*.9+.9,s=sunState(),n=Math.atan2(s.d[0],s.d[2]),o=s.night?2.2:a;cam.yaw=cam.gyaw=p.yaw??.6+n-o}}
 // one drawer at a time, beside the rail. Setting up is over once it goes off, so those drawers get out of the way

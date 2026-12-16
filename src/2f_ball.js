@@ -60,6 +60,8 @@ const planetPose=()=>{const P=cam.pl,A=axes(S.lat,S.lon),B=axes(P.la,P.lo),L=v=>
 function planetStep(dt){const P=cam.pl,k=1-Math.exp(-dt*7),d=((P.glo-P.lo+540)%360+360)%360-180;P.la+=(P.gla-P.la)*k;P.lo+=d*k;P.alt*=Math.exp(Math.log(P.galt/P.alt)*k)}
 // the space station: 420 km up at 7.66 km/s on a circle tilted 51.6 degrees. It comes up from the south-west and passes about 300 km to the side of ground zero.
 // Places nearer the poles than its orbit goes are seen from the edge of it. It flies on a clock of its own, so that speeding up the cloud does not whip it out of sight
+// the lens an astronaut would pick: the whole view for something huge, a long one for a small cloud or a far one. It never shuts out the curve of the Earth
+function issLens(){const p=issAt(40),D=S.dets[0],Rf=D?.Rf||fireballR(S.W,Math.max(S.h,0))||100;if((D?D.h:S.h)>1.5e5)return 52;return clamp(57.3*20*Math.min(Rf,1e5)/V.len(bendJ(p)),13,52)}
 function issAt(t){const h=42e4,i=51.64,la=clamp(S.lat-2*Math.sign(S.lat||1),-i+.05,i-.05),A=axes(S.lat,S.lon),B=axes(la,S.lon+2/Math.max(Math.cos(la*RAD),.2)),z=Math.asin(clamp(Math.cos(i*RAD)/Math.cos(la*RAD),-1,1)),
   g=[0,1,2].map(k=>B.e[k]*Math.sin(z)-B.s[k]*Math.cos(z)),a=(t*7660-11e5)/(RE+h),q=[0,1,2].map(k=>(B.u[k]*Math.cos(a)+g[k]*Math.sin(a))*(RE+h));return unbJ([V.dot(q,A.e),V.dot(q,A.u)-RE,V.dot(q,A.s)])}
 // where ground zero is on the screen, for the marker
@@ -79,7 +81,7 @@ const topOf=W=>{const l=Math.log10(Math.max(W,1e-9));let i=0;while(i<TOPS.length
 // the climb ahead of the cloud that is up now: H final top, T seconds to get there, R half width of the cap after ten minutes, s half width of the stem
 function riseOf(){const L=S.dets.filter(D=>D.t<=S.t-S.ep+1),D=L[0];if(!D||D.type>1||D.h>2e4||D.Rf>2e4||D.X.free)return null;if(D.rise&&D.rise.n===L.length)return D.rise;
   const W=L.reduce((m,D)=>m+D.W*(D.X.lift?.35:1),0),H=topOf(W)+Math.max(D.h,0)*.5,T=240*Math.max(W,1e-6)**.062,R=Math.min(W>1?873*W**.427:873*W**.40,52e3)*(D.X.wide||1),l=Math.log10(W);
-  return D.rise={n:L.length,H:H*(D.X.tall||1),T,R,sp:L.length>1?S.spread:0,q:(l<1.3?.5:l<3?mix(.5,.2,(l-1.3)/1.7):mix(.2,.085,clamp(l-3,0,1)))*(D.X.stem??1)}}
+  return D.rise={n:L.length,H:H*(D.X.tall||1),T,R,sp:L.length>1?S.spread:0,q:(l<1.3?.43:l<3?mix(.43,.2,(l-1.3)/1.7):mix(.2,.085,clamp(l-3,0,1)))*(D.X.stem??1)}}
 const capH=(D,r,t)=>{const a=D.h+D.Rf;return a+Math.max(r.H-a,0)*(1-(1-Math.min(t/r.T,1))**2.4)};
 // while it climbs it widens by a quarter of the climb, as every rising bubble does. Then it runs into air as light as itself and spreads
 const capR=(D,r,t)=>{const A=D.Rf*1.05+.25*(capH(D,r,t)-D.h-D.Rf),k=clamp((t-.35*r.T)/Math.max(600-.35*r.T,60),0,1)**.85;return mix(A,Math.max(r.R,A*.8),k)+r.sp*.6};
