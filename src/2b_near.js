@@ -519,7 +519,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let b=pf[ii];let r=min(b.w,2600.);let v=b.xyz-U.cam.xyz;let dist=length(v);if(dist<r*1.4||dist>2.2e5){return O;}
  let k=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[vi];let X=normalize(U.cr.xyz);let Y=normalize(U.cu.xyz);let Q=b.xyz+X*k.x*r+Y*k.y*r*.75;
- let al=U.fo.z*.020*smoothstep(1.4,2.6,dist/r)*min(900./b.w,1.)*mix(.25,1.,U.lt.z);let L=mix(U.sunC0.xyz,U.sunC1.xyz,sat(b.y/12000.))*.55*sat(U.sunD.y+.2)+U.amb.xyz*PI*.8;
+ let al=U.fo.z*.020*smoothstep(1.4,2.6,dist/r)*min(900./b.w,1.)*mix(1.,.25,smoothstep(3e3,2e4,U.lt.z));let L=mix(U.sunC0.xyz,U.sunC1.xyz,sat(b.y/12000.))*.55*sat(U.sunD.y+.2)+U.amb.xyz*PI*.8;
  O.q=bvp(Q);O.u=k;O.c=vec4f(vec3f(.60,.52,.44)/PI*L,al);O.t=vec4f(h11(f32(ii)*.37),r,dist,0.);O.p=Q;return O;}
 @fragment fn fs(i:V)->@location(0) vec4f{let zd=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<zd){discard;}let l=length(i.u);if(l>1.){discard;}
  let gap=U.cf.w/max(zd,1e-9)-U.cf.w/max(i.q.z,1e-9);let n=textureSampleLevel(nz,smpR,vec3f(i.u*.22+i.t.x*7.,i.t.x),0.).x;

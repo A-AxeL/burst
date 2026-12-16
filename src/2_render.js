@@ -53,10 +53,10 @@ fn smap(k:i32,p:vec3f,bias:f32,w:f32)->vec2f{let c=U.sm[k]*vec4f(p,1.);let e=max
 fn sunMap(p:vec3f)->f32{var a=vec2f(1.,0.);if(U.smp.x>0.){a=smap(0,p,U.smp.x,1.6);}if(a.y>=1.||U.smp.y<=0.){return mix(1.,a.x,a.y);}let f=smap(1,p,U.smp.y,1.2);return mix(mix(1.,f.x,f.y),a.x,a.y);}
 fn burstMap(p:vec3f)->f32{if(U.smp.z<=0.){return 1.;}let f=smap(2,p,U.smp.z,2.6);return mix(1.,f.x,f.y);}
 fn shadow(p:vec3f)->f32{return shadC(p)*clSh(p);}
-fn shadC(p0:vec3f)->f32{var p=p0;if(U.lt.x>.5){if(U.lt.z<.01){return 1.;}let w=windP(U.rb1.y*.7,U.lt2.xy);p=vec3f(p0.x-w.x,p0.y,p0.z-w.z);}let L=U.dom.w*U.sim.z;let o=(p-U.dom.xyz)/L;let iv=1./(U.sunD.xyz+vec3f(1e-6));
+fn shadC(p0:vec3f)->f32{var p=p0;if(U.lt.x>.5){let w=windP(U.rb1.y*.7,U.lt2.xy);let c=U.dom.xz+.5*U.dom.w*U.sim.z;let g=(p0.xz-w.xz-c)/U.lt.y+c;p=vec3f(g.x,p0.y,g.y);}let L=U.dom.w*U.sim.z;let o=(p-U.dom.xyz)/L;let iv=1./(U.sunD.xyz+vec3f(1e-6));
  let a=(vec3f(0)-o)*iv;let b=(vec3f(1)-o)*iv;let t0=max(max(min(a.x,b.x),min(a.y,b.y)),max(min(a.z,b.z),0.));let t1=min(min(max(a.x,b.x),max(a.y,b.y)),max(a.z,b.z));
  if(t1<=t0||U.sim.w<.5){return 1.;}
- let s=.10+.90*exp(-.5*textureSampleLevel(ltT,smpL,o+U.sunD.xyz*(t0+.004),0.).x);return select(s,mix(1.,s,sat(U.lt.z*1.3/U.lt.y)),U.lt.x>.5);}
+ let s=.10+.90*exp(-.5*textureSampleLevel(ltT,smpL,o+U.sunD.xyz*(t0+.004),0.).x);return s;}
 `;
 const R_TER=/*wgsl*/`
 fn meshC()->vec2f{return select(vec2f(0.),floor(U.cam.xz/16.)*16.,U.obs3.w>.5&&dot(U.cam.xz,U.cam.xz)>1.6e8&&U.cam.y<6e3);}
@@ -469,8 +469,8 @@ fn nzl(p:vec3f)->vec4f{return textureSampleLevel(nz,smpR,p,0.);}
 // h: size of the local billows, v: how open to the sky this point is
 // the dust's own clock and how much of it is left. Heavy grit drops out at once, fine dust hangs for half an hour and more
 fn dAge(D:Det)->f32{return max(D.p.w-U.rb0.w,0.);}
-fn dLife()->f32{return max(700.,1.3/U.nB.z);}
-fn dLeft(t:f32)->f32{let x=t/dLife();return exp(-x*x*.9)*smoothstep(2.6,2.1,x);}
+// grains of every size, half the mass falling faster than 6 cm a second, out of a bank H metres deep that the daily churning of the air keeps stretching upward
+fn dLeft(t:f32)->f32{let H=max(bankH(U.det[0].a.w,0.),60.);let f=t*.06/H;return 1./((1.+pow(f,1.15))*sqrt(1.+t*20./(H*H)))*smoothstep(2.2e5,1.2e5,t);}
 // how far the low wind has carried it
 fn dRun(t:f32)->vec2f{return windAt(120.).xz*.7*t;}
 // dust walls do not grow with the blast for ever: the air is only so deep
@@ -535,11 +535,6 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=
  if(r.d>0.){r.alb/=r.d;r.v/=r.d;}return r;}
 // ice caps: where the rising cloud lifts a damp layer, the lifted part turns to a thin smooth white hood that hugs the top.
 // Away from the cloud the layer is not lifted, so nothing shows there. Takes really damp air
-// the old cloud: winds that differ with height pull it apart into banks and streaks. The pattern rides with the mean wind,
-// so it is never smeared along the shear the way the frozen shape is. 0 clear air, about 1 in the middle of a bank
-fn oldN(p:vec3f)->f32{let H=max(U.rb1.y,800.);let m=windP(H*.7,U.lt2.xy).xz;let w=U.env.zw/max(length(U.env.zw),.01);let q=p.xz-m;let g=H*.9;
- let c=vec3f(dot(q,w)/2.3,p.y*1.5+U.lt.w*H*.5,dot(q,vec2f(-w.y,w.x)))/g;let wp=(nzl(c*.45).xyz-.5)*.55;
- let a=c+wp;return (nzl(a*.8).x*.46+nzl(a.zyx*2.1+.37).x*.30+nzl(a*5.3+wp).x*.16+nzl(a.zxy*13.1).x*.08-.5)*1.7+.5;}
 fn pil(p:vec3f)->f32{let Rc=U.cap.w;if(Rc<60.||U.env.y<.55){return 0.;}let q=(p.xz-U.cap.xy)/Rc;let rr=length(q);if(rr>1.45){return 0.;}
  let hood=U.cap.z/Rc+.09-.60*(1.-sqrt(max(1.-rr*rr/2.1,0.)));var s=0.;
  for(var k=0;k<5;k++){let Hk=array<f32,5>(2900.,5200.,8300.,12200.,17000.)[k]*(.9+.2*h11(f32(k)*3.1+U.det[0].c.w))/Rc;let A=U.cap.z/Rc-Hk;if(A<-.25||A>1.25||Hk<1.4){continue;}
@@ -562,7 +557,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  if((U.sim.w<.5&&U.cl2.x<.5)||U.gy.x>2.){ // nothing in the air, or no air left
  textureStore(o,id.xy,vec4f(0,0,0,1));textureStore(od,id.xy,vec4f(999.,min(sd,6e4*DSC())/DSC(),0,0));return;}
  let iv=1./(d+vec3f(1e-7));let late=U.lt.x>.5;let a=(U.be0.xyz-ro)*iv;let b=(U.be1.xyz-ro)*iv;
- var d0=max(max(min(a.x,b.x),min(a.y,b.y)),max(min(a.z,b.z),0.));var d1=min(min(max(a.x,b.x),max(a.y,b.y)),max(a.z,b.z));if(d1<=d0||U.sim.w<.5||(late&&U.lt.z<.003)){d0=1e9;d1=-1.;}
+ var d0=max(max(min(a.x,b.x),min(a.y,b.y)),max(min(a.z,b.z),0.));var d1=min(min(max(a.x,b.x),max(a.y,b.y)),max(a.z,b.z));if(d1<=d0||U.sim.w<.5){d0=1e9;d1=-1.;}
  var xi:array<vec3f,20>;var xn=0;var x0=1e9;var x1=-1.;var ft=1e9;var fe=vec3f(0);var fa=0.;
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}let oc=ro-D.p.xyz;
   let dt=dAge(D);let left=dLeft(dt);let oq=oc.xz-dRun(dt);
@@ -587,7 +582,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  let mu=dot(d,U.sunD.xyz);let ph=vec3f(phase(mu,1.),phase(mu,.5),phase(mu,.25));
  let ign=fract(52.9829189*fract(dot(vec2f(id.xy),vec2f(.06711056,.00583715)))+U.pcam.w*.61803399);
  let K=U.m0.w/L;var first=true;let steps=i32(U.m0.z);let fb=U.amb.w;
- var cf=0;var ls=0.;let lh=select(1.,exp(-U.lt.w*36.),late); // the fluid stands still once the cloud only drifts, but its heat goes on fading
+ var cf=0;var ls=0.;let lh=1.;
  for(var i=0;i<steps;i++){
   if(t>=te||T<.012){break;}var cl1=false;
   let p=unb(ro+d*t);let pl=lateP(p);let u0=(pl-U.dom.xyz)/L;let ind=all(u0>vec3f(0))&&all(u0<vec3f(1))&&t<=d1;
@@ -599,13 +594,12 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
     // where this gas was when the fluid was last solved
     vg=textureSampleLevel(vk,smpL,u0,0.).xyz;let pw=pl-vg*U.smp.w;if(late){vg=windP(p.y,U.lt2.zw);}let u=(pw-U.dom.xyz)/L;
     var s=vis(textureSampleLevel(ts,smpL,u,0.));s.w*=lh;let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
-    var l=bsp(u,U.sim.z*.5);l.z*=1.-.60*U.lt.w;l.x*=U.lt.z;l.y=mix(1.,l.y,U.lt.z);
+    var l=bsp(u,U.sim.z*.5);
     let ed=smoothstep(.5,.43,length(u.xz-.5))*smoothstep(1.,.93,u.y)*smoothstep(-.001,.05,u.y+step(U.dom.y,1.));
-    if(l.z*ed>.10){
-     let n=nse(pw,u,1.);let dd=erB(l.z*ed,n.x,bt);
-     var ob=1.;var on=.5;if(late&&dd>.001){on=oldN(p);let g=smoothstep(0.,.22,U.lt.w);let th=.24+.50*U.lt.w;ob=mix(1.,2.1*smoothstep(th,th+.34,on),g);}
-     if(dd*ob>.001){dn=dd*ob*U.lt.z/(U.lt.y*U.lt.y);
-      od1=l.x/mix(1.,U.lt.y,.7);sv=l.y;if(late){let g=smoothstep(0.,.22,U.lt.w);od1+=g*1.5*smoothstep(.45,.85,on);sv*=mix(1.,.55+.75*smoothstep(.75,.35,on),g);}gw=textureSampleLevel(gl,smpL,u,0.).xyz*lh*lh;
+    if(l.z*ed>select(.10,.003,late)){
+     let n=nse(pw,u,1.);var dd=erB(l.z*ed,n.x,bt);if(late){dd=mix(dd,min(bt,1.7)*ed*(.30+1.4*smoothstep(.28,.72,n.x)),U.lt.w);} // an old cloud has no skin any more: it is as thick as there is stuff in it
+     if(dd>.0004){dn=dd;
+      od1=l.x;sv=l.y;gw=textureSampleLevel(gl,smpL,u,0.).xyz*lh*lh;
       let q=pw+U.sunD.xyz*h*1.5;let uq=(q-U.dom.xyz)/L;let l2=textureSampleLevel(lt,smpL,uq,0.).z;
       let cre=smoothstep(.22,.60,n.x);sv*=.30+.70*cre;
       let n2=nse(q,uq,.6);od1=od1*.8+erB(l2,n2.x,m)*h*K*2.6+(1.-cre)*.9;
