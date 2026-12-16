@@ -185,7 +185,7 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  // it cools by shining, and by spreading out as it climbs into thinner air. For clouds that leave the lower air the second matters most
  // hot gas loses its heat as light, but only where that light can get away. Gas buried in gas just as hot gets back nearly all it gives off, so the skin goes dark first and the heart of the ring glows on
  var ck=U.det[0].e.y;if(s.w>.25){let g1=(p-U.domO.xyz)/LO;let g=2.6/N;let X=vec3f(g,0.,0.);let w4=vec4f(textureSampleLevel(ts,smp,g1+X,0.).w,textureSampleLevel(ts,smp,g1-X,0.).w,textureSampleLevel(ts,smp,g1+X.zyx,0.).w,textureSampleLevel(ts,smp,g1-X.zyx,0.).w);let y2=vec2f(textureSampleLevel(ts,smp,g1+X.yxy,0.).w,textureSampleLevel(ts,smp,g1-X.yxy,0.).w);
-  let q4=(dot(w4*w4,w4*w4)+dot(y2*y2,y2*y2))/6.;ck*=clamp(1.5*(1.-.92*q4/(s.w*s.w*s.w*s.w)),.10,1.9);}
+  let q4=(dot(w4*w4,w4*w4)+dot(y2*y2,y2*y2))/6.;ck*=clamp(1.5*(1.-.92*q4/(s.w*s.w*s.w*s.w)),select(.80,.10,U.det[0].e.x>4.5),1.9);} // burning fuel gives its heat off from soot all through the flame, and only a few metres of it
  s.w=s.w/pow(1.+3.*ck*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*(ck*.35+max(v.y,0.)*3.7e-5));
  {let W=wet(s.x,max(qx+qair(p.y),0.),s.z,p.y);s.x=W.x;qx=W.y-qair(p.y);s.z=W.z;s.z-=min(dt*1.2e-3*max(s.z-1.,0.),s.z);} // droplets beyond a gram in every kilo gather into rain and drop out
  let nD=i32(U.sim.w);
@@ -241,7 +241,7 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
     // the blast wind tears dust loose as it passes, and from then on that dust goes wherever the air goes
     if(ar<2.&&D.c.y>.02){s.y=max(s.y,lay*g.y*sat(nr*.42-.40)*(.25+.9*patchy*.6)*min(D.c.y*1.5,1.));}
     // ground baked by the flash heats the air on it for as long as it stays hot. At 100 calories a square centimetre half the flash ends up as heat in the lowest 25 m of air, about 65 degrees of it. This is what lifts a column under a bomb that went off high up
-    if(D.a.w>0.){let ht=sat(nr*nr*.08)*sat(D.e.w*1.6)*exp(-t/7.)*(1.-D.b.z);s.x=max(s.x,.22*min(25./h,1.)*lay*ht);}}
+    if(D.a.w>0.){let ht=sat(nr*nr*.08)*sat(D.e.w*1.6)*exp(-t/7.)*(1.-D.b.z);s.x=max(s.x,.16*min(25./h,1.)*lay*ht);}}
   }
  }
  // burning city / forest
@@ -295,7 +295,7 @@ W_SIM.div=W_LD+/*wgsl*/`
  let i=vec3i(id);if(any(id>=vec3u(u32(U.sim.z)))){return;}
  let c=ld(tv,i);var yb=ld(tv,i-vec3i(0,1,0)).y;if(i.y==0&&U.dom.y<1.){yb=-c.y;}
  var d=.5*(ld(tv,i+vec3i(1,0,0)).x-ld(tv,i-vec3i(1,0,0)).x+ld(tv,i+vec3i(0,1,0)).y-yb+ld(tv,i+vec3i(0,0,1)).z-ld(tv,i-vec3i(0,0,1)).z);
- let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;d-=h*clamp(c.y,-160.,160.)/8500.*smoothstep(48e3,26e3,py);
+ let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;d-=h*clamp(c.y,-200.,400.)/8500.*smoothstep(48e3,26e3,py);
  let p=U.dom.xyz+(vec3f(id)+.5)*h;
 
  if(id.y==0u&&U.dom.y<1.){for(var k=0;k<i32(U.sim.w);k++){if(U.det[k].b.y>1.5){d-=nozzle(p,k)*max(U.det[k].d.z-9.8*U.det[k].p.w,0.);}}}

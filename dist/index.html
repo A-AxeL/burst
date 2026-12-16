@@ -159,7 +159,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
 <dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 to 6</dt><dd>Orbit, ground, fly, bomb, planet, ISS</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
-<p class="note">Burst v0.13.0, <span id="h-f"></span></p></section>
+<p class="note">Burst v0.14.0, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
 <dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-m0">Ground shake</dt><dd id="h-m"></dd><dt id="h-k0">Lost to space</dt><dd id="h-k"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
@@ -362,7 +362,7 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  // it cools by shining, and by spreading out as it climbs into thinner air. For clouds that leave the lower air the second matters most
  // hot gas loses its heat as light, but only where that light can get away. Gas buried in gas just as hot gets back nearly all it gives off, so the skin goes dark first and the heart of the ring glows on
  var ck=U.det[0].e.y;if(s.w>.25){let g1=(p-U.domO.xyz)/LO;let g=2.6/N;let X=vec3f(g,0.,0.);let w4=vec4f(textureSampleLevel(ts,smp,g1+X,0.).w,textureSampleLevel(ts,smp,g1-X,0.).w,textureSampleLevel(ts,smp,g1+X.zyx,0.).w,textureSampleLevel(ts,smp,g1-X.zyx,0.).w);let y2=vec2f(textureSampleLevel(ts,smp,g1+X.yxy,0.).w,textureSampleLevel(ts,smp,g1-X.yxy,0.).w);
-  let q4=(dot(w4*w4,w4*w4)+dot(y2*y2,y2*y2))/6.;ck*=clamp(1.5*(1.-.92*q4/(s.w*s.w*s.w*s.w)),.10,1.9);}
+  let q4=(dot(w4*w4,w4*w4)+dot(y2*y2,y2*y2))/6.;ck*=clamp(1.5*(1.-.92*q4/(s.w*s.w*s.w*s.w)),select(.80,.10,U.det[0].e.x>4.5),1.9);} // burning fuel gives its heat off from soot all through the flame, and only a few metres of it
  s.w=s.w/pow(1.+3.*ck*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*(ck*.35+max(v.y,0.)*3.7e-5));
  {let W=wet(s.x,max(qx+qair(p.y),0.),s.z,p.y);s.x=W.x;qx=W.y-qair(p.y);s.z=W.z;s.z-=min(dt*1.2e-3*max(s.z-1.,0.),s.z);} // droplets beyond a gram in every kilo gather into rain and drop out
  let nD=i32(U.sim.w);
@@ -418,7 +418,7 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
     // the blast wind tears dust loose as it passes, and from then on that dust goes wherever the air goes
     if(ar<2.&&D.c.y>.02){s.y=max(s.y,lay*g.y*sat(nr*.42-.40)*(.25+.9*patchy*.6)*min(D.c.y*1.5,1.));}
     // ground baked by the flash heats the air on it for as long as it stays hot. At 100 calories a square centimetre half the flash ends up as heat in the lowest 25 m of air, about 65 degrees of it. This is what lifts a column under a bomb that went off high up
-    if(D.a.w>0.){let ht=sat(nr*nr*.08)*sat(D.e.w*1.6)*exp(-t/7.)*(1.-D.b.z);s.x=max(s.x,.22*min(25./h,1.)*lay*ht);}}
+    if(D.a.w>0.){let ht=sat(nr*nr*.08)*sat(D.e.w*1.6)*exp(-t/7.)*(1.-D.b.z);s.x=max(s.x,.16*min(25./h,1.)*lay*ht);}}
   }
  }
  // burning city / forest
@@ -472,7 +472,7 @@ W_SIM.div=W_LD+/*wgsl*/`
  let i=vec3i(id);if(any(id>=vec3u(u32(U.sim.z)))){return;}
  let c=ld(tv,i);var yb=ld(tv,i-vec3i(0,1,0)).y;if(i.y==0&&U.dom.y<1.){yb=-c.y;}
  var d=.5*(ld(tv,i+vec3i(1,0,0)).x-ld(tv,i-vec3i(1,0,0)).x+ld(tv,i+vec3i(0,1,0)).y-yb+ld(tv,i+vec3i(0,0,1)).z-ld(tv,i-vec3i(0,0,1)).z);
- let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;d-=h*clamp(c.y,-160.,160.)/8500.*smoothstep(48e3,26e3,py);
+ let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;d-=h*clamp(c.y,-200.,400.)/8500.*smoothstep(48e3,26e3,py);
  let p=U.dom.xyz+(vec3f(id)+.5)*h;
 
  if(id.y==0u&&U.dom.y<1.){for(var k=0;k<i32(U.sim.w);k++){if(U.det[k].b.y>1.5){d-=nozzle(p,k)*max(U.det[k].d.z-9.8*U.det[k].p.w,0.);}}}
@@ -1432,7 +1432,9 @@ W_R.expo=/*wgsl*/`
   var k=1.2-length(u-vec2f(.5));k*=mix(1.,.02+smoothstep(.004,.08,l),sat((U.cam.y-3e4)/6e4));a+=k*log2(max(l,1e-4));w+=k;hl+=l*l;hw+=l;}}
  // from high up, a camera is set for the sunlit clouds and lets the sea and the sky go dark
  let A=smoothstep(1.2e4,7e4,U.cam.y);let far=sat(U.cam.y/(U.cam.y+2e6));let Lh=clamp(hl/max(hw,1e-6),U.sunT.w*.22*smoothstep(-.12-.75*far,.35-.35*far,U.sl.y),U.sunT.w*.9);
- let L=clamp(exp2(a/w),mix(.006,.16,sat((U.cam.y-6e4)/1e6)),4000.);let tg=exp2(mix(log2(.235/pow(L,.92)),log2(mix(.55,1.05,smoothstep(.05,.8,Lh))/max(Lh,.07)),A));
+ let L=clamp(exp2(a/w),mix(.006,.16,sat((U.cam.y-6e4)/1e6)),4000.);var tg=exp2(mix(log2(.235/pow(L,.92)),log2(mix(.55,1.05,smoothstep(.05,.8,Lh))/max(Lh,.07)),A));
+ // whoever films a fire at night stops down until the flames have colour and lets the rest go dark. Counts for as much as the fire fills of the picture
+ let br=hl/max(hw,1e-6);let cov=hw*hw/max(hl*960.,1e-9);let tf=.75/max(br,1e-4);if(tf<tg){tg=exp2(mix(log2(tg),log2(tf),smoothstep(.002,.035,cov)*.92*(1.-A)));}
  var c=e[0];if(!(c>0.)||U.pcam.w<2.){c=tg;}
  let r=select(.9,3.2,tg<c);c=exp2(mix(log2(c),log2(tg),1.-exp(-U.post.y*r)));e[0]=c;e[1]=L;}`;
 W_R.down=W_R.fs+/*wgsl*/`

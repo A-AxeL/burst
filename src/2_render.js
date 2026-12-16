@@ -784,7 +784,9 @@ W_R.expo=/*wgsl*/`
   var k=1.2-length(u-vec2f(.5));k*=mix(1.,.02+smoothstep(.004,.08,l),sat((U.cam.y-3e4)/6e4));a+=k*log2(max(l,1e-4));w+=k;hl+=l*l;hw+=l;}}
  // from high up, a camera is set for the sunlit clouds and lets the sea and the sky go dark
  let A=smoothstep(1.2e4,7e4,U.cam.y);let far=sat(U.cam.y/(U.cam.y+2e6));let Lh=clamp(hl/max(hw,1e-6),U.sunT.w*.22*smoothstep(-.12-.75*far,.35-.35*far,U.sl.y),U.sunT.w*.9);
- let L=clamp(exp2(a/w),mix(.006,.16,sat((U.cam.y-6e4)/1e6)),4000.);let tg=exp2(mix(log2(.235/pow(L,.92)),log2(mix(.55,1.05,smoothstep(.05,.8,Lh))/max(Lh,.07)),A));
+ let L=clamp(exp2(a/w),mix(.006,.16,sat((U.cam.y-6e4)/1e6)),4000.);var tg=exp2(mix(log2(.235/pow(L,.92)),log2(mix(.55,1.05,smoothstep(.05,.8,Lh))/max(Lh,.07)),A));
+ // whoever films a fire at night stops down until the flames have colour and lets the rest go dark. Counts for as much as the fire fills of the picture
+ let br=hl/max(hw,1e-6);let cov=hw*hw/max(hl*960.,1e-9);let tf=.75/max(br,1e-4);if(tf<tg){tg=exp2(mix(log2(tg),log2(tf),smoothstep(.002,.035,cov)*.92*(1.-A)));}
  var c=e[0];if(!(c>0.)||U.pcam.w<2.){c=tg;}
  let r=select(.9,3.2,tg<c);c=exp2(mix(log2(c),log2(tg),1.-exp(-U.post.y*r)));e[0]=c;e[1]=L;}`;
 W_R.down=W_R.fs+/*wgsl*/`

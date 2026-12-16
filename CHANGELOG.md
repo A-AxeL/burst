@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.0 - 2026-12-16
+- Mushroom clouds form by themselves. Four helpers that shaped them are gone: smoothing the cap round its axis, holding back its middle, a ready-made roll, and a stem whose width and dust were looked up in a table. So is the swirl booster.
+- In their place: the shock that comes back off the ground and throws the fireball up, eddies too small for the grid (Smagorinsky), gusts of every size in the air, hot gas that is as light as it really is, dust torn loose by the blast and by whatever wind really blows over the ground, and ground heated by the flash.
+- So no two clouds are alike. Low bursts roll up into a clean ring, bursts on the ground come out ragged, high ones have a pale stem or none.
+- A ring of fire. Only the skin of a fireball can cool by shining, so the heart of the ring glows on while the outside has turned to smoke. Best seen from below in Upshot-Knothole Grable, 10 to 30 seconds in.
+- Smoke has the colour of what is in it: soil, soot, bomb vapour, water, and the brown nitrogen dioxide every nuclear fireball makes. White only where water has condensed. The surface is harder, streaked and dirtier, and drawn at twice the detail on High and Ultra.
+- Fixed: gas rising faster than 160 m/s stopped expanding, which kept the largest clouds about a quarter too low.
+- Cloud tops now come out at 60 to 90% of the recorded heights. They are no longer steered towards them.
+- From space: NASA's satellite maps at twice the detail, weather with real height and shadows, sun glint on the sea, and air as clear as it should be.
+- Colours respond like film. The camera stops down for a fire at night, so flames keep their colour.
+- The city has brick, stone, plaster and glass, street trees, roofs with machinery, suburbs and woods. Denser firs in the forest.
+- The panel is sorted anew: Scenes, Build, Place, Weather, Fallout and Settings down the left, with scenes in five groups and Build in three steps. Cameras sit along the top, and the loaded scene stands next to Detonate.
+
 ## 0.13.0 - 2026-12-16
 - Clouds rise, spread and fade by physics. The fluid now knows the real temperature, pressure and humidity at every height, and water condenses, warms the cloud, rains out and evaporates. Nothing steers the cap any more.
 - No more scripted fade. An old cloud thins because eddies mix it into the air around it, wind shear pulls it apart, dust settles out of it and its water evaporates.
