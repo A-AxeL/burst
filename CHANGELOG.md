@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0 - 2026-12-15
+- Flat maps. Terrain, buildings, trees, clouds, dust and shadows now share one level ground that runs to the horizon, with a sky made to match it from high up.
+- Ground dust stays. The wall of dust keeps its billows, drifts with the wind and thins over half an hour or more. What hangs on far out gathers in separate low banks.
+- Fixed a fault in the fluid solver, there since 0.6.0: the step that keeps caps round was amplifying ripples in the air, so on High and Ultra winds around an old cloud grew past 200 m/s and tore it apart.
+- Caps retuned without that fault: small-eddy mixing fills them in, rise heat depends on yield.
+- Old clouds dissipate: they dry out from thin spots, break into banks and streaks and fade within about three hours. The fallout haze no longer hides them behind a brown blob.
+- Crossroads Baker rebuilt from photographs: mist dome, crown of water, white disc, a fleet of ships. The column falls back and rolls out as a base surge instead of rising like a hot cloud.
+- Fixed underwater and buried bursts standing still for a few seconds and then jumping.
+- Fixed the six-warhead salvo, broken by the second bomb's first instant.
+- Softer ribs on heaped clouds.
+
 ## 0.7.0 (2026-12-15)
 
 Added

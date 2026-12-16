@@ -75,4 +75,4 @@ fn nrm(p:vec3f,e:f32)->vec3f{let k=vec2f(1,-1);return normalize(k.xyy*map(p+k.xy
   var gl=pow(sat(1.75-x*.75),3.)*.8;if(m==20.){gl=.85+.3*g;}
   // the first light comes through the joints of the case, then the whole case
   let cs=step(length(q),2.6)*U.bb.x*0.+step(length(q),select(1.6,4.6,i32(U.bm.x+.5)==3));let lk=sat(U.bm.w/.75);gl=select(gl,gl*lk*lk,U.bm.w<.75);let sm=smoothstep(.60,.74,vn3(q*7.)*.6+vn3(q*23.)*.4)+smoothstep(.045,.0,abs(fract(length(q.xz)*4.3)-.5))*.25;gl=max(gl,cs*(pow(lk,5.)*.9+sm*sat(lk*5.)*.10));c+=hot*gl;}
- let w=P-vec3f(0,dot(P.xz,P.xz)/12.72e6,0);let z=U.vp*vec4f(w,1);O.z=z.z/z.w;O.c=vec4f(min(c,vec3f(3e4)),1);return O;}`;
+ let w=P;let z=U.vp*vec4f(w,1);O.z=z.z/z.w;O.c=vec4f(min(c,vec3f(3e4)),1);return O;}`;

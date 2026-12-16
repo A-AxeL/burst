@@ -10,7 +10,7 @@ fn blast(p:vec3f)->BL{var b:BL;b.t=-1.;b.dp=0.;b.q=0.;b.qr=0.;b.w=vec3f(0);b.o=v
   if(t0>0.){if(s.y>b.dp){b.dp=s.y;b.t=t0;b.o=o;}let w=bwind(s.y,t0,D.a.x);b.w+=vec3f(o.x*w,abs(w)*.04,o.y*w);}}
  return b;}
 fn rot3(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c);}
-fn earth(p:vec3f)->vec4f{return U.vp*vec4f(p-vec3f(0,dot(p.xz,p.xz)/12.72e6,0),1);}
+fn earth(p:vec3f)->vec4f{return U.vp*vec4f(p,1);}
 fn corner(k:u32)->vec2f{return array<vec2f,6>(vec2f(0,0),vec2f(1,0),vec2f(0,1),vec2f(0,1),vec2f(1,0),vec2f(1,1))[k];}
 `;
 const R_TREE=/*wgsl*/`
@@ -239,7 +239,7 @@ const R_PV=R_SKY+R_FIRE+R_PART+/*wgsl*/`
 @group(0) @binding(2) var dep:texture_depth_multisampled_2d;
 fn cnr(k:u32)->vec2f{return array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[k];}
 fn lit(p:vec3f)->vec3f{return U.sunC0.xyz*.45*sat(U.sunD.y+.25)+U.amb.xyz*PI*.8+fireAt(p,vec3f(0,1,0),1.5)*.8;}
-fn clipE(p:vec3f)->vec4f{return U.vp*vec4f(p-vec3f(0,dot(p.xz,p.xz)/12.72e6,0),1);}
+fn clipE(p:vec3f)->vec4f{return U.vp*vec4f(p,1);}
 `;
 W_N.psprite=R_PV+/*wgsl*/`
 struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpolate(flat) c:vec4f,@location(2) @interpolate(flat) t:vec4f,@location(3) vz:f32};
@@ -341,6 +341,36 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
  // clouds and dust in front of it hide it
  let uv=i.q.xy/U.res.xy*U.res.zw;let vi=vec2i(uv);let tr=textureLoad(vo,vi,0).w;let m=textureLoad(vd,vi,0).x*100.;a*=mix(1.,tr,smoothstep(.85,1.1,i.t.w/max(m,1.)));
  a*=i.c.w;let v=i.p-U.cam.xyz;let d=v/i.t.w;return vec4f(aerial(i.c.xyz*sh,d,i.t.w,i.p.y)*a,a);}`;
+/* ---------- the target fleet of 1946: old warships at anchor in rings round the bomb ---------- */
+W_N.ship=R_SKY+R_FIRE+R_SHK+R_SHAD+/*wgsl*/`
+struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) @interpolate(flat) m:vec4f,@location(3) l:vec3f};
+// centre and size of each part, in ship lengths: two halves of the hull, deck house, bridge, two funnels, mast, three turrets
+const PC=array<vec3f,10>(vec3f(-.22,.005,0),vec3f(.26,.005,0),vec3f(-.02,.055,0),vec3f(.10,.085,0),vec3f(-.01,.10,0),vec3f(-.10,.095,0),vec3f(.085,.15,0),vec3f(.25,.052,0),vec3f(.18,.064,0),vec3f(-.28,.052,0));
+const PZ=array<vec3f,10>(vec3f(.28,.035,.062),vec3f(.24,.035,.062),vec3f(.15,.020,.042),vec3f(.032,.040,.030),vec3f(.018,.040,.016),vec3f(.018,.036,.016),vec3f(.003,.085,.003),vec3f(.030,.012,.026),vec3f(.030,.012,.026),vec3f(.030,.012,.026));
+@vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
+ let f=(vi%36u)/6u;let pt=vi/36u;let k=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[vi%6u];let ax=f/2u;let sg=f32(f&1u)*2.-1.;
+ var n=vec3f(sg,0,0);var q=vec3f(sg,k.y,-k.x*sg);if(ax==1u){n=vec3f(0,sg,0);q=vec3f(k.x*sg,sg,-k.y);}else if(ax==2u){n=vec3f(0,0,sg);q=vec3f(k.x*sg,k.y,sg);}
+ let s=f32(ii);let a=s*2.3999+h11(s*3.7)*.9;let r=420.+2700.*pow((s+.5)/26.,.75);let L=mix(105.,215.,h11(s*5.3+1.));let hd=a+1.3+1.1*(h11(s*9.1)-.5);let small=step(L,140.);
+ var l=PC[pt]+PZ[pt]*q;
+ if(pt==0u&&q.x<0.){l.z*=.72;}if(pt==1u&&q.x>0.){l.z*=select(.05,.22,q.y>0.);l.y+=select(0.,.018,q.y>0.);l.x+=select(-.03,.02,q.y>0.);if(ax==2u){n=normalize(vec3f(.22,0.,sg));}}
+ if(small>.5&&(pt==5u||pt==8u)){l=vec3f(0.);}
+ l*=L;
+ var c=vec2f(cos(a),sin(a))*r;var roll=.010*sin(U.sim.y*.9+s*2.);var pitch=.004*sin(U.sim.y*.7+s);var lift=.3*sin(U.sim.y*.8+s);
+ for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];let dd=distance(c,D.p.xz);let t=D.p.w-dd/340.;if(t<0.){continue;}let g=sat(700./dd)*sat(D.a.x/23.);
+  // the blast leans them over, then the waves pass under at about 25 m/s
+  roll+=.22*g*exp(-t*.5)*sin(t*1.6);let w=D.p.w-dd/26.;if(w>0.){let h=min(9.*sqrt(D.a.x/23.)*700./dd,28.)*exp(-w*.02);lift+=h*sin(w*.42)*smoothstep(0.,6.,w);roll+=h*.018*sin(w*.42+1.);pitch+=h*.008*cos(w*.42);}
+  if(dd<520.){lift-=min(D.p.w*1.2,60.);roll+=min(D.p.w*.02,1.2);}}
+ l=vec3f(l.x,l.y*cos(roll)-l.z*sin(roll),l.y*sin(roll)+l.z*cos(roll));l=vec3f(l.x*cos(pitch)-l.y*sin(pitch),l.x*sin(pitch)+l.y*cos(pitch),l.z);
+ n=vec3f(n.x,n.y*cos(roll)-n.z*sin(roll),n.y*sin(roll)+n.z*cos(roll));
+ let C=cos(hd);let S=sin(hd);let P=vec3f(c.x+l.x*C-l.z*S,l.y+lift,c.y+l.x*S+l.z*C);
+ var O:V;O.q=U.vp*vec4f(P,1);O.p=P;O.n=vec3f(n.x*C-n.z*S,n.y,n.x*S+n.z*C);O.m=vec4f(s,f32(pt),L,f32(ax));O.l=l;return O;}
+@fragment fn fs(i:V)->@location(0) vec4f{let v=i.p-U.cam.xyz;let dist=length(v);let d=v/dist;var n=normalize(i.n);let px=dist*U.cr.w*2./U.res.x;
+ var alb=mix(vec3f(.16,.175,.19),vec3f(.24,.25,.26),h11(i.m.x*7.7));if(i.m.y<2.){alb=mix(alb,vec3f(.13,.035,.025),smoothstep(1.6,1.2,i.l.y));if(i.m.w==1.){alb=vec3f(.20,.16,.12);}}
+ if(i.m.y>3.5&&i.m.y<5.5){alb=mix(alb,vec3f(.02),step(i.m.z*.128,i.l.y));}
+ if(i.m.y>1.5&&i.m.y<3.5&&i.m.w!=1.){let w=step(.55,fract(i.l.y/2.6))*step(.35,fract((i.p.x+i.p.z)/1.9));alb=mix(alb,vec3f(.03),w*sat(1.4-px*1.2));}
+ alb*=.85+.3*vn3(i.p*.35);
+ let sh=shadow(i.p);let E=U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh+U.amb.xyz*PI*(.6+.4*n.y)+fireAt(i.p,n,.05);
+ return vec4f(min(aerial(alb/PI*E,d,dist,i.p.y),vec3f(3e4)),1.);}`;
 /* ---------- smoke columns over whatever keeps burning: puffs climb, spread and lean with the wind and the fire's own draught ---------- */
 W_N.plume=R_SKY+R_FIRE+R_SHK+R_BLAST+/*wgsl*/`
 @group(0) @binding(2) var dep:texture_depth_multisampled_2d;
@@ -437,8 +467,8 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let b=pf[ii];let r=min(b.w,2600.);let v=b.xyz-U.cam.xyz;let dist=length(v);if(dist<r*1.4||dist>2.2e5){return O;}
  let k=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[vi];let X=normalize(U.cr.xyz);let Y=normalize(U.cu.xyz);let Q=b.xyz+X*k.x*r+Y*k.y*r*.75;
- let al=U.fo.z*.30*smoothstep(1.4,2.6,dist/r)*min(700./b.w,1.);let L=mix(U.sunC0.xyz,U.sunC1.xyz,sat(b.y/12000.))*.55*sat(U.sunD.y+.2)+U.amb.xyz*PI*.8;
- O.q=U.vp*vec4f(Q-vec3f(0,dot(Q.xz,Q.xz)/12.72e6,0),1.);O.u=k;O.c=vec4f(vec3f(.60,.52,.44)/PI*L,al);O.t=vec4f(h11(f32(ii)*.37),r,dist,0.);O.p=Q;return O;}
+ let al=U.fo.z*.020*smoothstep(1.4,2.6,dist/r)*min(900./b.w,1.)*mix(.25,1.,U.lt.z);let L=mix(U.sunC0.xyz,U.sunC1.xyz,sat(b.y/12000.))*.55*sat(U.sunD.y+.2)+U.amb.xyz*PI*.8;
+ O.q=U.vp*vec4f(Q,1.);O.u=k;O.c=vec4f(vec3f(.60,.52,.44)/PI*L,al);O.t=vec4f(h11(f32(ii)*.37),r,dist,0.);O.p=Q;return O;}
 @fragment fn fs(i:V)->@location(0) vec4f{let zd=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<zd){discard;}let l=length(i.u);if(l>1.){discard;}
  let gap=U.cf.w/max(zd,1e-9)-U.cf.w/max(i.q.z,1e-9);let n=textureSampleLevel(nz,smpR,vec3f(i.u*.22+i.t.x*7.,i.t.x),0.).x;
- let a=sat((1.-l-(.55-n)*1.1)*1.6)*sat(gap/(i.t.y*.6))*i.c.w;let d=(i.p-U.cam.xyz)/i.t.z;return vec4f(aerial(i.c.xyz*(.7+.6*n),d,i.t.z,i.p.y)*a,a);}`;
+ let n2=textureSampleLevel(nz,smpR,i.p/5200.,0.).x;let a=sat((1.-l-(.55-n)*1.1)*1.6)*smoothstep(.36,.66,n2)*1.5*sat(gap/(i.t.y*.6))*i.c.w;let d=(i.p-U.cam.xyz)/i.t.z;return vec4f(aerial(i.c.xyz*(.7+.6*n),d,i.t.z,i.p.y)*a,a);}`;

@@ -69,7 +69,7 @@ fn clSh(p:vec3f)->f32{if(U.cl2.x<.5||p.y>U.cl.y){return 1.;}let m=U.cl.y+.3*U.cl
 fn nozzle(p:vec3f,i:i32)->f32{let D=U.det[i];if(D.b.y<1.5||D.p.w<0.||D.p.w>D.c.z){return 0.;}
  let t=D.p.w;let q=p.xz-D.p.xz;let rr=length(q);let a=normalize(q+.01);let H=D.d.z*D.d.z/19.6;let y=max(p.y,0.);
  let earth=D.b.y>2.5;let n=vn3(vec3f(a*select(3.5,6.,earth),D.c.w));let n2=vn3(vec3f(a*11.,D.c.w+y/D.d.w*.6));
- let top=(D.d.z*t-4.9*t*t)*select(.80+.28*n,.45+.75*n*n+.2*n2,earth)+U.dom.w;
+ let top=(D.d.z*t-4.9*t*t+select(.30*H*(1.-exp(-t*2.2)),0.,earth))*select(.80+.28*n,.45+.75*n*n+.2*n2,earth)+U.dom.w;
  let r0=D.d.w*(.55+.45*sat(t*.8))*select(1.+.45*smoothstep(.55,1.1,y/H),.7+1.5*y/H*(.6+.8*n2),earth)*(.9+.2*n2);
  let x=rr/r0;return smoothstep(1.12,.86,x)*(.35+.65*smoothstep(.2,.75,x))*smoothstep(top+U.dom.w,top-U.dom.w,y);}
 `;
@@ -93,7 +93,8 @@ fn cr(t:texture_3d<f32>,u:vec3f,N:f32)->vec4f{
  let mn=min(s0,min(min(min(s1,s2),min(s3,s4)),min(s5,s6)));let mx=max(s0,max(max(max(s1,s2),max(s3,s4)),max(s5,s6)));
  return clamp(r,mn,mx);}
 // the large-scale motion and make-up around a point, small billows smoothed away
-fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return (textureSampleLevel(t,smp,u+vec3f(r,0,0),0.)+textureSampleLevel(t,smp,u-vec3f(r,0,0),0.)+textureSampleLevel(t,smp,u+vec3f(0,r,0),0.)+textureSampleLevel(t,smp,u-vec3f(0,r,0),0.)+textureSampleLevel(t,smp,u+vec3f(0,0,r),0.)+textureSampleLevel(t,smp,u-vec3f(0,0,r),0.))/6.;}
+// the middle has to weigh as much as the rest together: without it ripples about 2r long come out upside down and every step makes them bigger
+fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,smp,u,0.)+.5*(textureSampleLevel(t,smp,u+vec3f(r,0,0),0.)+textureSampleLevel(t,smp,u-vec3f(r,0,0),0.)+textureSampleLevel(t,smp,u+vec3f(0,r,0),0.)+textureSampleLevel(t,smp,u-vec3f(0,r,0),0.)+textureSampleLevel(t,smp,u+vec3f(0,0,r),0.)+textureSampleLevel(t,smp,u-vec3f(0,0,r),0.))/6.;}
 fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.,y));}
 @compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let N=U.sim.z;if(any(vec3f(id)>=vec3f(N))){return;}
@@ -109,18 +110,21 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
  s=vec4f(s.x,max(s.yzw,vec3f(0)));
  // a lone cloud in calm air is round on the whole: ease the large-scale flow toward the same flow at another angle about the axis.
  // the angle changes every step, so over time this averages all the way round. Small billows are left alone
- let capw=smoothstep(U.cap.z-2.5*U.cap.w,U.cap.z-1.5*U.cap.w,p.y); // the cap only: the stem is thinner than what counts as large here
+ let capw=smoothstep(U.cap.z-2.5*U.cap.w,U.cap.z-1.5*U.cap.w,p.y)*smoothstep(1.,.5,(p.y-U.cap.z)/max(U.cap.w,1.))*smoothstep(2.2,1.5,length(p.xz-U.cap.xy)/max(U.cap.w,1.)); // the cap only: the stem is thinner than what counts as large here
  if(U.fo.w*capw>0.){let ax=mix(U.det[i32(U.sim.w)-1].p.xz,U.cap.xy,smoothstep(0.,.75,p.y/max(U.cap.z,1.)));let th=U.fo2.w;let ct=cos(th);let sn=sin(th);let e2=p.xz-ax;let q2=vec3f(ax.x+e2.x*ct-e2.y*sn,p.y,ax.y+e2.x*sn+e2.y*ct);
   let u2=(q2-U.domO.xyz)/LO;let u1=(p-U.domO.xyz)/LO;let m=.028;
-  if(all(u2>vec3f(m))&&all(u2<vec3f(1.-m))&&all(u1>vec3f(m*.4))&&all(u1<vec3f(1.-m))){let a=U.fo.w*capw;let w2=wide(tv,u2,m).xyz;let r2=vec3f(w2.x*ct+w2.z*sn,w2.y,w2.z*ct-w2.x*sn);v+=a*(r2-wide(tv,u1,m).xyz);let ds=wide(ts,u2,m)-wide(ts,u1,m);s=max(s+a*.8*ds*smoothstep(.0,.2,s.y+s.z+s.w+abs(s.x)),vec4f(-1.,0.,0.,0.));}}
- let moist=smoothstep(.06,.5,(s.y+s.z)*min(U.m0.y,3.))*smoothstep(1.1,.6,s.w);
+  if(all(u2>vec3f(m))&&all(u2<vec3f(1.-m))&&all(u1>vec3f(m*.4))&&all(u1<vec3f(1.-m))){let a=U.fo.w*capw;let w2=wide(tv,u2,m).xyz-wnd;let r2=vec3f(w2.x*ct+w2.z*sn,w2.y,w2.z*ct-w2.x*sn)+wnd;v+=a*(r2-wide(tv,u1,m).xyz);let ds=wide(ts,u2,m)-wide(ts,u1,m);s=max(s+a*.8*ds*smoothstep(.0,.2,s.y+s.z+s.w+abs(s.x)),vec4f(-1.,0.,0.,0.));}}
+ // eddies too small for the grid mix the cap through. Without them the rolling ring keeps all its spin and opens into a hoop
+ if(U.cap.w>1.){let u1=(p-U.domO.xyz)/LO;let rc=length(p.xz-U.cap.xy)/U.cap.w;let w=smoothstep(U.cap.z-1.8*U.cap.w,U.cap.z-1.*U.cap.w,p.y)*smoothstep(1.9,1.3,rc);
+  if(w>0.&&all(u1>vec3f(.06))&&all(u1<vec3f(.94))){let k=w*U.rb1.w;let a=wide(ts,u1,.045);v+=k*.7*(wide(tv,u1,.045).xyz-textureSampleLevel(tv,smp,u1,0.).xyz);s=max(s+k*(a-textureSampleLevel(ts,smp,u1,0.)),vec4f(-1.,0.,0.,0.));}}
+ let moist=smoothstep(.02,.22,(s.y+s.z)*min(U.m0.y,3.))*smoothstep(1.1,.6,s.w);
  // rising cloud is heated by condensation, so inside it the lower air acts unstable up to the tropopause
  let tr=smoothstep(U.m1.x-1500.,U.m1.x+2500.,p.y);
- s.x-=v.y*dt*mix(N2g(p.y),mix(-U.sim2.x*(.75+.7*U.env.y),4.2e-5,tr),moist);
+ s.x-=v.y*dt*mix(N2g(p.y),mix(-U.sim2.x*(.75+.7*U.env.y)*select(1.,mix(.2,1.,smoothstep(U.cap.z-2.5*U.cap.w,U.cap.z-1.2*U.cap.w,p.y)),U.cap.w>1.),4.2e-5,tr),moist);
  s.w=s.w/pow(1.+3.*U.nB.z*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*U.nB.z*.35);
  let rh=U.env.y;
  let lcl=mix(4200.,500.,rh);
- s.z+=dt*moist*max(v.y,0.)*2.2e-4*rh*smoothstep(lcl*.7,lcl*1.6,p.y)*step(s.z,1.4)*sat(s.x*40.+.4);
+ s.z+=dt*moist*max(v.y,0.)*5e-4*rh*smoothstep(lcl*.7,lcl*1.6,p.y)*step(s.z,1.4)*sat(s.x*40.+.4);
  s.z*=exp(-dt*(1.-rh)*.004);s.y*=exp(-dt*.0006);
  let nD=i32(U.sim.w);
  for(var i=0;i<nD;i++){
@@ -130,7 +134,7 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
    if(t<D.c.z+dt){
     let dir=normalize(rv+vec3f(.001));
     let n=vn3(dir*3.+D.c.w)*.35+vn3(dir*7.+D.c.w*2.)*.35+vn3(dir*15.+D.c.w*3.)*.30;
-    let R=D.d.x*(.96+.08*n);let dd=length(rv);let m=smoothstep(R+h,R-h,dd);
+    let R=max(D.d.x*(.96+.08*n),1.);let dd=length(rv);let m=smoothstep(R+h,R-h,dd);
     s.x=mix(s.x,max(s.x,.94-.1*n),m);s.w=max(s.w,m*(5.2+1.6*n));
     let gnd=D.b.z;
     s.y=max(s.y,m*(.45+gnd*1.1*smoothstep(.75,.1,p.y/(R+1.))));
@@ -152,7 +156,7 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
   if(ar>0.&&p.y<4.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(4.*h,1.2*h,p.y)*since;
    let uh=length(v.xz-wnd.xz)+max(v.y,0.);let ur=.10*sqrt(9.8*Rf);
    if(D.a.w>0.){// ground heated by the flash keeps feeding the stem
-    let wide=smoothstep(1.25*Rf,.25*Rf,rr)*exp(-t*U.nB.z*2.2)*(.6+.8*vn2(p.xz/Rf*3.+t*.05))*(1.-D.b.z);
+    let wide=smoothstep(1.25*Rf,.25*Rf,rr)*exp(-t/max(11.*sqrt(Rf/9.8),75.))*(.6+.8*vn2(p.xz/Rf*3.+t*.05))*(1.-D.b.z);
     s.x=max(s.x,.62*lay*min(D.c.y*1.3,1.)*wide);v.y+=lay*wide*D.c.y*dt*9.8*.35;s.y=max(s.y,lay*wide*D.c.y*1.1*step(.5,abs(U.env.x-2.)));
     let q=lay*lay*.45*D.c.y*smoothstep(D.a.w*.85,D.a.w*.25,rr)*(.4+1.2*vn2(p.xz/Rf*5.+3.))*exp(-t*U.nB.z*.8);if(U.env.x==2.){s.z=max(s.z,q*.6);}else{s.y=max(s.y,q);}}
    let m=smoothstep(.5,2.2,uh/ur)*smoothstep(2.9*Rf,1.2*Rf,rr)*D.c.y*(.4+1.2*vn2(p.xz/Rf*7.+t*.1));
@@ -167,7 +171,11 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
    let on=step(.72,h12(c+D.c.w))*smoothstep(min(D.d.z,4.*D.a.y),min(D.d.z,4.*D.a.y)*.4,r)*smoothstep(4.,30.,D.p.w)*step(length(vec2f(r,D.p.y)),D.a.z-900.)*smoothstep(1500.,500.,D.p.w);
    let ly=smoothstep(3.*h,h,p.y);s.x=max(s.x,on*.05*ly);s.y=max(s.y,on*.28*ly);}
  }
+ var load=0.;for(var i=0;i<nD;i++){let D=U.det[i];if(D.b.y>1.5&&D.b.y<2.5&&D.p.w>0.){load=.50*smoothstep(3.,14.,D.p.w)*exp(-max(D.p.w-20.,0.)/60.);}}
+ if(load>0.){v.y-=9.8*dt*load*smoothstep(.05,.9,s.z);s.z*=exp(-dt*.006*smoothstep(60.,180.,U.det[0].p.w));}
  v.y+=9.8*clamp(s.x,-.5,.95)*dt;
+ // clear air settles back to the wind once the cloud has pushed past, instead of sloshing for ever
+ {let clear=1.-smoothstep(.0,.10,s.y+s.z+.3*s.w);let k=1.-exp(-dt*.002*clear);v=mix(v,wnd,k);}
  s.x=clamp(s.x,-.5,.97);
  let uu=(vec3f(id)+.5)/N;let b=min(.5-length(uu.xz-.5),1.-uu.y);
  let sp=smoothstep(.06,0.,b);v=mix(v,wnd,1.-exp(-sp*dt*6.));s=mix(s,vec4f(0),1.-exp(-sp*dt*2.5));
@@ -185,6 +193,7 @@ W_SIM.conf=/*wgsl*/`
 @group(0) @binding(1) var tv:texture_3d<f32>;
 @group(0) @binding(2) var tc:texture_3d<f32>;
 @group(0) @binding(3) var o:texture_storage_3d<rgba16float,write>;
+@group(0) @binding(4) var ts:texture_3d<f32>;
 fn c(p:vec3i)->f32{return textureLoad(tc,clamp(p,vec3i(0),vec3i(i32(U.sim.z)-1)),0).w;}
 @compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let i=vec3i(id);if(any(id>=vec3u(u32(U.sim.z)))){return;}
@@ -192,7 +201,9 @@ fn c(p:vec3i)->f32{return textureLoad(tc,clamp(p,vec3i(0),vec3i(i32(U.sim.z)-1))
  let g=vec3f(c(i+vec3i(1,0,0))-c(i-vec3i(1,0,0)),c(i+vec3i(0,1,0))-c(i-vec3i(0,1,0)),c(i+vec3i(0,0,1))-c(i-vec3i(0,0,1)));
  let n=g/(length(g)+1e-4);
  // w is curl*h, so this is eps*h*(n x curl)
- let rate=min(w.w/U.dom.w,U.m1.z)*.13;
+ // only inside the cloud: in clear air there is nothing to roll, and feeding the swirls there would slowly stir up the whole sky
+ let q=textureLoad(ts,i,0);let gas=smoothstep(.02,.15,q.y+q.z+.3*q.w);
+ let rate=min(w.w/U.dom.w,U.m1.z)*.13*gas;
  v+=min(U.sim.x*rate,.05)*cross(n,w.xyz/(w.w+1e-5))*w.w;
  let sp=length(v);v*=min(1.,U.post.w/max(sp,1e-3));
  textureStore(o,id,vec4f(v,0));}`;
