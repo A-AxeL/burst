@@ -58,22 +58,22 @@ const KIND={
   fx:()=>{S.h=S.W>300?2:-.8;return{chem:1,blast:1.3,th:.03,T0:3,smoke:[.40,.33,.25,.4],soot:.6,sparks:.8,mk:CLEAN,fall:fall(S.roV*1000,1.45,Math.cbrt(S.kg/1000)*.55,30,.35)}}}};
 // how wide a rock of the chosen weight is
 const rockD=()=>Math.cbrt(6*S.kg/(Math.PI*ROCK[S.asM].r)),rockKg=(D,m)=>ROCK[m].r*sph(D);
+// S.hm: the burst height keeps step with the size of the bomb (sub, air, psi). Empty once someone sets a height of their own
 // weight to energy, height and behaviour. A scene of a real bomb keeps what that bomb really gave for its weight (S.eff)
 const rateNow=()=>S.eff||KIND[S.kind].rate();
-function derive(){const k=KIND[S.kind];S.W=Math.max(S.kg*rateNow()/1e6,1e-12);if(k.ground)S.h=2;S.fx=k.fx()}
+function derive(){const k=KIND[S.kind];S.W=Math.max(S.kg*rateNow()/1e6,1e-12);if(k.ground)S.h=2;S.fx=k.fx();if(S.hm&&!k.auto&&!k.ground)S.h=HOB[S.hm]()}
 const isNuke=()=>!!KIND[S.kind].nuke;
 // the size of the thing, for framing the view
 const ballNow=()=>{derive();return S.fx.Rf?vast(S.fx.Rf(S.W,S.h)):fireballR(S.W,S.h)};
 // orbit distances scale with the fireball, so a bomb a thousand times bigger still fits the screen
-function refit(f){const a=ballNow();f();const b=ballNow();if(S.cam==='orbit'&&!S.dets.length)S.dist=clamp(S.dist*b/a,.01,1e6)}
+let free=0; // the distance it would be without limits, so that going tiny and back ends where it began
+function refit(f){const a=ballNow();f();const b=ballNow();if(S.cam==='orbit'&&!S.dets.length){if(clamp(free,.01,1e6)!==S.dist)free=S.dist;free*=b/a;S.dist=clamp(free,.01,1e6)}}
 const DESIGN={plain:{fu:0,jk:'lead'},boost:{fu:.12,jk:'lead'},full:{fu:.5,jk:'uranium'},clean:{fu:.97,jk:'lead'},neutron:{fu:.6,jk:'open'},salted:{fu:.6,jk:'cobalt'}};
 const DSAY={plain:'Fission and nothing else. Half a megaton is about as far as it goes.',boost:'A pinch of fusion fuel helps more of the core split before it flies apart.',full:'Three steps: fission, fusion, then the jacket splits too. Most of the fallout comes from that last step.',clean:'Nearly all fusion, with a jacket that adds nothing. The Tsar Bomba was built this way.',neutron:'Small, and it lets its neutrons out. Less blast, a much deadlier flash.',salted:'A jacket chosen to become radioactive. Nobody is known to have built one.'};
 const KGS={}; // each kind remembers the weight it was left at
-function setKind(v){KGS[S.kind]=S.kg;S.kind=v;S.m=null;S.eff=0;S.fleet=false;S.kg=KGS[v]??KIND[v].kg;S.lvl=v==='hyd'?'fifties':'first';S.fu=0;S.jk='lead';
-  if(isNuke())Object.assign(S,DESIGN[S.des=v==='fis'?'plain':'full']);derive();if(!KIND[v].auto&&!KIND[v].ground)S.h=v==='he'?2:HOB.air();derive();
+function setKind(v){KGS[S.kind]=S.kg;S.kind=v;S.m=null;S.eff=0;S.fleet=false;S.kg=KGS[v]??KIND[v].kg;kgU=bestU(S.kg);S.lvl=v==='hyd'?'fifties':'first';S.fu=0;S.jk='lead';
+  if(isNuke())Object.assign(S,DESIGN[S.des=v==='fis'?'plain':'full']);S.hm=v==='he'?'surf':'air';derive();
   if(S.cam==='orbit')S.dist=clamp(ballNow()*13/1000+(S.h>0?S.h*.0012:0),.01,1e6)}
-// a change that alters the energy: the view and, for an airburst, the height go with it
-function retune(f){const air=S.h>12&&!KIND[S.kind].auto,a=air?HOB.air():1;refit(f);if(air){S.h*=HOB.air()/a;derive()}}
 function setDesign(d){S.eff=0;S.des=d;Object.assign(S,DESIGN[d])}
 /* ---------- things falling from space ---------- */
 const incDir=q=>{const c=Math.cos(q.a);return[-c*.8,-Math.sin(q.a),-c*.6]};

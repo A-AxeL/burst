@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.1 - 2026-12-15
+- Every slider can be set exactly. Click its number and type, with units if you like (583 m, 1000 ft, 2:30 pm, 1/100), or use the new minus and plus buttons. Hold them to keep going, Shift for finer steps.
+- The handle stays under the hand. The weight and distance sliders used to change their range while being dragged and jump away.
+- Sliders stop on round numbers, and the arrow keys no longer get stuck on them.
+- A burst height you set yourself stays put when the weight changes. Airbursts and buried bursts still follow the size of the bomb.
+- Typed weights are kept exactly instead of being rounded to three digits, and the unit you pick stays.
+- A wanted amount of TNT can be typed under More settings, and the weight follows.
+- Wind direction reads like a compass.
+- Fly speed settles at 0 m/s when you stop, instead of showing numbers like 1.9e-13.
+
 ## 0.11.0 - 2026-12-15
 - Every explosion starts from its weight. Pick what it is, type or drag how heavy it is, choose the options, and the panel works out the TNT from there and shows the sum.
 - How many times stronger than TNT each kind is comes from real ones: for atomic and hydrogen bombs you choose how good the design is, from the first ones to the best ever built.
