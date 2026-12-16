@@ -530,7 +530,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=
     let sh=smoothstep(.97,.92,dd)*smoothstep(.45,.80,dd);let dn=D.b.w*sh*sat((n-.50)*3.4+(n3-.5)*1.3+.20)*hy*.6*exp(-max(p.y-2500.,0.)/2600.)*abs(U.m1.y)/R;r.d+=dn;r.v+=dn*.8;r.alb+=dn*vec3f(.98);}}
   if(D.p.y>45e3&&D.p.y<1.5e5){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.93)/.05;let k=exp(-kx*kx)*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
   // where the shock of a huge bomb runs up into the thin air it makes the air itself shine: green near 100 km, red above
-  if(D.a.x>2e5&&D.p.y<45e3&&p.y>52e3){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.91)/.050;let hi=smoothstep(52e3,105e3,p.y)*exp(-max(p.y-210e3,0.)/60e3);
+  if(D.a.x>2e5&&D.g.y>=0.&&D.p.y<45e3&&p.y>52e3){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.91)/.050;let hi=smoothstep(52e3,105e3,p.y)*exp(-max(p.y-210e3,0.)/60e3);
    let e0=normalize(p-D.p.xyz);let n0=vn3(e0*vec3f(17.,4.,17.)+vec3f(0.,D.p.w*.01,0.))*.6+vn3(e0*vec3f(46.,9.,46.))*.4;let n=smoothstep(.22,.80,n0);let cg=mix(vec3f(.16,1.,.42),vec3f(1.,.055,.07),smoothstep(84e3,122e3,p.y));
    r.e+=cg*(exp(-kx*kx)+.035*smoothstep(1.,.5,dd))*hi*(.25+1.4*n)*exp(-max(R-70e3,0.)/1.15e5)*4.4e-7;}
  }

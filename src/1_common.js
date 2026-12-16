@@ -174,6 +174,9 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
    // and the middle may not shoot far ahead of the ring around it, or a second cloud grows out of the top of the first
    let R6=.6*max(U.cap.w,U.rb0.z)/LO;let cc=(vec3f(U.cap.x,p.y,U.cap.y)-U.domO.xyz)/LO;var vr=0.;for(var i=0;i<4;i++){let a=f32(i)*1.5708+.4;vr+=.25*max(textureSampleLevel(tv,smp,cc+vec3f(cos(a),0.,sin(a))*R6,0.).y,0.);}
    let ta=sqrt(U.det[0].a.y/9.8);let lim=vr*1.3+.05*sqrt(9.8*U.det[0].a.y)+3.*sqrt(9.8*U.det[0].a.y)*smoothstep(13.,5.,U.det[0].p.w/min(ta,15.));if(v.y>lim){v.y=mix(v.y,lim,min(k*2.5,1.)*smoothstep(U.cap.z-1.3*U.cap.w,U.cap.z-.7*U.cap.w,p.y));}s=max(s+k*(a-textureSampleLevel(ts,smp,u1,0.)),vec4f(-1.,0.,0.,0.));}}
+ // where a fast flow along the ground lifts damp air, water condenses and the heat of it drives updraughts that grow quickest at the size of one cell. Real eddies would mix that away, so mix it
+ if(U.det[0].g.y<0.){let u1=(p-U.domO.xyz)/LO;let y0=max(U.vo.x,U.det[0].a.y);let k=max(max(smoothstep(-.01,-.08,s.x),smoothstep(40.,110.,length(v.xz-wnd.xz))),.75*smoothstep(3.*y0,1.8*y0,p.y));
+  if(k>0.&&all(u1>vec3f(.02))&&all(u1<vec3f(.98))){let a=wide(tv,u1,1.15/N)-textureSampleLevel(tv,smp,u1,0.);v+=k*a.xyz;qx+=k*a.w;let b=wide(ts,u1,1.15/N)-textureSampleLevel(ts,smp,u1,0.);s=vec4f(s.x+k*b.x,max((s+k*b).yzw,vec3f(0.)));}}
  // the draught that follows the cap up: it holds the stem together under a cloud that leans with the wind
  if(U.rb0.x>0.&&U.lt.x<.5){let D=U.det[0];let f=p.y/max(U.cap.z-.75*U.cap.w,1.);if(f<1.15){let ax=mix(D.p.xz,U.cap.xy,f*sqrt(f));let q=length(p.xz-ax)/select(U.cap.w*mix(.34,.22,sat(f)),U.gy.z*(1.2-.85*sat(f)+.5*sat(f)*sat(f))*(.85+.3*vn3(vec3f(normalize(p.xz-ax+.01)*1.7,p.y/U.gy.z*.8))),U.gy.z>0.);
   let k=exp(-q*q*select(1.,q*q,U.gy.z>0.))*smoothstep(.95,.6,f)*min(D.c.y*1.2,1.)*(1.-exp(-dt*.5*sqrt(9.8/D.a.y)));v.y=mix(v.y,max(v.y,U.rb0.x),k);if(U.gy.z>0.){let dn=exp(-q*q*q*q)*smoothstep(.98,.80,f)*U.gy.w*max(smoothstep(0.,.10,s.y+s.z)*smoothstep(1.05,.75,f),smoothstep(.10,.02,f))*(.55+.75*vn3(p/(U.gy.z*.6)));let pull=1.-exp(-dt*.12);if(U.env.x==2.){s.z+=max(dn-s.z,0.)*pull;}else{s.y+=max(dn-s.y,0.)*pull;}}else{s.y=max(s.y,k*.55*smoothstep(0.,.3,s.y)*smoothstep(.6,.0,f));}}}
@@ -274,7 +277,7 @@ fn c(p:vec3i)->f32{return textureLoad(tc,clamp(p,vec3i(0),vec3i(i32(U.sim.z)-1))
  // w is curl*h, so this is eps*h*(n x curl)
  // only inside the cloud: in clear air there is nothing to roll, and feeding the swirls there would slowly stir up the whole sky
  let q=textureLoad(ts,i,0);let gas=smoothstep(.02,.15,q.y+q.z+.3*q.w);
- let rate=min(w.w/U.dom.w,U.m1.z)*.13*gas;
+ let calm=select(1.,1.-smoothstep(40.,110.,length(v.xz)),U.det[0].g.y<0.);let rate=min(w.w/U.dom.w,U.m1.z)*.13*gas*calm;
  v+=min(U.sim.x*rate,.05)*cross(n,w.xyz/(w.w+1e-5))*w.w;
  let sp=length(v);v*=min(1.,U.post.w/max(sp,1e-3));
  textureStore(o,id,vec4f(v,textureLoad(tv,i,0).w));}`;
@@ -355,6 +358,7 @@ override PH:i32=0;
  let v=textureSampleLevel(tv,smp,(p-U.dom.xyz)/(U.dom.w*U.sim.z),0.).xyz;
  let u=(p-dt*v-U.domO.xyz)/LO;var d=vec3f(0);
  if(all(u>=vec3f(0))&&all(u<=vec3f(1))){d=textureSampleLevel(td,smp,u,0.).xyz;}
+ if(U.det[0].g.y<0.&&all(u>vec3f(.02))&&all(u<vec3f(.98))){let r=2.5/N;d=mix(d,(textureSampleLevel(td,smp,u+vec3f(r,0,0),0.)+textureSampleLevel(td,smp,u-vec3f(r,0,0),0.)+textureSampleLevel(td,smp,u+vec3f(0,r,0),0.)+textureSampleLevel(td,smp,u-vec3f(0,r,0),0.)+textureSampleLevel(td,smp,u+vec3f(0,0,r),0.)+textureSampleLevel(td,smp,u-vec3f(0,0,r),0.)).xyz/6.,.35);}
  textureStore(o,id,vec4f(d+v*dt,0));}`;
 // the gas velocity kept for drawing: lets the renderer carry the cloud along between fluid steps
 W_SIM.vkeep=/*wgsl*/`

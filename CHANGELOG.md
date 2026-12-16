@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.0 - 2026-12-16
+- Clouds rise, spread and fade by physics. The fluid now knows the real temperature, pressure and humidity at every height, and water condenses, warms the cloud, rains out and evaporates. Nothing steers the cap any more.
+- No more scripted fade. An old cloud thins because eddies mix it into the air around it, wind shear pulls it apart, dust settles out of it and its water evaporates.
+- Sizes come out of that close to the real ones: heights within about 15% of published figures from a few tons to 15 Mt. Clouds of 10 Mt and more are still narrower than real ones.
+- Stems are wider at the foot, narrower in the middle, and the right size next to the cap.
+- New kind of explosion: volcanoes. Straight up, sideways, or under the sea, with a mountain, lightning in the ash, and columns that fall back on themselves when they get too big. Scenes: Hunga Tonga 2022, Mount St. Helens 1980, Pinatubo 1991 and a supervolcano.
+- New: bursts in space. No cloud, no bang, but an artificial aurora along the Earth's magnetic field. Scene: Starfish Prime 1962. Heights can now be set up to 1,000 km.
+- More scenes: the N1 moon rocket, the double explosion of Tianjin, a string of comets. Rocket fuel joins the gas tanks.
+- New view: ISS (key 6). 420 km up at 7.66 km/s, on the station's real orbit, with a longer lens for small or distant clouds.
+- Fixed: explosions that start no fires could make the ground glow white in forests.
+
 ## 0.12.0 - 2026-12-16
 - A whole planet. Real continents, seas, rivers, mountains and ice, with weather, night lights, sunrise and sunset lines and a thin blue rim of air.
 - Zoom out with the wheel from any explosion until the Earth hangs in space, or press Planet (key 5). Drag to turn it.

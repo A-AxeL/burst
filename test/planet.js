@@ -17,6 +17,12 @@ const was=await ev('[S.lat,S.lon,S.tod]');await p.mouse.click(215,110);await fr(
 await p.mouse.move(190,90);await p.mouse.down();await p.mouse.move(225,110,{steps:4});await p.mouse.up();await fr(8);if(await ev('S.lat')!==now[0]){bad++;console.log('WRONG: dragging must not pick')}
 await ev(`$('#center').click()`);await fr(12);for(let i=0;i<80&&await ev('S.cam')==='planet';i++){await p.mouse.wheel(0,-240);await fr(1)}fine('back down',await fr(26),r=>r[0]==='orbit'&&r[1]<2e4);
 for(const t of['tokyo','51.5, -0.1','10 S, 70 W','nowhere at all'])await ev(`goTo('${t}')`),await fr(1),console.log('go to',t,JSON.stringify(await ev('[S.lat,S.lon,S.env]')));
-for(const c of['ground','fly','planet','orbit']){await ev(`setCam('${c}');sync()`);fine(c,await fr(14),()=>true)}
+for(const c of['ground','fly','planet','iss','orbit']){await ev(`setCam('${c}');sync()`);fine(c,await fr(14),()=>true)}
 await ev(`reset();setKind('anti');setKg(5e15);detonate();for(const t of[3,900])tick(t-S.t)`);fine('in pieces',await fr(6),()=>true);await is('broken','broken()',x=>x===true);await ev('reset();sync()');await is('whole again','broken()',x=>x===false);fine('drawn',await fr(3),()=>true);
+// the space station: its real height and speed wherever ground zero is, never beyond its own latitude
+await is('station',`[[34,132],[73,55],[-60,10],[0,0]].map(([la,lo])=>{S.lat=la;S.lon=lo;const a=unbJ(bendJ(issAt(100))),b=unbJ(bendJ(issAt(101))),A=bendJ(issAt(100)),B=bendJ(issAt(101)),l=toLL(a[0],a[2]);return[Math.round(a[1]/1e3),Math.round(V.len(V.sub(A,B))),l[0]]})`,x=>x.every(q=>Math.abs(q[0]-420)<2&&q[1]>7300&&q[1]<7900&&Math.abs(q[2])<51.7));
+// a burst above the air makes light, not a cloud
+await ev(`preset(PRE.findIndex(p=>p.n==='Starfish Prime'));detonate();for(let i=0;i<6;i++)advance(.5)`);fine('in space',await fr(4),r=>r[0]==='iss');await is('no cloud up there','[inSpace(),top]',x=>x[0]===true&&!x[1]);
+// an eruption goes on for minutes and is not over early
+await is('volcanoes',`['Hunga Tonga','Mount St. Helens','Pinatubo','A supervolcano'].map(n=>{preset(PRE.findIndex(p=>p.n===n));detonate();const D=S.dets[0];return[D.X.vol.T|0,D.X.vol.r0|0,D.X.vol.v|0,LATE>D.ts]})`,x=>x.every(q=>q[0]>=60&&q[1]>50&&q[1]<2e4&&q[2]<=320&&q[3]));
 console.log(bad?'FAIL':'ok');await b.close();process.exit(bad?1:0)})().catch(e=>{console.log(String(e).slice(0,600));process.exit(1)});

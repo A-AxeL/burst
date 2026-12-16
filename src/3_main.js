@@ -323,7 +323,7 @@ function advance(dt){tick(dt);if(!S.dets.length)return;if(broken()||inSpace()){f
   else if(debt>=due){begin(debt);slice()}}
 function begin(dt){
   debt=0;const old=snap();domStep(dt);
-  phi+=Math.min(dt*umax/dom.L*8.5,.2);rA=0;rB=0;const pb=(phi+.5)%1,pp=simStep.pb??pb;
+  phi+=Math.min(dt*umax/dom.L*(S.kind==='vol'?26:8.5),.2);rA=0;rB=0;const pb=(phi+.5)%1,pp=simStep.pb??pb;
   if(phi>=1){phi-=1;rA=1;fA=4.6/dom.L}if(pb<pp){rB=1;fB=4.6/dom.L}simStep.pb=pb;
   if(eT()<=dt*1.5){rA=rB=1;fA=fB=4.6/dom.L}
   writeU(dt,G.US);fx={k:0,now:snap(),t:S.t};back(old)}

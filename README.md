@@ -1,6 +1,6 @@
 # Burst
 
-Explosion sandbox: nuclear, hydrogen, antimatter, conventional, fuel-air, gas tanks, stockpiles, asteroids and orbital rods. WebGPU, no dependencies. Open `dist/index.html` in Chrome or Edge.
+Explosion sandbox: nuclear, hydrogen, antimatter, conventional, fuel-air, gas tanks, stockpiles, asteroids, orbital rods, volcanoes and bursts in space. WebGPU, no dependencies. Open `dist/index.html` in Chrome or Edge.
 
 ## Layout
 
