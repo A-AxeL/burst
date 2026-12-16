@@ -13,7 +13,7 @@ const fT=t=>{t=((t%24)+24)%24;const h=t|0,m=Math.round((t-h)*60)%60;return Strin
 const fS=x=>x<.0095?'1/'+(+(1/x).toPrecision(2)).toLocaleString('en')+'×':(x<.1?x.toFixed(3).replace(/0$/,''):x<10?+x.toFixed(2):Math.round(x).toLocaleString('en'))+'×';
 const SPD=[1e-6,1e-5,1e-4,.001,.01,.02,.05,.1,.25,.5,1,2,5,10,20,50,100,200,500,1000,2000,5000,20000,100000];
 function stepSpeed(d){const c=S.speed==='auto'?Math.max(rate,.01):+S.speed;S.speed=d>0?SPD.find(x=>x>c*1.02)??100000:[...SPD].reverse().find(x=>x<c*.98)??1e-6;sync()}
-const HELP={orbit:'Drag to turn, right-drag to pan, wheel to zoom, WASD and Q/E to move the pivot.',ground:'Drag to look, WASD to walk, wheel to zoom the lens, right-click to lock the mouse.',fly:'Drag to look, WASD and Q/E to fly, Shift faster, Ctrl slower, wheel sets speed, right-click to lock the mouse.',planet:'Drag to turn the planet, wheel to come closer. Click a spot and that becomes ground zero.'};
+const HELP={orbit:'Drag to turn, right-drag to pan, wheel to zoom, WASD and Q/E to move the pivot.',ground:'Drag to look, WASD to walk, wheel to zoom the lens, right-click to lock the mouse.',fly:'Drag to look, WASD and Q/E to fly, Shift faster, Ctrl slower, wheel sets speed, right-click to lock the mouse.',iss:'The view from the space station, 420 km up, passing at its real speed. Drag to look, wheel to zoom the lens. Leave and come back to start the pass again.',planet:'Drag to turn the planet, wheel to come closer. Click a spot and that becomes ground zero.'};
 /* ---------- controls that can be dragged, nudged and typed into ----------
    g, w: read and write the real value. m: how the slider is spread. s: one nudge, which is also what the slider snaps to. f: text to show.
    p: text to value. lo, hi: hard limits, which may lie outside the slider. Nothing the hand is holding is ever moved by the program */
@@ -141,15 +141,15 @@ addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.target.type==='
   const range=e.target.type==='range';if(range&&e.code.startsWith('Arrow'))return;K[e.code]=1;
   if(e.ctrlKey||e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();if(e.code==='Period'&&!e.ctrlKey)$('#step').click();if(e.repeat||e.ctrlKey)return;
   const c={Space:()=>$('#go').click(),KeyR:()=>$('#rst').click(),Escape:()=>show(null),KeyP:()=>$('#pause').click(),KeyH:()=>document.body.classList.toggle('bare'),KeyF:()=>{if(!S.bomb){recenter();sync()}},KeyN:()=>{S.siren=!S.siren;sync()},KeyB:()=>dropAt(...(document.pointerLockElement?[cv.clientWidth/2,cv.clientHeight/2]:mouse)),BracketLeft:()=>stepSpeed(-1),BracketRight:()=>stepSpeed(1)}[e.code];
-  if(c)c();else if(e.code==='Digit4')seeBomb();else if(/^Digit[1235]$/.test(e.code)){setCam(['orbit','ground','fly','','planet'][e.code[5]-1]);sync()}});
+  if(c)c();else if(e.code==='Digit4')seeBomb();else if(/^Digit[12356]$/.test(e.code)){setCam(['orbit','ground','fly','','planet','iss'][e.code[5]-1]);sync()}});
 addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});
 const pts=new Map();let pinch=0,mouse=[0,0];
 const zoom=f=>{if(S.bomb)cam.gbz=clamp(cam.gbz*f,.35,40);else if(S.cam==='planet'){const P=cam.pl;P.galt*=f;if(P.galt<2.5e5&&f<1){const b=arc(P.gla,P.glo,S.lat,S.lon);if(b<4e5){setCam('orbit');sync();return}}P.galt=clamp(P.galt,1.5e5,9e7)}
   // wheel far enough out of the close view and the whole planet comes into sight
-  else if(S.cam==='orbit'){const far=Math.max(1.2e6,cam.scale*2.5);cam.gzoom=clamp(cam.gzoom*f,.02,far/cam.scale*1.01);if(f>1&&cam.scale*cam.gzoom>far){cam.gzoom=Math.max(1,far/cam.scale/f);setCam('planet');sync()}}else if(S.cam==='ground'){FOV.ground=clamp(FOV.ground*f,4,100);sync()}else{S.fly=clamp(S.fly/f,.02,50)}};
+  else if(S.cam==='orbit'){const far=Math.max(1.2e6,cam.scale*2.5);cam.gzoom=clamp(cam.gzoom*f,.02,far/cam.scale*1.01);if(f>1&&cam.scale*cam.gzoom>far){cam.gzoom=Math.max(1,far/cam.scale/f);setCam('planet');sync()}}else if(S.cam==='ground'||S.cam==='iss'){FOV[S.cam]=clamp(FOV[S.cam]*f,4,100);sync()}else{S.fly=clamp(S.fly/f,.02,50)}};
 const look=(dx,dy)=>{const k=.0032*cam.fov/60;if(cam.aim){cam.aim=false;cam.gfy=cam.fy;cam.gfp=cam.fp;sync()}cam.gfy-=dx*k;cam.gfp=clamp(cam.gfp-dy*k,-1.54,1.54)};
 const pan=(dx,dy)=>{const q=cam.scale*cam.gzoom*2*Math.tan(cam.fov*Math.PI/360)/cv.clientHeight;cam.gpan=V.add(cam.gpan,[-dx*q*Math.cos(cam.yaw),dy*q,dx*q*Math.sin(cam.yaw)])};
-let press=null;cv.onpointerdown=e=>{if(document.pointerLockElement)return;if(e.button===2&&!away())return;press=pts.size?null:[e.clientX,e.clientY,e.button];cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button});document.activeElement?.blur?.()};
+let press=null;cv.onpointerdown=e=>{if(document.pointerLockElement)return;if(e.button===2&&(!away()||S.cam==='iss'))return;press=pts.size?null:[e.clientX,e.clientY,e.button];cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button});document.activeElement?.blur?.()};
 cv.onpointerup=e=>{pts.delete(e.pointerId);pinch=0;if(press&&!press[2]&&S.cam==='planet'&&Math.hypot(e.clientX-press[0],e.clientY-press[1])<6)pickAt(e.clientX,e.clientY);press=null};cv.onpointercancel=e=>{pts.delete(e.pointerId);pinch=0;press=null};
 cv.onpointermove=e=>{mouse=[e.clientX,e.clientY];if(document.pointerLockElement){look(e.movementX,e.movementY);return}
   const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;

@@ -22,7 +22,9 @@ struct Uni{
  // sunT: the real sun, also at night. sl: the same as the eye sees it, and how much of it lights the night sky. be0, be1: the straight box around the bent cloud
  // gx: ash round the planet: how far it has got, how thick, how hot. molten surface. gy: breaking up: seconds since, strength
  ce:vec4f,cq:vec4f,pe:array<vec4f,3>,sunT:vec4f,sl:vec4f,be0:vec4f,be1:vec4f, // be0.w: how high the hills are here, be1.w: where the real map takes over
- gx:vec4f,gy:vec4f
+ gx:vec4f,gy:vec4f,
+ // steering the cloud toward the sizes real ones had: push up on the cap, push outward, its half width now, how fast it comes to rest. gy.zw: half width of the stem, its dust
+ gz:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
@@ -158,9 +160,14 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
    // and the middle may not shoot far ahead of the ring around it, or a second cloud grows out of the top of the first
    let R6=.6*max(U.cap.w,U.rb0.z)/LO;let cc=(vec3f(U.cap.x,p.y,U.cap.y)-U.domO.xyz)/LO;var vr=0.;for(var i=0;i<4;i++){let a=f32(i)*1.5708+.4;vr+=.25*max(textureSampleLevel(tv,smp,cc+vec3f(cos(a),0.,sin(a))*R6,0.).y,0.);}
    let ta=sqrt(U.det[0].a.y/9.8);let lim=vr*1.3+.05*sqrt(9.8*U.det[0].a.y)+3.*sqrt(9.8*U.det[0].a.y)*smoothstep(13.,5.,U.det[0].p.w/min(ta,15.));if(v.y>lim){v.y=mix(v.y,lim,min(k*2.5,1.)*smoothstep(U.cap.z-1.3*U.cap.w,U.cap.z-.7*U.cap.w,p.y));}s=max(s+k*(a-textureSampleLevel(ts,smp,u1,0.)),vec4f(-1.,0.,0.,0.));}}
+ // real clouds of every size have been measured. The fluid makes the shape, this leans on it until height and width agree: the cap is pushed as a whole, up or down,
+ // and drawn out sideways while it is pressed flat, which leaves its volume alone
+ if(U.gz.z>0.&&U.lt.x<.5){let th=min(1.15*U.gz.z,.46*U.cap.z);let c=p-vec3f(U.cap.x,U.cap.z-.5*th,U.cap.y);let cr=length(c.xz)/U.gz.z;
+  let m=smoothstep(-1.15*th,-.62*th,c.y)*smoothstep(1.1*th,.62*th,c.y)*smoothstep(1.75,1.15,cr);
+  if(m>0.){v+=vec3f(c.x*U.gz.y,U.gz.x-2.*c.y*U.gz.y,c.z*U.gz.y)*m*dt;s.x*=1.-m*(1.-exp(-dt*U.gz.w));v.y*=1.-m*(1.-exp(-dt*U.gz.w*.5));}}
  // the draught that follows the cap up: it holds the stem together under a cloud that leans with the wind
- if(U.rb0.x>0.&&U.lt.x<.5){let D=U.det[0];let f=p.y/max(U.cap.z-.75*U.cap.w,1.);if(f<1.15){let ax=mix(D.p.xz,U.cap.xy,f*sqrt(f));let q=length(p.xz-ax)/(U.cap.w*mix(.34,.22,sat(f)));
-  let k=exp(-q*q)*smoothstep(.95,.6,f)*min(D.c.y*1.2,1.)*(1.-exp(-dt*.5*sqrt(9.8/D.a.y)));v.y=mix(v.y,max(v.y,U.rb0.x),k);s.y=max(s.y,k*.55*smoothstep(0.,.3,s.y)*smoothstep(.6,.0,f));}}
+ if(U.rb0.x>0.&&U.lt.x<.5){let D=U.det[0];let f=p.y/max(U.cap.z-.75*U.cap.w,1.);if(f<1.15){let ax=mix(D.p.xz,U.cap.xy,f*sqrt(f));let q=length(p.xz-ax)/select(U.cap.w*mix(.34,.22,sat(f)),U.gy.z*mix(1.12,.92,sat(f))*(.85+.3*vn3(vec3f(normalize(p.xz-ax+.01)*1.7,p.y/U.gy.z*.8))),U.gy.z>0.);
+  let k=exp(-q*q*select(1.,q*q,U.gy.z>0.))*smoothstep(.95,.6,f)*min(D.c.y*1.2,1.)*(1.-exp(-dt*.5*sqrt(9.8/D.a.y)));v.y=mix(v.y,max(v.y,U.rb0.x),k);if(U.gy.z>0.){let dn=k*U.gy.w*max(smoothstep(0.,.10,s.y+s.z)*smoothstep(1.05,.75,f),smoothstep(.10,.02,f))*(.55+.75*vn3(p/(U.gy.z*.6)));if(U.env.x==2.){s.z=max(s.z,dn);}else{s.y=max(s.y,dn);}}else{s.y=max(s.y,k*.55*smoothstep(0.,.3,s.y)*smoothstep(.6,.0,f));}}}
  let moist=smoothstep(.02,.22,(s.y+s.z)*min(U.m0.y,3.))*smoothstep(1.1,.6,s.w);
  // rising cloud is heated by condensation, so inside it the lower air acts unstable up to the tropopause
  let tr=smoothstep(U.m1.x-1500.,U.m1.x+2500.,p.y);
@@ -359,7 +366,8 @@ W_SIM.reduce=/*wgsl*/`
  let o=textureLoad(t,id,0);
  atomicMax(&b[6],u32(o.w*16.));
  // in 64ths of a cell, by how full the outermost cell is, so the edges glide instead of jumping a cell at a time
- if(o.x>.07){let f=u32(64.*sat((o.x-.07)/.55));atomicMax(&b[2],(n-1u-id.y)*64u+f);atomicMax(&b[3],id.y*64u+f);if(id.y>0u||U.m1.y<0.){atomicMax(&b[0],(n-1u-id.x)*64u+f);atomicMax(&b[1],id.x*64u+f);atomicMax(&b[4],(n-1u-id.z)*64u+f);atomicMax(&b[5],id.z*64u+f);}}
+ if(o.x>.07){let f=u32(64.*sat((o.x-.07)/.55));atomicMax(&b[2],(n-1u-id.y)*64u+f);atomicMax(&b[3],id.y*64u+f);if(U.dom.y+(f32(id.y)+.5)*8.*U.dom.w>.52*U.cap.z&&U.cap.z>0.){atomicMax(&b[12],(n-1u-id.x)*64u+f);atomicMax(&b[13],id.x*64u+f);atomicMax(&b[14],(n-1u-id.z)*64u+f);atomicMax(&b[15],id.z*64u+f);}
+  if(id.y>0u||U.m1.y<0.){atomicMax(&b[0],(n-1u-id.x)*64u+f);atomicMax(&b[1],id.x*64u+f);atomicMax(&b[4],(n-1u-id.z)*64u+f);atomicMax(&b[5],id.z*64u+f);}}
  let e=u32(min(o.z,400.)*8.);let g=e>>2u;if(g>0u){atomicAdd(&b[8],g);atomicAdd(&b[9],(e*(id.x*2u+1u))>>5u);atomicAdd(&b[10],(e*(id.y*2u+1u))>>5u);atomicAdd(&b[11],(e*(id.z*2u+1u))>>5u);}
 }`;
 W_SIM.light=/*wgsl*/`

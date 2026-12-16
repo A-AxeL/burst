@@ -54,6 +54,10 @@ function pickAt(sx,sy){const p=rayAt(sx,sy);if(!p)return false;let[la,lo]=toLL(p
 // the view of the whole globe: over a latitude and longitude, north up
 const planetPose=()=>{const P=cam.pl,A=axes(S.lat,S.lon),B=axes(P.la,P.lo),L=v=>[V.dot(v,A.e),V.dot(v,A.u),V.dot(v,A.s)],u=L(B.u),e=L(B.e),pE=[u[0]*(RE+P.alt),u[1]*(RE+P.alt)-RE,u[2]*(RE+P.alt)],p=unbJ(pE),q=frameAt(p);return{p,f:turnJ(V.mul(u,-1),q,-1),r:turnJ(e,q,-1)}};
 function planetStep(dt){const P=cam.pl,k=1-Math.exp(-dt*7),d=((P.glo-P.lo+540)%360+360)%360-180;P.la+=(P.gla-P.la)*k;P.lo+=d*k;P.alt*=Math.exp(Math.log(P.galt/P.alt)*k)}
+// the space station: 420 km up at 7.66 km/s on a circle tilted 51.6 degrees. It comes up from the south-west and passes about 300 km to the side of ground zero.
+// Places nearer the poles than its orbit goes are seen from the edge of it. It flies on a clock of its own, so that speeding up the cloud does not whip it out of sight
+function issAt(t){const h=42e4,i=51.64,la=clamp(S.lat-2*Math.sign(S.lat||1),-i+.05,i-.05),A=axes(S.lat,S.lon),B=axes(la,S.lon+2/Math.max(Math.cos(la*RAD),.2)),z=Math.asin(clamp(Math.cos(i*RAD)/Math.cos(la*RAD),-1,1)),
+  g=[0,1,2].map(k=>B.e[k]*Math.sin(z)-B.s[k]*Math.cos(z)),a=(t*7660-11e5)/(RE+h),q=[0,1,2].map(k=>(B.u[k]*Math.cos(a)+g[k]*Math.sin(a))*(RE+h));return unbJ([V.dot(q,A.e),V.dot(q,A.u)-RE,V.dot(q,A.s)])}
 // where ground zero is on the screen, for the marker
 function pinAt(){const c=last.c,v=V.mul(c.pE,-1),f=turnJ(c.f,c.q),r=turnJ(c.r,c.q),u=turnJ(c.u,c.q),z=V.dot(v,f);if(z<=0||V.dot(v,[0,1,0])>0)return null;return[(V.dot(v,r)/V.dot(r,r)/z*.5+.5)*cv.clientWidth,(.5-V.dot(v,u)/V.dot(u,u)/z*.5)*cv.clientHeight]}
 /* what the very biggest bursts do to the whole planet. Energies in kilotons */
@@ -64,3 +68,19 @@ function worldFx(){let R=0,th=0,hot=0,melt=0,br=-1,bs=0;for(const D of S.dets){c
     if(l>14.5)melt=Math.max(melt,sstep(14.5,16.5,l)*sstep(0,1,t/(5400*Math.max(.03,(BREAK/D.W)**.25))));
     if(D.W>=BREAK*.98){br=Math.max(br,t);bs=Math.max(bs,D.W/BREAK)}}
   return{gx:[Math.max(Math.min(R,4e7),1),th,hot,melt],gy:[br,bs,0,0]}}
+/* how big real clouds get. Height of the top after ten minutes, in metres, by yield in kilotons. Chemical blasts: Church 1969. Nuclear: Glasstone and Dolan 1977 (figure 2.16 and the
+   table of climb for a megaton), Castle and Ivy cloud measurements, Tsar Bomba. Width after ten minutes: .873 W^.427 km, which gives 2.3 km for 10 kt, 17 for a megaton and 55 for Castle Bravo */
+const TOPS=[[-9,16],[-6,93],[-3,520],[-1.7,1300],[0,3900],[1,8000],[1.3,10300],[2,14400],[3,22000],[4,35500],[4.18,40000],[4.7,64000]];
+const topOf=W=>{const l=Math.log10(Math.max(W,1e-9));let i=0;while(i<TOPS.length-2&&TOPS[i+1][0]<l)i++;const[a,A]=TOPS[i],[b,B]=TOPS[i+1];return Math.exp(mix(Math.log(A),Math.log(B),Math.min((l-a)/(b-a),1)))};
+// the climb ahead of the cloud that is up now: H final top, T seconds to get there, R half width of the cap after ten minutes, s half width of the stem
+function riseOf(){const L=S.dets.filter(D=>D.t<=S.t-S.ep+1),D=L[0];if(!D||D.type>1||D.h>2e4||D.Rf>2e4||D.X.free)return null;if(D.rise&&D.rise.n===L.length)return D.rise;
+  const W=L.reduce((m,D)=>m+D.W*(D.X.lift?.35:1),0),H=topOf(W)+Math.max(D.h,0)*.5,T=240*Math.max(W,1e-6)**.062,R=Math.min(W>1?873*W**.427:873*W**.40,52e3)*(D.X.wide||1),l=Math.log10(W);
+  return D.rise={n:L.length,H:H*(D.X.tall||1),T,R,sp:L.length>1?S.spread:0,q:(l<1.3?.5:l<3?mix(.5,.2,(l-1.3)/1.7):mix(.2,.085,clamp(l-3,0,1)))*(D.X.stem??1)}}
+const capH=(D,r,t)=>{const a=D.h+D.Rf;return a+Math.max(r.H-a,0)*(1-(1-Math.min(t/r.T,1))**2.4)};
+// while it climbs it widens by a quarter of the climb, as every rising bubble does. Then it runs into air as light as itself and spreads
+const capR=(D,r,t)=>{const A=D.Rf*1.05+.25*(capH(D,r,t)-D.h-D.Rf),k=clamp((t-.35*r.T)/Math.max(600-.35*r.T,60),0,1)**.85;return mix(A,Math.max(r.R,A*.8),k)+r.sp*.6};
+const ST={k:-1,v:null};
+function steer(){const D=S.dets[0],r=D&&!late()?riseOf():null,z={s:0,d:0,z:[0,0,0,0]};if(!r||!CP[3]||D.t<D.ts*1.4)return z;
+  const t=D.t,R=Math.max(CP[4],D.Rf*.6),h=capH(D,r,t),V_=(capH(D,r,t+1)-capH(D,r,t-1))/2,w=capR(D,r,t),dw=(capR(D,r,t+1)-capR(D,r,t-1))/2,u=Math.max(1.3*Math.sqrt(R/9.8),1.2),on=sstep(D.ts*1.4,D.ts*4,t);
+  const a=clamp((h-CP[2])/u/u+1.7*(V_-CV[2])/u,-5,5)*on,e=clamp((w-R)/R,-.8,1),b=(e*1.1/u/u+1.3*(dw/w-CV[4]/R)/u)*on;
+  z.s=Math.max(Math.min(r.q*Math.max(w,.5*r.R),r.q*r.R*1.15),D.Rf*.22);z.d=Math.min(D.dust*1.5,1.15)*on;z.z=[a,clamp(b,-1.2/u/u,1.2/u/u),R,.05*sstep(r.T*.55,r.T*1.05,t)];return z}
