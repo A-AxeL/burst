@@ -144,7 +144,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
 <dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3 4 5</dt><dd>Orbit, ground, fly, bomb, planet</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
-<p class="note">Burst v0.11.1, <span id="h-f"></span></p></section>
+<p class="note">Burst v0.12.0, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
 <dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-m0">Ground shake</dt><dd id="h-m"></dd><dt id="h-k0">Lost to space</dt><dd id="h-k"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
@@ -195,7 +195,9 @@ fn sat(x:f32)->f32{return clamp(x,0.,1.);}
 const RE=6371e3;
 fn snc(x:f32)->f32{let q=x*x;return select(sin(x)/max(x,1e-6),1.-q/6.*(1.-q/20.*(1.-q/42.)),x<.6);} // sin(x)/x, exact for the tiny angles that matter most
 fn bend(p:vec3f)->vec3f{let a=length(p.xz)/RE;let s=.5*a*snc(.5*a);let k=snc(a)*(1.+p.y/RE);return vec3f(p.x*k,p.y-2.*s*s*(RE+p.y),p.z*k);}
-fn unb(p:vec3f)->vec3f{let h=RE+p.y;let r2=dot(p.xz,p.xz);let l=sqrt(r2+h*h);let r=sqrt(r2);let q=r/max(h,1.);let q2=q*q;
+fn unb(p:vec3f)->vec3f{let h=RE+p.y;let r2=dot(p.xz,p.xz);
+ if(r2<9e9&&p.y>-2e3){let k=RE/h;return vec3f(p.x*k,p.y+.5*r2/h,p.z*k);} // within 95 km this is right to a few centimetres in height, and it runs for every step of every ray
+ let l=sqrt(r2+h*h);let r=sqrt(r2);let q=r/max(h,1.);let q2=q*q;
  let k=select(atan2(r,h)/max(r,1.),(1.-q2*(1./3.-q2*(.2-q2*(1./7.-q2/9.))))/h,h>0.&&q<.25)*RE;return vec3f(p.x*k,select(l-RE,p.y+r2/(l+h),h>0.),p.z*k);}
 // directions: from level with the ground under the eye to straight space, and back
 fn turn(v:vec3f,s:f32)->vec3f{let u=U.cq.xy;let r=dot(v.xz,u);let k=s*v.y-s*s/(1.+U.cq.w)*r;if(U.cq.w<-.999){return vec3f(v.x-2.*u.x*r,-v.y,v.z-2.*u.y*r);}return vec3f(v.x+u.x*k,v.y*U.cq.w-s*r,v.z+u.y*k);}
@@ -640,7 +642,7 @@ fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
 `;
 const W_R={};
 /* ---------- the planet ----------
-   Maps: Natural Earth III by Tom Patterson, public domain, worked over by earth/bake.py. They are 10 km to the pixel; noise fills in below that */
+   Maps: Natural Earth III by Tom Patterson, shadedrelief.com, worked over by earth/bake.py. They are 10 km to the pixel; noise fills in below that */
 const R_GLOBE=/*wgsl*/`
 @group(0) @binding(18) var eaA:texture_2d<f32>; // colour of the ground
 @group(0) @binding(19) var eaB:texture_2d<f32>; // height, water, night lights, clouds
@@ -2132,7 +2134,7 @@ const CITY='Tokyo,35.68,139.69,37;Delhi,28.61,77.21,32;Shanghai,31.23,121.47,28;
 const arc=(a,b,c,d)=>{const u=axes(a,b).u,v=axes(c,d).u;return RE*Math.acos(clamp(V.dot(u,v),-1,1))};
 const nearCity=(la,lo)=>{let b=null,m=1e12;for(const c of CITY){const d=arc(la,lo,c.la,c.lo);if(d<m){m=d;b=c}}return[b,m]};
 // what stands there: 0 desert, 1 city, 2 ocean, 3 snow, 4 forest
-function landAt(la,lo){const[c,m]=nearCity(la,lo);if(m<2e4+9e3*Math.sqrt(c.p))return 1;if(!EARTH.ok)return 0;const i=(clamp((90-la)/180*1024|0,0,1023)*2048+((((lo+180)/360*2048|0)%2048+2048)%2048))*4;if(EARTH.w[i]>120)return 2;const[r,g,b]=EARTH.g.subarray(i,i+3);return Math.min(r,g,b)>148?3:r>g*1.16&&r>95?0:4}
+function landAt(la,lo){const[c,m]=nearCity(la,lo);if(m<2e4+9e3*Math.sqrt(c.p))return 1;if(!EARTH.ok)return 0;const i=(clamp((90-la)/180*1024|0,0,1023)*2048+((((lo+180)/360*2048|0)%2048+2048)%2048))*4;if(EARTH.w[i]>120)return 2;const[r,g,b]=EARTH.g.subarray(i,i+3);return Math.min(r,g,b)>148?3:r>g*1.07&&r>95?0:4}
 // where scenes and hand-picked ground stand when nobody has chosen a spot on the globe
 const HOME=[[37.1,-116.05],[41.6,-93.6],[11.66,162.2],[73.4,-41],[60.886,101.894]];
 const SPOT={Trinity:[33.677,-106.475],'Little Boy':[34.395,132.454],'Fat Man':[32.774,129.863],'Crossroads Baker':[11.59,165.51],'RDS-1':[50.44,77.81],'Ivy Mike':[11.67,162.19],'Ivy King':[11.56,162.35],'Upshot-Knothole Grable':[36.80,-115.92],'Castle Bravo':[11.697,165.27],'Castle Romeo':[11.69,165.26],'Plumbbob Hood':[37.15,-116.04],'Hardtack Teak':[16.73,-169.53],'Tsar Bomba':[73.85,54.5],'Storax Sedan':[37.177,-116.046],'Davy Crockett':[37.12,-116.30],
@@ -3220,11 +3222,11 @@ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.datase
   S[k]=v;if(k==='q'){save();reset();dyn=1}if(k==='env'){if(!S.placed)[S.lat,S.lon]=HOME[v];S.placed=S.placed&&true;reset();last.sun=null}if(b.dataset.v==='true')b.setAttribute('aria-pressed',S[k]);sync()});
 // burst heights as people think of them. Airburst is the height that spreads 5 psi furthest
 const effW=()=>S.W*(S.fx?.blast??1);
-const n2=x=>+x.toPrecision(2),HOB={sub:()=>Math.min(n2((S.env===2?-10:-40)*Math.cbrt(S.W)),-1),surf:()=>2,air:()=>n2(bestHob(5).h*Math.cbrt(effW())),psi:()=>n2(bestHob(+S.psi).h*Math.cbrt(effW())),high:()=>6e4};
+const n2=x=>+x.toPrecision(2),HOB={sub:()=>clamp(n2((S.env===2?-10:-40)*Math.cbrt(S.W)),S.env===2?-5e3:-2e4,-1),surf:()=>2,air:()=>Math.min(n2(bestHob(5).h*Math.cbrt(effW())),4e4),psi:()=>Math.min(n2(bestHob(+S.psi).h*Math.cbrt(effW())),4e4),high:()=>6e4};
 document.querySelectorAll('[data-hob]').forEach(b=>b.onclick=()=>{S.hm=b.dataset.hob;S.m=null;sync()});
 S.psi=5;const PSI={1:'windows shatter',3:'houses are badly damaged',5:'most houses collapse',10:'most buildings collapse',20:'even concrete buildings fall'};
 $('#hc-go').onclick=()=>{S.hm='psi';S.m=null;sync()};
-function calc(){const c=Math.cbrt(effW()),b=bestHob(+S.psi),h=b.h*c,q=fireballR(S.W,h)*.9;$('#hc-n').textContent=`At ${S.psi} psi ${PSI[S.psi]}. From ${fD(h)} up that reaches ${fD(b.x*c)}. From the surface, ${fD(b.s*c)}.`;$('#hc-go').textContent='Set height to '+fD(h);$('#hc-f').hidden=!isNuke();$('#hc-f').textContent=`Local fallout stays low above ${fD(q)}, where the fireball clears the ground.`}
+function calc(){const c=Math.cbrt(effW()),b=bestHob(+S.psi),h=Math.min(b.h*c,4e4),q=fireballR(S.W,h)*.9;$('#hc-n').textContent=`At ${S.psi} psi ${PSI[S.psi]}. From ${fD(h)} up that reaches ${fD(b.x*c)}. From the surface, ${fD(b.s*c)}.`;$('#hc-go').textContent='Set height to '+fD(h);$('#hc-f').hidden=!isNuke();$('#hc-f').textContent=`Local fallout stays low above ${fD(q)}, where the fireball clears the ground.`}
 let curPre=0;
 $('#pre').innerHTML=[['Nuclear tests, in order',PRE.filter(p=>p.yr&&!p.kind)],['Other real explosions',PRE.filter(p=>p.yr&&p.kind).sort((a,b)=>a.yr-b.yr)],['Made up',PRE.filter(p=>!p.yr)]].map(([n,l])=>`<h3>${n}</h3>`+l.map(p=>`<button data-i="${PRE.indexOf(p)}">${p.n}<span>${p.when||(p.yr?p.yr+(p.W?', ':''):p.num?p.num+' × ':'')}${p.W?fW(p.W):p.yr?'':{gas:'gas tank',sto:'warehouse',fae:'fuel-air',rod:'space rod',anti:'antimatter'}[p.kind]}</span></button>${p.s?`<p class="note" hidden>${p.s}</p>`:''}`).join('')).join('');
 // the bomb view: stand next to it, let time run by powers of ten, then fall back to the wide shot
@@ -3253,7 +3255,7 @@ addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const 
 const pts=new Map();let pinch=0,mouse=[0,0];
 const zoom=f=>{if(S.bomb)cam.gbz=clamp(cam.gbz*f,.35,40);else if(S.cam==='planet'){const P=cam.pl;P.galt*=f;if(P.galt<2.5e5&&f<1){const b=arc(P.gla,P.glo,S.lat,S.lon);if(b<4e5){setCam('orbit');sync();return}}P.galt=clamp(P.galt,1.5e5,9e7)}
   // wheel far enough out of the close view and the whole planet comes into sight
-  else if(S.cam==='orbit'){cam.gzoom=clamp(cam.gzoom*f,.02,200);if(f>1&&cam.scale*cam.gzoom>Math.max(3e6,cam.scale*2.5)){cam.gzoom=Math.max(1,3e6/cam.scale/f);setCam('planet');sync()}}else if(S.cam==='ground'){FOV.ground=clamp(FOV.ground*f,4,100);sync()}else{S.fly=clamp(S.fly/f,.02,50)}};
+  else if(S.cam==='orbit'){const far=Math.max(1.2e6,cam.scale*2.5);cam.gzoom=clamp(cam.gzoom*f,.02,far/cam.scale*1.01);if(f>1&&cam.scale*cam.gzoom>far){cam.gzoom=Math.max(1,far/cam.scale/f);setCam('planet');sync()}}else if(S.cam==='ground'){FOV.ground=clamp(FOV.ground*f,4,100);sync()}else{S.fly=clamp(S.fly/f,.02,50)}};
 const look=(dx,dy)=>{const k=.0032*cam.fov/60;if(cam.aim){cam.aim=false;cam.gfy=cam.fy;cam.gfp=cam.fp;sync()}cam.gfy-=dx*k;cam.gfp=clamp(cam.gfp-dy*k,-1.54,1.54)};
 const pan=(dx,dy)=>{const q=cam.scale*cam.gzoom*2*Math.tan(cam.fov*Math.PI/360)/cv.clientHeight;cam.gpan=V.add(cam.gpan,[-dx*q*Math.cos(cam.yaw),dy*q,dx*q*Math.sin(cam.yaw)])};
 let press=null;cv.onpointerdown=e=>{if(document.pointerLockElement)return;if(e.button===2&&!away())return;press=pts.size?null:[e.clientX,e.clientY,e.button];cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button});document.activeElement?.blur?.()};

@@ -113,11 +113,11 @@ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.datase
   S[k]=v;if(k==='q'){save();reset();dyn=1}if(k==='env'){if(!S.placed)[S.lat,S.lon]=HOME[v];S.placed=S.placed&&true;reset();last.sun=null}if(b.dataset.v==='true')b.setAttribute('aria-pressed',S[k]);sync()});
 // burst heights as people think of them. Airburst is the height that spreads 5 psi furthest
 const effW=()=>S.W*(S.fx?.blast??1);
-const n2=x=>+x.toPrecision(2),HOB={sub:()=>Math.min(n2((S.env===2?-10:-40)*Math.cbrt(S.W)),-1),surf:()=>2,air:()=>n2(bestHob(5).h*Math.cbrt(effW())),psi:()=>n2(bestHob(+S.psi).h*Math.cbrt(effW())),high:()=>6e4};
+const n2=x=>+x.toPrecision(2),HOB={sub:()=>clamp(n2((S.env===2?-10:-40)*Math.cbrt(S.W)),S.env===2?-5e3:-2e4,-1),surf:()=>2,air:()=>Math.min(n2(bestHob(5).h*Math.cbrt(effW())),4e4),psi:()=>Math.min(n2(bestHob(+S.psi).h*Math.cbrt(effW())),4e4),high:()=>6e4};
 document.querySelectorAll('[data-hob]').forEach(b=>b.onclick=()=>{S.hm=b.dataset.hob;S.m=null;sync()});
 S.psi=5;const PSI={1:'windows shatter',3:'houses are badly damaged',5:'most houses collapse',10:'most buildings collapse',20:'even concrete buildings fall'};
 $('#hc-go').onclick=()=>{S.hm='psi';S.m=null;sync()};
-function calc(){const c=Math.cbrt(effW()),b=bestHob(+S.psi),h=b.h*c,q=fireballR(S.W,h)*.9;$('#hc-n').textContent=`At ${S.psi} psi ${PSI[S.psi]}. From ${fD(h)} up that reaches ${fD(b.x*c)}. From the surface, ${fD(b.s*c)}.`;$('#hc-go').textContent='Set height to '+fD(h);$('#hc-f').hidden=!isNuke();$('#hc-f').textContent=`Local fallout stays low above ${fD(q)}, where the fireball clears the ground.`}
+function calc(){const c=Math.cbrt(effW()),b=bestHob(+S.psi),h=Math.min(b.h*c,4e4),q=fireballR(S.W,h)*.9;$('#hc-n').textContent=`At ${S.psi} psi ${PSI[S.psi]}. From ${fD(h)} up that reaches ${fD(b.x*c)}. From the surface, ${fD(b.s*c)}.`;$('#hc-go').textContent='Set height to '+fD(h);$('#hc-f').hidden=!isNuke();$('#hc-f').textContent=`Local fallout stays low above ${fD(q)}, where the fireball clears the ground.`}
 let curPre=0;
 $('#pre').innerHTML=[['Nuclear tests, in order',PRE.filter(p=>p.yr&&!p.kind)],['Other real explosions',PRE.filter(p=>p.yr&&p.kind).sort((a,b)=>a.yr-b.yr)],['Made up',PRE.filter(p=>!p.yr)]].map(([n,l])=>`<h3>${n}</h3>`+l.map(p=>`<button data-i="${PRE.indexOf(p)}">${p.n}<span>${p.when||(p.yr?p.yr+(p.W?', ':''):p.num?p.num+' × ':'')}${p.W?fW(p.W):p.yr?'':{gas:'gas tank',sto:'warehouse',fae:'fuel-air',rod:'space rod',anti:'antimatter'}[p.kind]}</span></button>${p.s?`<p class="note" hidden>${p.s}</p>`:''}`).join('')).join('');
 // the bomb view: stand next to it, let time run by powers of ten, then fall back to the wide shot
@@ -146,7 +146,7 @@ addEventListener('keyup',e=>K[e.code]=0);addEventListener('blur',()=>{for(const 
 const pts=new Map();let pinch=0,mouse=[0,0];
 const zoom=f=>{if(S.bomb)cam.gbz=clamp(cam.gbz*f,.35,40);else if(S.cam==='planet'){const P=cam.pl;P.galt*=f;if(P.galt<2.5e5&&f<1){const b=arc(P.gla,P.glo,S.lat,S.lon);if(b<4e5){setCam('orbit');sync();return}}P.galt=clamp(P.galt,1.5e5,9e7)}
   // wheel far enough out of the close view and the whole planet comes into sight
-  else if(S.cam==='orbit'){cam.gzoom=clamp(cam.gzoom*f,.02,200);if(f>1&&cam.scale*cam.gzoom>Math.max(3e6,cam.scale*2.5)){cam.gzoom=Math.max(1,3e6/cam.scale/f);setCam('planet');sync()}}else if(S.cam==='ground'){FOV.ground=clamp(FOV.ground*f,4,100);sync()}else{S.fly=clamp(S.fly/f,.02,50)}};
+  else if(S.cam==='orbit'){const far=Math.max(1.2e6,cam.scale*2.5);cam.gzoom=clamp(cam.gzoom*f,.02,far/cam.scale*1.01);if(f>1&&cam.scale*cam.gzoom>far){cam.gzoom=Math.max(1,far/cam.scale/f);setCam('planet');sync()}}else if(S.cam==='ground'){FOV.ground=clamp(FOV.ground*f,4,100);sync()}else{S.fly=clamp(S.fly/f,.02,50)}};
 const look=(dx,dy)=>{const k=.0032*cam.fov/60;if(cam.aim){cam.aim=false;cam.gfy=cam.fy;cam.gfp=cam.fp;sync()}cam.gfy-=dx*k;cam.gfp=clamp(cam.gfp-dy*k,-1.54,1.54)};
 const pan=(dx,dy)=>{const q=cam.scale*cam.gzoom*2*Math.tan(cam.fov*Math.PI/360)/cv.clientHeight;cam.gpan=V.add(cam.gpan,[-dx*q*Math.cos(cam.yaw),dy*q,dx*q*Math.sin(cam.yaw)])};
 let press=null;cv.onpointerdown=e=>{if(document.pointerLockElement)return;if(e.button===2&&!away())return;press=pts.size?null:[e.clientX,e.clientY,e.button];cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button});document.activeElement?.blur?.()};

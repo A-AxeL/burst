@@ -1,0 +1,22 @@
+// the round planet: bending there and back, places, picking on the globe, zooming between street and space, and breaking it
+const {chromium}=require(process.env.PW||'playwright');const path=require('path');
+(async()=>{const b=await chromium.launch({channel:'chromium',args:['--enable-unsafe-webgpu','--use-webgpu-adapter=swiftshader','--enable-features=Vulkan','--use-vulkan=swiftshader','--use-angle=swiftshader','--no-sandbox']});
+const p=await b.newPage({viewport:{width:360,height:300}});let bad=0;const err=m=>{bad++;console.log(m.slice(0,400))};p.on('pageerror',e=>err('PE '+e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_/.test(m.text()))err(m.text())});
+await p.addInitScript(()=>{window.__manual=1});await p.route(/googleapis/,r=>r.abort());await p.goto('file://'+path.resolve(__dirname,'../dist/test.html'));await p.waitForFunction(()=>window.__ready,null,{timeout:200000});await p.evaluate(()=>__T.init(32,0,'1'));
+const ev=s=>p.evaluate(s=>__T.ev(s),s),is=async(n,s,f)=>{const r=await ev(s),ok=f(r);if(!ok)bad++;console.log(ok?'ok   ':'WRONG',n,JSON.stringify(r))};
+await is('bend and back',`Math.max(...[[5,2,-3],[3e4,9e3,1e4],[-8e6,4e5,3e6],[1.9e7,100,2e6]].map(q=>{const r=unbJ(bendJ(q));return Math.hypot(r[0]-q[0],r[1]-q[1],r[2]-q[2])}))`,x=>x<.01);
+await is('place and back',`(()=>{S.lat=48;S.lon=2;const q=toXZ(-33,151),l=toLL(q[0],q[2]);return[...l,Math.hypot(q[0],q[2])/1e3]})()`,x=>Math.abs(x[0]+33)<1e-6&&Math.abs(x[1]-151)<1e-6&&x[2]>16e3&&x[2]<17.5e3);
+for(const[n,la,lo,k]of[['Paris',48.86,2.35,1],['Atlantic',30,-45,2],['Sahara',23,10,0],['Antarctica',-82,60,3],['Amazon',-6,-66,4],['Pacific at the date line',5,179.9,2],['Greenland',74,-40,3]])await is(n,`landAt(${la},${lo})`,x=>x===k);
+await is('flat country, high country',`[[41.6,-93.6],[28.5,86]].map(q=>{S.lat=q[0];S.lon=q[1];S.env=0;return hillA()})`,x=>x[0]<500&&x[1]>2500);
+// sun: noon is light, midnight is dark, whatever the place
+await is('sun',`[[12,0],[0,0],[12,60],[0,-50]].map(([t,l])=>{S.tod=t;S.lat=l;return sunState().T[1]})`,x=>x[0]>.9&&x[1]<-.9&&x[2]>.4&&x[3]<-.5);
+await ev(`S.rs=.4;dyn=.6;preset(0)`);const fr=n=>ev(`(async()=>{for(let i=0;i<${n};i++){render(.1);await dev.queue.onSubmittedWorkDone()}pin();return[S.cam,last.c.p[1],[...last.c.vp].every(isFinite),[...ubuf].every(isFinite)]})()`),fine=(n,r,f)=>{const ok=r[2]&&r[3]&&f(r);if(!ok)bad++;console.log(ok?'ok   ':'WRONG',n,JSON.stringify(r))};
+fine('close',await fr(6),r=>r[0]==='orbit'&&r[1]<5e3);
+await p.mouse.move(200,90);for(let i=0;i<40&&await ev('S.cam')==='orbit';i++){await p.mouse.wheel(0,240);await fr(1)}fine('zoomed out to the planet',await fr(26),r=>r[0]==='planet'&&r[1]>5e6);
+const was=await ev('[S.lat,S.lon,S.tod]');await p.mouse.click(215,110);await fr(2);const now=await ev('[S.lat,S.lon,S.tod,S.env,placeName()]');console.log('picked',JSON.stringify(now));if(was[0]===now[0]||Math.abs(((now[2]-was[2]-(now[1]-was[1])/15)+36)%24-12)>.01){bad++;console.log('WRONG pick')}
+await p.mouse.move(190,90);await p.mouse.down();await p.mouse.move(225,110,{steps:4});await p.mouse.up();await fr(8);if(await ev('S.lat')!==now[0]){bad++;console.log('WRONG: dragging must not pick')}
+await ev(`$('#center').click()`);await fr(12);for(let i=0;i<80&&await ev('S.cam')==='planet';i++){await p.mouse.wheel(0,-240);await fr(1)}fine('back down',await fr(26),r=>r[0]==='orbit'&&r[1]<2e4);
+for(const t of['tokyo','51.5, -0.1','10 S, 70 W','nowhere at all'])await ev(`goTo('${t}')`),await fr(1),console.log('go to',t,JSON.stringify(await ev('[S.lat,S.lon,S.env]')));
+for(const c of['ground','fly','planet','orbit']){await ev(`setCam('${c}');sync()`);fine(c,await fr(14),()=>true)}
+await ev(`reset();setKind('anti');setKg(5e15);detonate();for(const t of[3,900])tick(t-S.t)`);fine('in pieces',await fr(6),()=>true);await is('broken','broken()',x=>x===true);await ev('reset();sync()');await is('whole again','broken()',x=>x===false);fine('drawn',await fr(3),()=>true);
+console.log(bad?'FAIL':'ok');await b.close();process.exit(bad?1:0)})().catch(e=>{console.log(String(e).slice(0,600));process.exit(1)});

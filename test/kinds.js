@@ -11,5 +11,6 @@ for(const[k,q,...v]of all)for(const x of v.length?v:[0]){const r=await p.evaluat
 // no upper limit: the same nine, made absurdly heavy, still have to give finite numbers and draw
 for(const[k,kg]of[['hyd',1e6],['hyd',1e12],['he',1e15],['ast',1.7e15],['ast',6e24],['anti',1e9],['gas',1e12]]){const r=await p.evaluate(([k,kg])=>__T.ev(`(async()=>{reset();setKind('${k}');setKg(${kg});S.cam='orbit';detonate();camera(.05);render(.02);let n=0;
  while(n++<40&&!(S.dets[0]&&S.dets[0].t>1.2*S.dets[0].ts)){const D=S.dets[0],d=D?Math.min(D.t<D.ts?D.ts/10:1e9,3*dom.L/N/umax):INC[0].T/8;camera(.05);last.dtR=.016;advance(d);await dev.queue.onSubmittedWorkDone()}render(.02);await dev.queue.onSubmittedWorkDone();const D=S.dets[0];return{W:S.W,Rf:D&&Math.round(D.Rf/1e3),L:Math.round(dom.L/1e3),top:Math.round(top/1e3),umax:+umax.toFixed(0),eq:document.querySelector('#o-eq').textContent,say:document.querySelector('#o-eq3').textContent.slice(0,60)}})()`),[k,kg]);
- const ok=r.Rf>0&&r.top>0&&isFinite(r.top)&&isFinite(r.umax)&&r.umax<1e6;if(!ok)bad++;console.log(k,kg,JSON.stringify(r),ok?'':'WRONG')}
+ const gone=await p.evaluate(()=>__T.ev('broken()'));// with the planet in pieces there is no cloud any more
+ const ok=r.Rf>0&&(gone?kg===6e24:r.top>0)&&isFinite(r.top)&&isFinite(r.umax)&&r.umax<1e6;if(!ok)bad++;console.log(k,kg,JSON.stringify(r),ok?'':'WRONG')}
 console.log(bad?'FAIL':'ok');await b.close();process.exit(bad?1:0)})().catch(e=>{console.log(String(e).slice(0,600));process.exit(1)})

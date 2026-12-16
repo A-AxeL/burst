@@ -14,6 +14,8 @@ Explosion sandbox: nuclear, hydrogen, antimatter, conventional, fuel-air, gas ta
 - `src/3c_fallout.js` weapon make-up, fallout transport, dose, map
 - `src/3b_sound.js` sound: the blast is synthesised, everything else plays recordings
 - `sounds/` the recordings (CC0), their loop points and credits
+- `earth/` the planet's maps. `bake.py` makes them from Natural Earth III by Tom Patterson (shadedrelief.com); `cities.csv` holds the cities and where the night lights go
+- `src/2f_ball.js` and `bend`/`unb` in `src/1_common.js`: positions are kept flat, in metres along the ground and height above the sea, and bent only on the way to the screen
 - `src/4_ui.js` controls, HUD
 - `src/5_test.js` test hooks, not in the release build
 - `src/shell.html` page and styles

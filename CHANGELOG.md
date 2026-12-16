@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.0 - 2026-12-16
+- A whole planet. Real continents, seas, rivers, mountains and ice, with weather, night lights, sunrise and sunset lines and a thin blue rim of air.
+- Zoom out with the wheel from any explosion until the Earth hangs in space, or press Planet (key 5). Drag to turn it.
+- Click anywhere on the globe to make that ground zero. The ground there (desert, city, ocean, ice, forest) is worked out from the map, and the sun stays where it is, so the dark side is dark. Place also has a box to type a city or a latitude and longitude.
+- Every historic scene stands where it really happened.
+- Everything is curved now, not only the ground: buildings, clouds, dust, fireballs and shock waves all go through the same bend.
+- The sun follows the real latitude and time of day. Hills on the horizon are as high as the real ones nearby.
+- Explosions mark the planet: city lights go out, weather is swept away, ground burns, and the largest impacts glow in their crater and throw a veil of dust and falling fire round the world.
+- Above about 54 quintillion kilotons the Earth comes apart.
+- "In the air" never picks a height above 40 km, where there is too little air left to carry a blast.
+- Zooming far out now works for small bombs too.
+
 ## 0.11.1 - 2026-12-15
 - Every slider can be set exactly. Click its number and type, with units if you like (583 m, 1000 ft, 2:30 pm, 1/100), or use the new minus and plus buttons. Hold them to keep going, Shift for finer steps.
 - The handle stays under the hand. The weight and distance sliders used to change their range while being dragged and jump away.

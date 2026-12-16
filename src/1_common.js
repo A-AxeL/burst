@@ -34,7 +34,9 @@ fn sat(x:f32)->f32{return clamp(x,0.,1.);}
 const RE=6371e3;
 fn snc(x:f32)->f32{let q=x*x;return select(sin(x)/max(x,1e-6),1.-q/6.*(1.-q/20.*(1.-q/42.)),x<.6);} // sin(x)/x, exact for the tiny angles that matter most
 fn bend(p:vec3f)->vec3f{let a=length(p.xz)/RE;let s=.5*a*snc(.5*a);let k=snc(a)*(1.+p.y/RE);return vec3f(p.x*k,p.y-2.*s*s*(RE+p.y),p.z*k);}
-fn unb(p:vec3f)->vec3f{let h=RE+p.y;let r2=dot(p.xz,p.xz);let l=sqrt(r2+h*h);let r=sqrt(r2);let q=r/max(h,1.);let q2=q*q;
+fn unb(p:vec3f)->vec3f{let h=RE+p.y;let r2=dot(p.xz,p.xz);
+ if(r2<9e9&&p.y>-2e3){let k=RE/h;return vec3f(p.x*k,p.y+.5*r2/h,p.z*k);} // within 95 km this is right to a few centimetres in height, and it runs for every step of every ray
+ let l=sqrt(r2+h*h);let r=sqrt(r2);let q=r/max(h,1.);let q2=q*q;
  let k=select(atan2(r,h)/max(r,1.),(1.-q2*(1./3.-q2*(.2-q2*(1./7.-q2/9.))))/h,h>0.&&q<.25)*RE;return vec3f(p.x*k,select(l-RE,p.y+r2/(l+h),h>0.),p.z*k);}
 // directions: from level with the ground under the eye to straight space, and back
 fn turn(v:vec3f,s:f32)->vec3f{let u=U.cq.xy;let r=dot(v.xz,u);let k=s*v.y-s*s/(1.+U.cq.w)*r;if(U.cq.w<-.999){return vec3f(v.x-2.*u.x*r,-v.y,v.z-2.*u.y*r);}return vec3f(v.x+u.x*k,v.y*U.cq.w-s*r,v.z+u.y*k);}

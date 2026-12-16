@@ -77,7 +77,7 @@ fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
 `;
 const W_R={};
 /* ---------- the planet ----------
-   Maps: Natural Earth III by Tom Patterson, public domain, worked over by earth/bake.py. They are 10 km to the pixel; noise fills in below that */
+   Maps: Natural Earth III by Tom Patterson, shadedrelief.com, worked over by earth/bake.py. They are 10 km to the pixel; noise fills in below that */
 const R_GLOBE=/*wgsl*/`
 @group(0) @binding(18) var eaA:texture_2d<f32>; // colour of the ground
 @group(0) @binding(19) var eaB:texture_2d<f32>; // height, water, night lights, clouds

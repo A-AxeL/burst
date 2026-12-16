@@ -1,4 +1,4 @@
-# Makes the planet's maps from Natural Earth III images (Tom Patterson, shadedrelief.com, public domain).
+# Makes the planet's maps from Natural Earth III images (Tom Patterson, shadedrelief.com).
 # usage: python3 bake.py <folder with 2_no_clouds_4k.jpg elev_bump_4k.jpg water_4k.png fair_clouds_4k.png>
 import sys,os,numpy as np
 from PIL import Image
