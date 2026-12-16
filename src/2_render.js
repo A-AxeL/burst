@@ -587,11 +587,12 @@ fn tm(c0:vec4f)->vec4f{let c=vec4f(c0.xyz*clamp(ex[0],1e-5,1e3),c0.w);return vec
 fn itm(c:vec4f)->vec4f{return vec4f(c.xyz/max(1.-max(c.x,max(c.y,c.z)),1e-4)/clamp(ex[0],1e-5,1e3),c.w);}
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
  let S=vec2i(U.res.zw);let i=vec2i(id.xy);if(any(i>=S)){return;}
- let c=tm(textureLoad(cur,i,0));var m1=vec4f(0);var m2=vec4f(0);
- for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let s=tm(textureLoad(cur,clamp(i+vec2i(x,y),vec2i(0),S-1),0));m1+=s;m2+=s*s;}}
- m1/=9.;let sg=sqrt(max(m2/9.-m1*m1,vec4f(0)));
+ let c=tm(textureLoad(cur,i,0));var m1=vec4f(0);var m2=vec4f(0);let dz=textureLoad(dp,i,0);var ws=0.;
+ // only neighbours that end on the same surface count: haze in front of a leaf must not mix with haze in front of the sky behind it
+ for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let j=clamp(i+vec2i(x,y),vec2i(0),S-1);let s=tm(textureLoad(cur,j,0));let g=textureLoad(dp,j,0).y;let w=step(abs(g-dz.y),.35*min(g,dz.y)+.01);m1+=s*w;m2+=s*s*w;ws+=w;}}
+ m1/=ws;let sg=sqrt(max(m2/ws-m1*m1,vec4f(0)));
  let uv=(vec2f(i)+.5)/vec2f(S);let nd=vec2f(uv.x*2.-1.,1.-uv.y*2.);let d=normalize(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y);
- let dz=textureLoad(dp,i,0);let p=U.cam.xyz+d*dz.x*100.;let q=U.pvp*vec4f(p,1);let pu=vec2f(q.x/q.w*.5+.5,.5-.5*q.y/q.w)+dz.zw;
+ let p=U.cam.xyz+d*dz.x*100.;let q=U.pvp*vec4f(p,1);let pu=vec2f(q.x/q.w*.5+.5,.5-.5*q.y/q.w)+dz.zw;
  var r=c;if(q.w>0.&&all(pu>vec2f(0))&&all(pu<vec2f(1))){var h=tm(textureSampleLevel(his,sm,pu,0.));h=clamp(h,m1-sg*1.5-.003,m1+sg*1.5+.003);r=mix(h,c,.12);}
  textureStore(o,id.xy,max(itm(r),vec4f(0)));}`;
 W_R.comp=W_R.fs+R_FIRE+/*wgsl*/`
@@ -601,9 +602,19 @@ W_R.comp=W_R.fs+R_FIRE+/*wgsl*/`
 @group(0) @binding(4) var sm:sampler;
 @group(0) @binding(5) var dep:texture_depth_multisampled_2d;
 @group(0) @binding(6) var foT:texture_2d_array<f32>;
+@group(0) @binding(7) var ms:texture_multisampled_2d<f32>;
 // fallout grids: x dose rate by power of ten, y how much dust lies there
 fn foS(p:vec2f)->vec2f{let a=max(abs(p.x),abs(p.y));var l=0;var E=U.fo2.x;if(a>E*.98){l=1;E=U.fo2.y;}if(a>E*.98){l=2;E=U.fo2.z;}if(a>E*.98){return vec2f(0);}return textureSampleLevel(foT,sm,p/(2.*E)+.5,l,0.).xy;}
 fn foC(l:f32)->vec3f{var c=mix(vec3f(1.,.84,.30),vec3f(1.,.55,.05),sat(l+1.));c=mix(c,vec3f(.94,.22,.014),sat(l));c=mix(c,vec3f(.67,.03,.018),sat(l-1.));c=mix(c,vec3f(.26,.005,.10),sat(l-2.));return mix(c,vec3f(.042,.003,.093),sat(l-3.));}
+struct UP{v:vec4f,m:f32};
+// depth aware upsample of the clouds and dust for a surface at distance sd
+fn ups(uv:vec2f,sd:f32)->UP{let vp=uv*U.res.zw-.5;let bi=vec2i(floor(vp));let f=fract(vp);var a=vec4f(0);var w=0.;var md=0.;let S=vec2i(U.res.zw)-1;
+ for(var k=0;k<16;k++){let o=vec2i(k&3,k>>2)-1;let j=clamp(bi+o,vec2i(0),S);let l=max(1.-abs(vec2f(o)-f)*.72,vec2f(0));let g=textureLoad(dp,j,0);
+  let s=min(sd,6e6)/100.;let rd2=abs(g.y-s)/(min(g.y,s)+.004);let ww=(l.x*l.x*l.y*l.y+.00002)/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}
+ // a gap between leaves can have nothing but leaves around it: look further out for haze that reaches as far as this does
+ if(w<.012){for(var k=0;k<32;k++){let an=f32(k)*2.39996;let o=vec2i(round(vec2f(cos(an),sin(an))*(2.+.42*f32(k))));let j=clamp(bi+o,vec2i(0),S);let g=textureLoad(dp,j,0);
+  let s=min(sd,6e6)/100.;let rd2=abs(g.y-s)/(min(g.y,s)+.004);let ww=.06/(1.+.15*f32(k))/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}}
+ return UP(a/w,md/w*100.);}
 fn air(d:vec3f,m:f32,lp:vec3f,r:f32)->f32{let v=lp-U.cam.xyz;let b=dot(v,d);let h=sqrt(max(dot(v,v)-b*b,0.)+r*r);return (atan((m-b)/h)+atan(b/h))/h;}
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{
  var uv=q.xy/U.res.xy;let nd=vec2f(uv.x*2.-1.,1.-uv.y*2.);let rd=U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y;let rl=length(rd);let d=rd/rl;
@@ -618,13 +629,14 @@ fn air(d:vec3f,m:f32,lp:vec3f,r:f32)->f32{let v=lp-U.cam.xyz;let b=dot(v,d);let 
  var c=textureSampleLevel(sc,sm,uv,0.).xyz*(1.+sh);
  if(U.fo.x>.5&&z0>1e-9){let P=U.cam.xyz+d*sd;let f=foS(P.xz);let l=dot(c,vec3f(.3,.5,.2));c=mix(c,l*vec3f(1.22,1.13,1.02)+U.amb.xyz*.03,f.y*.62);
   if(U.fo.y>.5){let lv=f.x*8.-3.;let e=abs(fract(lv+.5)-.5);c=mix(c,foC(lv)*(l*2.3+U.amb.xyz.y*.10+.0004),.62*smoothstep(-1.15,-.85,lv)*step(.004,f.x));}}
- // depth aware upsample
- let vp=uv*U.res.zw-.5;let bi=vec2i(floor(vp));let f=fract(vp);var a=vec4f(0);var w=0.;var md=0.;let S=vec2i(U.res.zw)-1;
- for(var k=0;k<16;k++){let o=vec2i(k&3,k>>2)-1;let j=clamp(bi+o,vec2i(0),S);let l=max(1.-abs(vec2f(o)-f)*.72,vec2f(0));let g=textureLoad(dp,j,0);
-  let s=min(sd,6e6)/100.;let rd2=abs(g.y-s)/(min(g.y,s)+.004);let ww=(l.x*l.x*l.y*l.y+.00002)/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}
- a/=w;md=md/w*100.;c=c*a.w+a.xyz;
+ // an edge pixel holds part object, part background. Each sample gets the haze of its own distance before they are mixed, or bright outlines appear
+ var zn=z0;var zf=z0;for(var k=1;k<4;k++){let z=textureLoad(dep,vec2i(q.xy),k);zn=max(zn,z);zf=min(zf,z);}
+ var a=ups(uv,sd);let md=a.m;
+ if(zf<zn*.93){let zm=sqrt(max(zn*zf,zn*zn*1e-6));let N=ups(uv,U.cf.w/max(zn,1e-12)*rl);let F=ups(uv,select(1e9,U.cf.w/max(zf,1e-12)*rl,zf>1e-9));c=vec3f(0);var tw=0.;
+  for(var k=0;k<4;k++){let z=textureLoad(dep,vec2i(q.xy),k);let v=select(F.v,N.v,z>zm);c+=.25*(min(textureLoad(ms,vec2i(q.xy),k).xyz,vec3f(3e4))*(1.+sh)*v.w+v.xyz);tw+=.25*v.w;}a.v.w=tw;}
+ else{c=c*a.v.w+a.v.xyz;}
  // air lit by the burst
- let lim=mix(md,min(sd,3e5),a.w);let dens=exp(-max(U.cam.y,0.)/9000.);let bs=(vec3f(5.8e-6,13.5e-6,33.1e-6)+vec3f(7e-6)*(1.+4.*U.env.y*U.env.y))*dens/(4.*PI);
+ let lim=mix(md,min(sd,3e5),a.v.w);let dens=exp(-max(U.cam.y,0.)/9000.);let bs=(vec3f(5.8e-6,13.5e-6,33.1e-6)+vec3f(7e-6)*(1.+4.*U.env.y*U.env.y))*dens/(4.*PI);
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.b.x>0.){c+=.55*FC*bs*D.b.x*air(d,lim,vec3f(D.p.x,max(D.p.y,D.d.x*.5),D.p.z),D.d.x*1.4+30.);}}
  if(U.fire.w>0.){c+=vec3f(1.,.45,.14)*bs*U.fire.w*air(d,lim,U.fire.xyz,U.sim2.y);}
  return vec4f(min(c,vec3f(4e4)),1);}`;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.3 - 2026-12-15
+- Debris, bricks and planks are solid: they hide what is behind them, cast and receive shadow and fade into the dust with distance. Before, they were see-through boxes.
+- Each piece is thrown once when the shock hits it, follows its own patch of ground, bounces, slides and comes to rest on a flat side. It no longer respawns in slow motion or goes missing at high speed.
+- Motion streaks point along the path as seen from the eye, so they fan out from the blast instead of falling like rain.
+- Pale outlines and speckles round trees, lamp posts, cars and debris are gone. Haze in front of a leaf was being blended over time with haze in front of the sky behind it.
+- Flames sit on walls, roofs, rubble heaps and along fallen trunks, with separate tongues, instead of cones over open ground.
+- Litter is sparse and almost absent before the blast. Glass glints only when a splinter mirrors the sun. Leaves are leaf shaped. Dust specks and ash no longer look like snow.
+- Rain, ash and swaying grass stop on pause and slow down with slow motion.
+
 ## 0.9.2 - 2026-12-15
 - The upper air glows over the biggest bombs: a shell of green near 100 km and red above it, spreading with the shock and fading over several minutes.
 - The gigaton cloud flattens into one broad pancake instead of a dome on a ring, and cools as it ages.
