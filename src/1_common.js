@@ -23,7 +23,7 @@ struct Uni{
  // gx: ash round the planet: how far it has got, how thick, how hot. molten surface. gy: breaking up: seconds since, strength
  ce:vec4f,cq:vec4f,pe:array<vec4f,3>,sunT:vec4f,sl:vec4f,be0:vec4f,be1:vec4f, // be0.w: how high the hills are here, be1.w: where the real map takes over
  gx:vec4f,gy:vec4f,
- // gy.zw: half width of the stem, its dust. gz: the old cloud: eddy mixing sideways and up, width of its box in heights before this step and after it
+ // gy.z: how fast the shock off the ground throws the fireball up. gz: the old cloud: eddy mixing sideways and up, width of its box in heights before this step and after it
  gz:vec4f,
  // vo: a volcano: height and half width of the mountain, how much lightning, speed of the vent. au: a burst in space: which shell of the magnetic field it is on, its longitude, seconds since, strength
  vo:vec4f,au:vec4f
@@ -147,6 +147,10 @@ fn cr(t:texture_3d<f32>,u:vec3f,N:f32)->vec4f{
  let r=(s0*k0+s1*k1+s2*k2+s3*k3+s4*k4+s5*k5+s6*k6)/(k0+k1+k2+k3+k4+k5+k6);
  let mn=min(s0,min(min(min(s1,s2),min(s3,s4)),min(s5,s6)));let mx=max(s0,max(max(max(s1,s2),max(s3,s4)),max(s5,s6)));
  return clamp(r,mn,mx);}
+// the air is never still. Gusts of every size down to what the grid can hold, the smaller the weaker, as the law of the cascade has it (speed goes with the cube root of size).
+// Near the ground the sun and the wind stir it, higher up it is calmer
+fn gust(p:vec3f,h:f32)->vec3f{let w=windAt(p.y);let sg=(.45+.11*length(w.xz))*mix(.30,1.,smoothstep(2600.,900.,p.y))*smoothstep(0.,60.,p.y+20.);var g=vec3f(0.);var l=1400.;
+ for(var i=0;i<4;i++){if(l<5.*h){break;}let q=(p-vec3f(w.x,0.,w.z)*U.sim.y)/l+f32(i)*17.3+U.det[0].c.w;g+=(vec3f(vn3(q),vn3(q+31.7)*.8+.1,vn3(q+67.1))-.5)*pow(l/1400.,.3333);l*=.31;}return g*sg*3.2;}
 // the large-scale motion and make-up around a point, small billows smoothed away
 // the middle has to weigh as much as the rest together: without it ripples about 2r long come out upside down and every step makes them bigger
 fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,smp,u,0.)+.5*(textureSampleLevel(t,smp,u+vec3f(r,0,0),0.)+textureSampleLevel(t,smp,u-vec3f(r,0,0),0.)+textureSampleLevel(t,smp,u+vec3f(0,r,0),0.)+textureSampleLevel(t,smp,u-vec3f(0,r,0),0.)+textureSampleLevel(t,smp,u+vec3f(0,0,r),0.)+textureSampleLevel(t,smp,u-vec3f(0,0,r),0.))/6.;}
@@ -158,28 +162,22 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  v1=textureSampleLevel(tv,smp,(p-.5*dt*v1-U.domO.xyz)/LO,0.).xyz;
  var q=p-dt*v1;if(U.dom.y<1.){q.y=max(q.y,h*.5);}
  let uq=(q-U.domO.xyz)/LO;
- let wnd=windAt(p.y);var v=wnd;var s=vec4f(0);var qx=0.; // qx: vapour beyond what the air at this height holds anyway
+ let wnd=windAt(p.y)+gust(p,h);var v=wnd;var s=vec4f(0);var qx=0.; // qx: vapour beyond what the air at this height holds anyway
  let e=.25/N;
  if(all(uq>vec3f(-e))&&all(uq<vec3f(1.+e))){let a=cr(tv,uq,N);v=a.xyz;qx=a.w+qair(q.y)-qair(p.y);s=cr(ts,uq,N);}
  s=vec4f(s.x,max(s.yzw,vec3f(0)));
- // a lone cloud in calm air is round on the whole: ease the large-scale flow toward the same flow at another angle about the axis.
- // the angle changes every step, so over time this averages all the way round. Small billows are left alone
- let capw=smoothstep(U.cap.z-2.5*U.cap.w,U.cap.z-1.5*U.cap.w,p.y)*smoothstep(1.,.5,(p.y-U.cap.z)/max(U.cap.w,1.))*smoothstep(2.2,1.5,length(p.xz-U.cap.xy)/max(U.cap.w,1.)); // the cap only: the stem is thinner than what counts as large here
- if(U.fo.w*capw>0.){let ax=mix(U.det[i32(U.sim.w)-1].p.xz,U.cap.xy,smoothstep(0.,.75,p.y/max(U.cap.z,1.)));let th=U.fo2.w;let ct=cos(th);let sn=sin(th);let e2=p.xz-ax;let q2=vec3f(ax.x+e2.x*ct-e2.y*sn,p.y,ax.y+e2.x*sn+e2.y*ct);
-  let u2=(q2-U.domO.xyz)/LO;let u1=(p-U.domO.xyz)/LO;let m=.028;
-  if(all(u2>vec3f(m))&&all(u2<vec3f(1.-m))&&all(u1>vec3f(m*.4))&&all(u1<vec3f(1.-m))){let a=U.fo.w*capw;let w2=wide(tv,u2,m).xyz-wnd;let r2=vec3f(w2.x*ct+w2.z*sn,w2.y,w2.z*ct-w2.x*sn)+wnd;v+=a*(r2-wide(tv,u1,m).xyz);let ds=wide(ts,u2,m)-wide(ts,u1,m);s=max(s+a*.8*ds*smoothstep(.0,.2,s.y+s.z+s.w+abs(s.x)),vec4f(-1.,0.,0.,0.));}}
- // eddies too small for the grid mix the cap through. Without them the rolling ring keeps all its spin and opens into a hoop
- if(U.cap.w>1.){let u1=(p-U.domO.xyz)/LO;let rc=length(p.xz-U.cap.xy)/U.cap.w;let w=smoothstep(U.cap.z-1.8*U.cap.w,U.cap.z-1.*U.cap.w,p.y)*smoothstep(1.9,1.3,rc);
-  if(w>0.&&all(u1>vec3f(.06))&&all(u1<vec3f(.94))){let k=w*U.rb1.w;let a=wide(ts,u1,.045);let kv=1.-pow(1.-k,.7+3.*exp(-rc*rc*9.));v+=kv*(wide(tv,u1,.045).xyz-textureSampleLevel(tv,smp,u1,0.).xyz);
-   // and the middle may not shoot far ahead of the ring around it, or a second cloud grows out of the top of the first
-   let R6=.6*max(U.cap.w,U.rb0.z)/LO;let cc=(vec3f(U.cap.x,p.y,U.cap.y)-U.domO.xyz)/LO;var vr=0.;for(var i=0;i<4;i++){let a=f32(i)*1.5708+.4;vr+=.25*max(textureSampleLevel(tv,smp,cc+vec3f(cos(a),0.,sin(a))*R6,0.).y,0.);}
-   let ta=sqrt(U.det[0].a.y/9.8);let lim=vr*1.3+.05*sqrt(9.8*U.det[0].a.y)+3.*sqrt(9.8*U.det[0].a.y)*smoothstep(13.,5.,U.det[0].p.w/min(ta,15.));if(v.y>lim){v.y=mix(v.y,lim,min(k*2.5,1.)*smoothstep(U.cap.z-1.3*U.cap.w,U.cap.z-.7*U.cap.w,p.y));}s=max(s+k*(a-textureSampleLevel(ts,smp,u1,0.)),vec4f(-1.,0.,0.,0.));}}
+ // Eddies too small for the grid. They mix in proportion to how hard the flow around them is sheared, more where light gas lies under heavy, less where warm air lies over cold
+ // (Smagorinsky 1963, Lilly 1962, constant .18). This is what makes the cloud take in air and go ragged at its edge
+ {let u1=(p-U.domO.xyz)/LO;let e1=1./N;if(all(u1>vec3f(1.5*e1))&&all(u1<vec3f(1.-1.5*e1))){let hO=U.domO.w;let ex=vec3f(e1,0.,0.);let ey=vec3f(0.,e1,0.);let ez=vec3f(0.,0.,e1);
+  let c0=textureSampleLevel(tv,smp,u1,0.);let xp=textureSampleLevel(tv,smp,u1+ex,0.);let xm=textureSampleLevel(tv,smp,u1-ex,0.);let yp=textureSampleLevel(tv,smp,u1+ey,0.);let ym=textureSampleLevel(tv,smp,u1-ey,0.);let zp=textureSampleLevel(tv,smp,u1+ez,0.);let zm=textureSampleLevel(tv,smp,u1-ez,0.);
+  let gx=(xp-xm).xyz/(2.*hO);let gy=(yp-ym).xyz/(2.*hO);let gz=(zp-zm).xyz/(2.*hO);
+  let S2=2.*(gx.x*gx.x+gy.y*gy.y+gz.z*gz.z)+(gy.x+gx.y)*(gy.x+gx.y)+(gz.x+gx.z)*(gz.x+gx.z)+(gz.y+gy.z)*(gz.y+gy.z);
+  if(S2>1e-9){let d0=textureSampleLevel(ts,smp,u1,0.);let dxp=textureSampleLevel(ts,smp,u1+ex,0.);let dxm=textureSampleLevel(ts,smp,u1-ex,0.);let dyp=textureSampleLevel(ts,smp,u1+ey,0.);let dym=textureSampleLevel(ts,smp,u1-ey,0.);let dzp=textureSampleLevel(ts,smp,u1+ez,0.);let dzm=textureSampleLevel(ts,smp,u1-ez,0.);
+   let B2=9.8*((dyp.x-dym.x)/(2.*hO)+N2g(p.y));let nu=.0324*sqrt(clamp(S2-B2*2.5,0.,9.*S2))*dt;let kv=min(nu,.11);let ks=min(nu*2.5,.13);
+   v+=kv*(xp+xm+yp+ym+zp+zm-6.*c0).xyz;qx+=ks*(xp+xm+yp+ym+zp+zm-6.*c0).w;let ds=ks*(dxp+dxm+dyp+dym+dzp+dzm-6.*d0);s=vec4f(s.x+ds.x,max((s+ds).yzw,vec3f(0.)));}}}
  // where a fast flow along the ground lifts damp air, water condenses and the heat of it drives updraughts that grow quickest at the size of one cell. Real eddies would mix that away, so mix it
  if(U.det[0].g.y<0.){let u1=(p-U.domO.xyz)/LO;let y0=max(U.vo.x,U.det[0].a.y);let k=max(max(smoothstep(-.01,-.08,s.x),smoothstep(40.,110.,length(v.xz-wnd.xz))),.75*smoothstep(3.*y0,1.8*y0,p.y));
   if(k>0.&&all(u1>vec3f(.02))&&all(u1<vec3f(.98))){let a=wide(tv,u1,1.15/N)-textureSampleLevel(tv,smp,u1,0.);v+=k*a.xyz;qx+=k*a.w;let b=wide(ts,u1,1.15/N)-textureSampleLevel(ts,smp,u1,0.);s=vec4f(s.x+k*b.x,max((s+k*b).yzw,vec3f(0.)));}}
- // the draught that follows the cap up: it holds the stem together under a cloud that leans with the wind
- if(U.rb0.x>0.&&U.lt.x<.5){let D=U.det[0];let f=p.y/max(U.cap.z-.75*U.cap.w,1.);if(f<1.15){let ax=mix(D.p.xz,U.cap.xy,f*sqrt(f));let q=length(p.xz-ax)/select(U.cap.w*mix(.34,.22,sat(f)),U.gy.z*(1.2-.85*sat(f)+.5*sat(f)*sat(f))*(.85+.3*vn3(vec3f(normalize(p.xz-ax+.01)*1.7,p.y/U.gy.z*.8))),U.gy.z>0.);
-  let k=exp(-q*q*select(1.,q*q,U.gy.z>0.))*smoothstep(.95,.6,f)*min(D.c.y*1.2,1.)*(1.-exp(-dt*.5*sqrt(9.8/D.a.y)));v.y=mix(v.y,max(v.y,U.rb0.x),k);if(U.gy.z>0.){let dn=exp(-q*q*q*q)*smoothstep(.98,.80,f)*U.gy.w*max(smoothstep(0.,.10,s.y+s.z)*smoothstep(1.05,.75,f),smoothstep(.10,.02,f))*(.55+.75*vn3(p/(U.gy.z*.6)));let pull=1.-exp(-dt*.12);if(U.env.x==2.){s.z+=max(dn-s.z,0.)*pull;}else{s.y+=max(dn-s.y,0.)*pull;}}else{s.y=max(s.y,k*.55*smoothstep(0.,.3,s.y)*smoothstep(.6,.0,f));}}}
  // lifted through layers that grow warmer, for the same pressure, a cloud loses its lift a little with every metre. Only water condensing in it gives some back
  s.x-=dt*v.y*N2g(p.y)*(1.-max(s.x,0.));
  // it cools by shining, and by spreading out as it climbs into thinner air. For clouds that leave the lower air the second matters most
@@ -212,9 +210,9 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
     if(D.p.y<3e4){let x=dd/R;s.x=max(s.x,U.nB.w*exp(-(x-1.)/.6)*smoothstep(3.4,2.4,x)*smoothstep(.5,.9,t/D.c.z));}
     s.y=max(s.y,m*(D.e.z+gnd*1.1*smoothstep(.75,.1,p.y/(R+1.))));
     if(U.env.x==2.&&gnd>0.){qx=max(qx,m*gnd*24.);}
-    // the reflected shock sets the ball rolling: up through the middle, out over the top, down the sides (Hill's vortex),
-    // which is what draws it into a ring and then a cap instead of letting it split into lumps
-    let z=rv.y/R;let x=rr/R;let U0=.62*sqrt(9.8*R)*step(D.p.y,4e4);let rd=rv.xz/max(rr,1.);let roll=vec3f(rd.x*1.5*x*z,2.5-3.*x*x-1.5*z*z,rd.y*1.5*x*z)*U0;
+    // The shock that comes back off the ground runs up through the ball. Thin hot gas is thrown forward harder than the dense air around it, which leaves spin
+    // on the edge of the ball and nowhere else (Picone and Boris 1988). Inside a ball with spin on its skin the gas moves straight up as one. The roll into a ring follows by itself
+    let roll=vec3f(0.,U.gy.z,0.);
     v=mix(v,wnd+roll+dir*D.d.x*.12/max(D.c.z,.05)*min(dd/R,1.)*step(D.p.y,4e4)+(vec3f(vn3(p/Rf*9.),vn3(p/Rf*9.+7.),vn3(p/Rf*9.+13.))-.5)*Rf*.035,m*.7);
    }
   }else{
@@ -227,15 +225,14 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
   // afterwind lofts loose surface
   // nothing on the ground moves until the shock has reached that spot: ar is seconds since it did
   let ar=(D.a.z-length(vec2f(rr,D.p.y)))/max(345.,.35*D.a.z/max(t,.02));let since=smoothstep(.0,1.2,ar);
-  if(ar>0.&&p.y<4.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(4.*h,1.2*h,p.y)*since;
-   let uh=length(v.xz-wnd.xz)+max(v.y,0.);let ur=.10*sqrt(9.8*Rf);
-   if(D.a.w>0.){// ground heated by the flash keeps feeding the stem
-    let wide=smoothstep(1.25*Rf,.25*Rf,rr)*sat(D.e.w*1.6)*exp(-t/max(11.*sqrt(Rf/9.8),select(75.,3.,D.e.x<4.5)))*(.6+.8*vn2(p.xz/Rf*3.+t*.05))*(1.-D.b.z);
-    s.x=max(s.x,.62*lay*min(D.c.y*1.3,1.)*wide);v.y+=lay*wide*D.c.y*dt*9.8*.35;s.y=max(s.y,lay*wide*D.c.y*1.1*step(.5,abs(U.env.x-2.)));
-    let q=lay*lay*.45*D.c.y*smoothstep(D.a.w*.85,D.a.w*.25,rr)*(.4+1.2*vn2(p.xz/Rf*5.+3.))*exp(-t*U.nB.z*.8);if(U.env.x==2.){s.z=max(s.z,q*.6);}else{s.y=max(s.y,q);}}
-   let m=smoothstep(.5,2.2,uh/ur)*smoothstep(2.9*Rf,1.2*Rf,rr)*D.c.y*(.4+1.2*vn2(p.xz/Rf*7.+t*.1));
-   let a=lay*lay*m*dt*ur/h*2.2;
-   if(U.env.x==2.){s.z=min(s.z+a*.7,max(s.z,1.1));}else{s.y=min(s.y+a,max(s.y,1.9));}
+  if(ar>0.&&p.y<3.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(3.*h,.9*h,p.y)*since;
+   // dust goes up with the fourth power of the wind's grip on the ground, once that beats what holds the grains down (Gillette 1988). Ground that the shock and the flash have broken up gives way sooner.
+   // k: how easily this ground gives. The grip follows from the wind half a cell up, by the law of the wall
+   let g=array<vec2f,5>(vec2f(.42,1.),vec2f(.62,.8),vec2f(.60,.9),vec2f(.34,.8),vec2f(.85,.5))[i32(U.env.x)];let uh=length(v.xz);let us=uh*.4/log(max(.5*h,8.)/.05);let loose=mix(1.,.55,smoothstep(4.*Rf,1.2*Rf,rr));let over=max(us/(g.x*loose)-1.,0.);
+   let patchy=.35+1.3*vn2(p.xz/max(Rf*.22,3.*h)+D.c.w);let f=g.y*min(over*over,90.)*.035*patchy*dt*lay*min(12./h,1.)*max(D.c.y,.25);
+   if(U.env.x==2.){s.z=min(s.z+f,max(s.z,1.2));}else{s.y=min(s.y+f,max(s.y,2.2));}
+   // soil baked by the flash heats the air on it for as long as it stays hot
+   if(D.a.w>0.){let ht=smoothstep(2.2*Rf,.4*Rf,rr)*sat(D.e.w*1.6)*exp(-t/6.)*(1.-D.b.z);s.x=max(s.x,.16*lay*ht);}
   }
  }
  // burning city / forest

@@ -399,6 +399,12 @@ const roundK=dt=>{if(S.kind==='vol')return 0;const L=S.dets.filter(D=>D.t<=S.t-S
 const eye=(D,I,r)=>D.chem?Math.min(I,90*(D.T0/2.6)**4*r*r):mix(Math.min(I,9000*Math.PI*r*r),I,sstep(.002,.03,D.t));
 const ballF=D=>{if(D.X.slow)return Math.min(D.t/D.ts,1)**.55;const f=Math.min(D.t/D.ts,1)**.4;return f*(1+.6*(1-f)**3)*Math.min(1,(D.t/3e-7)**.8)};
 let frame=0,pvp=new Float32Array(16),last={};
+// The shock that the ground sends back seems to come from a point as deep below it as the burst is above. How fast it throws the thin gas of the ball up, m/s:
+// speed of the air behind that shock x ln(density of the air / of the ball), less what the tail of the wave takes back, which is most of it. KICK is fitted to measured rise speeds.
+// A ball that sits on the ground has swallowed its own reflection, one far up is out of reach
+const KICK=.06;
+function kickOf(){const D=S.dets.filter(D=>D.type<2&&!D.X.vol&&!D.X.slow&&D.t<D.ts*1.5).pop();if(!D||D.h>3e4)return 0;const H=D.h,R=D.Rf,dp=tabAt(D.T,2*H+1,1);
+  return KICK*340*(5*dp/7)/Math.sqrt(1+6*dp/7)*(D.chem?1.9:3.5)*R/(2*H+R)*sstep(.12,.55,H/R)}
 function writeU(dt,to=G.U){
   const u=ubuf,s=last.sun??(last.sun=sunState()),c=last.c;if(!c)return;
   const set=(i,a,w)=>{u[i*4]=a[0];u[i*4+1]=a[1];u[i*4+2]=a[2];u[i*4+3]=w};
@@ -429,8 +435,8 @@ function writeU(dt,to=G.U){
       u.set([1,sp,LT.age,Math.min(LT.age/1500,1), LT.x,LT.z,...c, p[0],Math.max(b.y0-dom.L/N*8,0),p[1],0, q[0],b.y1+dom.L/N*8,q[1],0],o+20)}else u.set([0,1,1,0, 0,0,0,0, S.dets.length===1&&D&&!D.X.vol&&D.type<2&&D.t>D.ts*1.5?Math.min(Math.max(CV[2],0)*.78,1.1*Math.sqrt(9.8*D.Rf)*Math.exp(-D.t/(12*Math.sqrt(D.Rf/9.8)))):0,CV[2],lastRed?Math.min(lastRed.x1-lastRed.x0,lastRed.z1-lastRed.z0)*.5:0,0, 0,0,0,eddyK(dt)],o+20)}
   {const k=bombKind(),B=bombBox(k),q=bombAt(k),D=S.dets[0],R_=D&&D.type<2?D.Rf*ballF(D):0,o=132+MAXD*DF+88,sp=D&&k===0?sstep(2e-5,8e-5,D.t)*sstep(6e-3,2.5e-3,D.t):0,g=sp?R_*2.2:0;
     u.set([k,k===20?['ice','stone','iron'].indexOf(S.asM):Math.abs(S.h),modelS(k),R_, g?Math.min(B.b[0],0):B.b[0],Math.max(B.b[1],g),Math.max(B.b[2],g),Math.max(B.b[3],g), ...q,D?1+(sp?.5+.5*sp:0):0],o)}
-  {const o=132+MAXD*DF+100,A=axes(S.lat,S.lon),y=Math.max(c.p[1],1.5),q=c.q,L=late()&&lastRed,k=132+MAXD*DF+80,B=L?boxE([u[k],u[k+1],u[k+2]],[u[k+4],u[k+5],u[k+6]]):boxE([dom.x-dom.L/2,dom.y,dom.z-dom.L/2],[dom.x+dom.L/2,dom.y+dom.L,dom.z+dom.L/2]),w=worldFx(),G_=steer();
-    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],hillA(), ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],G_.s,G_.d, LT.kh||0,3,LT.sp0,0, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur()],o);
+  {const o=132+MAXD*DF+100,A=axes(S.lat,S.lon),y=Math.max(c.p[1],1.5),q=c.q,L=late()&&lastRed,k=132+MAXD*DF+80,B=L?boxE([u[k],u[k+1],u[k+2]],[u[k+4],u[k+5],u[k+6]]):boxE([dom.x-dom.L/2,dom.y,dom.z-dom.L/2],[dom.x+dom.L/2,dom.y+dom.L,dom.z+dom.L/2]),w=worldFx();
+    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],hillA(), ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],window.__RO??kickOf(),0, LT.kh||0,3,LT.sp0,0, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur()],o);
     // the rows above are the axes one by one, the shader wants them as columns
     for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*DF+51]=late()?0:Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
