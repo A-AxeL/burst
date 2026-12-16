@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.0 - 2026-12-15
+- Build panel: nine kinds of explosion, each with its own settings. Fission, hydrogen, antimatter, conventional, fuel-air, gas tank, stockpile, asteroid and orbital rod.
+- The panel shows what the current choice does: energy, fireball, how far houses collapse, windows break and people burn, and the crater.
+- Each kind has its own fireball, smoke colour, blast, heat and crater. Chemical fireballs are ragged and soon turn to smoke.
+- Glowing fragments from steel cases, munitions and impacts. Fireworks go off in coloured shells. Munitions keep exploding for ten seconds.
+- Asteroids and rods fall from the sky with a bright head and a trail. Size, speed, angle and material decide whether a rock bursts in the air or digs a crater.
+- Nine new models to look at, outsides only, scaled to the size chosen.
+- Twelve new scenes: Halifax, Sailor Hat, Minor Scale, Beirut, Meteor Crater, Tunguska, Chelyabinsk and five made-up ones.
+- Huge clouds no longer stay hot. Gas cools as it climbs into thin air, the biggest bombs cool sooner, and the heat keeps fading after ten minutes, when it used to freeze.
+- Reset silences everything: falling glass, trees, alarms, the long roll and its echo used to play on for up to 20 seconds. Pausing now holds sounds and carries on from the same place.
+- In the middle of the city the orbit view looks down over the roofs instead of from inside a building.
+
 ## 0.9.3 - 2026-12-15
 - Debris, bricks and planks are solid: they hide what is behind them, cast and receive shadow and fade into the dust with distance. Before, they were see-through boxes.
 - Each piece is thrown once when the shock hits it, follows its own patch of ground, bounces, slides and comes to rest on a flat side. It no longer respawns in slow motion or goes missing at high speed.

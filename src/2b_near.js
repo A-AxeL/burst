@@ -6,7 +6,7 @@ fn bwind(dp:f32,t:f32,W:f32)->f32{if(t<0.){return 0.;}let u=243.*dp/sqrt(1.+.857
 struct BL{t:f32,dp:f32,q:f32,qr:f32,w:vec3f,o:vec2f};
 fn blast(p:vec3f)->BL{var b:BL;b.t=-1.;b.dp=0.;b.q=0.;b.qr=0.;b.w=vec3f(0);b.o=vec2f(0,1);
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}let v=p-D.p.xyz;let d=length(v);let s=shkAt(i,d);let t0=D.p.w-s.x;let o=normalize(v.xz+vec2f(.01));
-  if(D.b.y<1.5){let Q=2.78e6*D.a.x/(d*d)*exp(-d/18000.);let tm=.104*pow(D.a.x,.44);let e=exp(-D.p.w/tm);b.q+=Q*(1.-e);b.qr+=Q*e/tm;}
+  if(D.b.y<1.5){let Q=2.78e6*D.a.x*D.e.w/(d*d)*exp(-d/18000.);let tm=D.g.x;let e=exp(-D.p.w/tm);b.q+=Q*(1.-e);b.qr+=Q*e/tm;}
   if(t0>0.){if(s.y>b.dp){b.dp=s.y;b.t=t0;b.o=o;}let w=bwind(s.y,t0,D.a.x);b.w+=vec3f(o.x*w,abs(w)*.04,o.y*w);}}
  return b;}
 fn rot3(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c);}

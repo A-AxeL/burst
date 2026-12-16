@@ -11,14 +11,18 @@ const pick=a=>a[Math.random()*a.length|0],GLASS=[1,2,3,4,5,6,7,8,9,10].map(i=>'g
 function clip(k,v,o={}){window.__clip?.(k);const b=CL[k];if(!b||!ac)return null;const t=ac.currentTime+.01+(o.at||0)+(o.late===0?0:(o.d||0)/340),s=ac.createBufferSource(),g=A.g(0),p=ac.createStereoPanner(),d=o.d||0,r=o.r||1;
   s.buffer=b;s.playbackRate.value=r;p.pan.value=clamp(o.pan??Math.random()*1.6-.8,-1,1);const n=[s,A.bq('lowpass',clamp((o.lp||20000)/(1+d/160),180,20000),.4)];if(o.hp)n.push(A.bq('highpass',o.hp,.4));
   const off=(o.off||0)*b.duration,len=Math.min((b.duration-off)/r,o.len||99),q=v/(1+d/45);A.chain(...n,g,p,A.bus);p.connect(A.verb);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(q,t+(o.in||.004));g.gain.setValueAtTime(q,t+Math.max(len*.7,o.in||.004));g.gain.linearRampToValueAtTime(0,t+len);s.start(t,off);s.stop(t+len+.02);return s}
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(q,t+(o.in||.004));g.gain.setValueAtTime(q,t+Math.max(len*.7,o.in||.004));g.gain.linearRampToValueAtTime(0,t+len);s.start(t,off);s.stop(t+len+.02);return keep(s,g)}
+// sounds already under way or still to come. A reset silences them all, and the echo of them
+function keep(s,g){const e=[s,g];A.live.add(e);s.onended=()=>A?.live.delete(e);return s}
+function hush(){if(!ac||!A)return;const t=ac.currentTime;for(const[s,g]of A.live){g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,.03);s.stop(t+.2)}A.live.clear();
+  const[c,o]=A.wet;A.verb.disconnect(c);o.gain.setTargetAtTime(0,t,.04);setTimeout(()=>o.disconnect(),400);A.wet=A.room();A.next=A.song=t+2}
 // a recording that keeps running: A.lp.name.set(level, pitch). Two copies drift against each other so the loop never shows
 const SOLO={siren:1,siren2:1,stepRoad:1,stepDirt:1,stepWood:1,stepSnow:1};
 function runs(k,to){const g=A.g(0),o={g,s:null};g.connect(to||A.bus);
   o.set=(v,r=1,k2=.15)=>{const t=ac.currentTime;if(!o.s){const b=CL[k];if(!b||v<.0005)return;o.s=(SOLO[k]?[[1,0]]:[[1,-.5],[.871,.5]]).map(([m,pan])=>{const s=ac.createBufferSource(),p=ac.createStereoPanner(),q=A.g(pan?.75:1);p.pan.value=pan;s.buffer=b;s.loop=true;s.loopStart=.1;s.loopEnd=.1+LOOPS[k];s.playbackRate.value=r*m;A.chain(s,q,p,g);s.start(0,.1+Math.random()*LOOPS[k]*.9);return[s,m]})}
     g.gain.setTargetAtTime(v,t,k2);for(const[s,m]of o.s)s.playbackRate.setTargetAtTime(r*m,t,k2)};return o}
 function audioInit(){
-  if(!S.sound)return;if(ac){ac.resume();return}
+  if(!S.sound)return;if(ac){if(!A?.still)ac.resume();return}
   try{ac=new(window.AudioContext||webkitAudioContext)()}catch{ac=null;return}
   const sr=ac.sampleRate,buf=(sec,fn,ch=2)=>{const n=sr*sec|0,b=ac.createBuffer(ch,n,sr);for(let c=0;c<ch;c++)fn(b.getChannelData(c),n,c);return b};
   const white=buf(4,(d,n)=>{for(let i=0;i<n;i++)d[i]=Math.random()*2-1});
@@ -28,10 +32,10 @@ function audioInit(){
   const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[0]};
   const lim=ac.createDynamicsCompressor();lim.threshold.value=-9;lim.knee.value=6;lim.ratio.value=14;lim.attack.value=.002;lim.release.value=.25;
   const vol=g(.95),muffle=bq('lowpass',20000,.3),bus=g(1);chain(bus,muffle,lim,vol,ac.destination);
-  const verb=ac.createConvolver();verb.buffer=ir;const vs=g(.34);chain(vs,verb,bus);
+  const vs=g(.34),room=()=>{const c=ac.createConvolver(),o=g(1);c.buffer=ir;chain(vs,c,o,bus);return[c,o]};
   const sh=ac.createWaveShaper(),cv2=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/512-1;cv2[i]=Math.tanh(x*2.4)}sh.curve=cv2;sh.oversample='2x';const drive=g(1);chain(drive,sh,bus);sh.connect(vs);
   const loop=(b,...n)=>{const s=ac.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.1;s.start(0,Math.random()*3);const o=n[n.length-1];chain(s,...n,bus);return o};
-  A={bus,verb:vs,drive,muffle,vol,white,brown,g,bq,chain,next:0,late:0,step:0};
+  A={live:new Set(),room,wet:room(),bus,verb:vs,drive,muffle,vol,white,brown,g,bq,chain,next:0,late:0,step:0};
   A.windF=bq('lowpass',400,.4);A.wind=loop(brown,A.windF,g(0));A.howlF=bq('bandpass',420,3.2);A.howl=loop(white,A.howlF,g(0));A.hissF=bq('highpass',1800,.4);A.hiss=loop(white,A.hissF,g(0));
   A.sizz=loop(white,bq('highpass',4200,.5),g(0));A.fire=loop(brown,bq('bandpass',190,.5),g(0));
   A.seis=loop(brown,bq('lowpass',48,.9),g(0));A.leaf=loop(white,bq('bandpass',3400,.5),g(0));
@@ -42,7 +46,9 @@ function audioInit(){
 // continuous layers follow what the viewer is feeling
 function soundFrame(dt){
   if(!ac||!A)return;const t=ac.currentTime,on=S.sound&&!S.paused?1:0,set=(p,v,k=.12)=>p.setTargetAtTime(v,t,k);
-  set(A.vol.gain,on*.95,.05);if(!on)return;
+  set(A.vol.gain,on*.95,.05);
+  // a pause stops the clock of everything that is queued up, so it carries on from the same place
+  if(!on){if(!A.still){A.still=1;setTimeout(()=>{if(A.still)ac.suspend()},250)}return}if(A.still){A.still=0;ac.resume()}
   const gr=S.cam!=='orbit',hi=last.c?clamp(1-(last.c.p[1]-60)/1500,.06,1):1,lv=!S.dets.length,w=OB.wind,gust=.6+.4*Math.sin(t*.43)*Math.sin(t*.19+1);
   const a=clamp(w/75,0,1.6);
   set(A.wind.gain,(.02+S.wind*.006*gust)*hi+a**1.15*1.9,.06);set(A.windF.frequency,180+S.wind*14+w*26,.08);
@@ -94,14 +100,14 @@ function fell(v,d,at=0){const p=Math.random()*1.6-.8,x=crackle_(v*1.1,d,at+.01,5
 // the shock reaching the viewer
 function hit(dp,d,W){
   if(!ac||!A||!S.sound)return;ac.resume();const t=ac.currentTime+.015,a=clamp(.10+Math.sqrt(dp)*1.5,0,1.7),len=clamp(4+W**.22*2.6,4,14),gr=S.cam!=='orbit';
-  const play=(b,v,f0,f1,fall,o={})=>{const s=ac.createBufferSource();s.buffer=b;s.playbackRate.value=o.r||1;const f=A.bq(o.type||'lowpass',f0,o.q||.5);f.frequency.setValueAtTime(Math.max(f0,30),t+(o.at||0));f.frequency.exponentialRampToValueAtTime(Math.max(f1,30),t+(o.at||0)+fall);const g=A.g(0),q=t+(o.at||0);g.gain.setValueAtTime(0,q);(o.env||[[.002,1],[fall,0]]).forEach(([x,y])=>g.gain.linearRampToValueAtTime(y*v,q+x));A.chain(s,f,g,o.to||A.drive);if(o.wet)g.connect(A.verb);s.start(q,o.off??Math.random()*.6);s.stop(q+fall+.1)};
+  const play=(b,v,f0,f1,fall,o={})=>{const s=ac.createBufferSource();s.buffer=b;s.playbackRate.value=o.r||1;const f=A.bq(o.type||'lowpass',f0,o.q||.5);f.frequency.setValueAtTime(Math.max(f0,30),t+(o.at||0));f.frequency.exponentialRampToValueAtTime(Math.max(f1,30),t+(o.at||0)+fall);const g=A.g(0),q=t+(o.at||0);g.gain.setValueAtTime(0,q);(o.env||[[.002,1],[fall,0]]).forEach(([x,y])=>g.gain.linearRampToValueAtTime(y*v,q+x));A.chain(s,f,g,o.to||A.drive);if(o.wet)g.connect(A.verb);s.start(q,o.off??Math.random()*.6);s.stop(q+fall+.1);keep(s,g)};
   const near_=1/(1+d/1500),rise=clamp(d/5e5,.0015,.06);
   // leading edge, body, and the long roll
   play(A.white,a*2.2,clamp(15000*near_,300,15000),220,.55,{env:[[rise,1],[rise+.03,.35],[.2,.12],[.55,0]],wet:1});
   play(A.brown,a*4.6,clamp(3000*near_+160,160,3000),60,len*.5,{env:[[rise,1],[.30,.75],[.95,.42],[2.2,.10],[len*.5,0]]});
   play(A.brown,a*2.6,150,38,len,{r:.5,env:[[rise,1],[.7,.8],[1.8,.20],[3.4,.055],[len*.7,.022],[len,0]]});
   [.42,.9,1.7,2.9,4.6].forEach((x,i)=>play(A.brown,a*.34/(i+1.6),700/(i+1)+90,70,1.6+i*.5,{at:x*(.8+Math.random()*.5),env:[[.03+i*.04,1],[1.6+i*.5,0]]}));
-  const o=ac.createOscillator(),g=A.g(0);o.type='sine';o.frequency.setValueAtTime(74,t);o.frequency.exponentialRampToValueAtTime(15,t+2.4);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*1.5,t+rise+.008);g.gain.exponentialRampToValueAtTime(.001,t+3.4);A.chain(o,g,A.drive);o.start(t);o.stop(t+3.5);
+  const o=ac.createOscillator(),g=A.g(0);o.type='sine';o.frequency.setValueAtTime(74,t);o.frequency.exponentialRampToValueAtTime(15,t+2.4);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*1.5,t+rise+.008);g.gain.exponentialRampToValueAtTime(.001,t+3.4);A.chain(o,g,A.drive);o.start(t);o.stop(t+3.5);keep(o,g);
   if(!gr)return;
   const R=Math.random,many=(n,f)=>{for(let i=0;i<n;i++)f(i,i/n)};
   if(S.env===1&&dp>.008){const v=clamp(dp*6,.16,1.15);

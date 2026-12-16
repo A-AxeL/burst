@@ -1,6 +1,9 @@
 const MAXD=6;
 const W_COMMON=/*wgsl*/`
-struct Det{p:vec4f,a:vec4f,b:vec4f,c:vec4f,d:vec4f};
+// p: place, age. a: yield kt, ball radius, shock radius, dust radius. b: light, type, how much ground it took in, vapour. c: crater, dust, growth time, seed
+// d: ball radius now, its surface temperature, burn radius or jet speed, jet radius. e: gas temperature, cooling, smoke made, heat given off (1 = like a nuclear burst)
+// f: smoke colour, how much of it. g: length of the heat pulse, flatness, sparks, kind of sparks
+struct Det{p:vec4f,a:vec4f,b:vec4f,c:vec4f,d:vec4f,e:vec4f,f:vec4f,g:vec4f};
 struct Uni{
  vp:mat4x4f, cr:vec4f,cu:vec4f,cf:vec4f, pvp:mat4x4f,
  cam:vec4f,pcam:vec4f,res:vec4f,
@@ -137,7 +140,8 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
  let tr=smoothstep(U.m1.x-1500.,U.m1.x+2500.,p.y);
  let vh=select(v.y,min(v.y,max(U.rb0.y,0.)*1.15+2.),U.rb0.y!=0.); // the heat goes with the climb of the whole cloud, or one lucky plume would feed itself and grow a tower
  s.x-=dt*mix(v.y*N2g(p.y),mix(-vh*U.sim2.x*(.75+.7*U.env.y)*select(1.,mix(.2,1.,smoothstep(U.cap.z-2.5*U.cap.w,U.cap.z-1.2*U.cap.w,p.y)),U.cap.w>1.),v.y*4.2e-5,tr),moist);
- s.w=s.w/pow(1.+3.*U.nB.z*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*U.nB.z*.35);
+ // it cools by shining, and by spreading out as it climbs into thinner air. For clouds that leave the lower air the second matters most
+ let ck=U.det[0].e.y;s.w=s.w/pow(1.+3.*ck*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*(ck*.35+max(v.y,0.)*3.7e-5));
  let rh=U.env.y;
  let lcl=mix(4200.,500.,rh);
  s.z+=dt*moist*max(v.y,0.)*5e-4*rh*smoothstep(lcl*.7,lcl*1.6,p.y)*step(s.z,1.4)*sat(s.x*40.+.4);
@@ -150,10 +154,10 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
    if(t<D.c.z+dt){
     let dir=normalize(rv+vec3f(.001));
     let n=vn3(dir*3.+D.c.w)*.35+vn3(dir*7.+D.c.w*2.)*.35+vn3(dir*15.+D.c.w*3.)*.30;
-    let R=max(D.d.x*(.96+.08*n),1.);let dd=length(rv);let m=smoothstep(R+h,R-h,dd);
-    s.x=mix(s.x,max(s.x,.94-.1*n),m);s.w=max(s.w,m*(5.2+1.6*n));
+    let R=max(D.d.x*select(.96+.08*n,.66+.60*n,D.e.x<4.5),min(1.,h));let dd=length(rv*vec3f(1.,D.g.y,1.));let m=smoothstep(R+h,R-h,dd);
+    s.x=mix(s.x,max(s.x,.94-.1*n),m);s.w=max(s.w,m*D.e.x*(1.+.31*n));
     let gnd=D.b.z;
-    s.y=max(s.y,m*(.45+gnd*1.1*smoothstep(.75,.1,p.y/(R+1.))));
+    s.y=max(s.y,m*(D.e.z+gnd*1.1*smoothstep(.75,.1,p.y/(R+1.))));
     // the reflected shock sets the ball rolling: up through the middle, out over the top, down the sides (Hill's vortex),
     // which is what draws it into a ring and then a cap instead of letting it split into lumps
     let z=rv.y/R;let x=rr/R;let U0=.62*sqrt(9.8*R)*step(D.p.y,4e4);let rd=rv.xz/max(rr,1.);let roll=vec3f(rd.x*1.5*x*z,2.5-3.*x*x-1.5*z*z,rd.y*1.5*x*z)*U0;
@@ -172,7 +176,7 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
   if(ar>0.&&p.y<4.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(4.*h,1.2*h,p.y)*since;
    let uh=length(v.xz-wnd.xz)+max(v.y,0.);let ur=.10*sqrt(9.8*Rf);
    if(D.a.w>0.){// ground heated by the flash keeps feeding the stem
-    let wide=smoothstep(1.25*Rf,.25*Rf,rr)*exp(-t/max(11.*sqrt(Rf/9.8),75.))*(.6+.8*vn2(p.xz/Rf*3.+t*.05))*(1.-D.b.z);
+    let wide=smoothstep(1.25*Rf,.25*Rf,rr)*sat(D.e.w*1.6)*exp(-t/max(11.*sqrt(Rf/9.8),select(75.,3.,D.e.x<4.5)))*(.6+.8*vn2(p.xz/Rf*3.+t*.05))*(1.-D.b.z);
     s.x=max(s.x,.62*lay*min(D.c.y*1.3,1.)*wide);v.y+=lay*wide*D.c.y*dt*9.8*.35;s.y=max(s.y,lay*wide*D.c.y*1.1*step(.5,abs(U.env.x-2.)));
     let q=lay*lay*.45*D.c.y*smoothstep(D.a.w*.85,D.a.w*.25,rr)*(.4+1.2*vn2(p.xz/Rf*5.+3.))*exp(-t*U.nB.z*.8);if(U.env.x==2.){s.z=max(s.z,q*.6);}else{s.y=max(s.y,q);}}
    let m=smoothstep(.5,2.2,uh/ur)*smoothstep(2.9*Rf,1.2*Rf,rr)*D.c.y*(.4+1.2*vn2(p.xz/Rf*7.+t*.1));

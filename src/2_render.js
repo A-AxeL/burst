@@ -25,8 +25,8 @@ const FC=vec3f(1.,.86,.68);
 fn fireAt(p:vec3f,n:vec3f,wrap:f32)->vec3f{var s=vec3f(0);
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.b.x<=0.){continue;}
   let v=vec3f(D.p.x,max(D.p.y,D.d.x*.45),D.p.z)-p;let d2=dot(v,v)+D.d.x*D.d.x*.3;let l=v/sqrt(d2);
-  s+=FC*D.b.x/d2*sat((dot(n,l)+wrap)/(1.+wrap));}
- if(U.fire.w>0.){let v=U.fire.xyz-p;let d2=dot(v,v)+U.sim2.y*U.sim2.y;s+=vec3f(1.,.45,.14)*U.fire.w/d2*sat((dot(n,v/sqrt(d2))+wrap)/(1.+wrap));}
+  s+=select(FC,vec3f(1.,.52,.20)*1.3,D.e.x<4.5)*D.b.x/d2*sat((dot(n,l)+wrap)/(1.+wrap));}
+ if(U.fire.w>0.){let v=U.fire.xyz-p;let d2=dot(v,v)+U.sim2.y*U.sim2.y;s+=select(vec3f(1.,.45,.14),vec3f(1.,.88,.74),U.sim.w<.5)*U.fire.w/d2*sat((dot(n,v/sqrt(d2))+wrap)/(1.+wrap));}
  return s;}
 `;
 const R_SHK=/*wgsl*/`
@@ -493,7 +493,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
   if(D.b.w>0.||D.p.y>45e3||(D.a.x>2e5&&D.p.w<700.)){let B=dot(oc,d);let k=B*B-dot(oc,oc)+D.a.z*D.a.z;if(k>0.){let s=sqrt(k);let t0=max(-B-s,0.);let t1=-B+s;if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,D.a.z*select(.034,.05,D.p.y>45e3||D.a.x>2e5));xn++;}}}
   if(D.d.y>0.){let R=D.d.x;let B=dot(oc,d);let k=B*B-dot(oc,oc)+R*R;if(k>0.){let t=max(-B-sqrt(k),0.);if(t<ft&&-B+sqrt(k)>0.){let p=(oc+d*t)/R;
     let n=vn3(p*5.+D.c.w)*.6+vn3(p*13.+D.c.w)*.4;let mu=sat(-dot(p,d));ft=t;fa=sat(D.c.z*1.25/max(D.p.w,1e-4)-1.)*smoothstep(0.,.12,mu);fa=min(fa,1.);
-    fe=bb(D.d.y)*min(emis(D.d.y*(.86+.28*n)*(.75+.25*sqrt(mu))),2.5e4);if(D.p.w<.03){fe=mix(vec3f(.93,.97,1.06)*9000.*(.45+1.1*n)*(.8+.5*pow(1.-mu,2.)),fe,smoothstep(.002,.03,D.p.w));}}}}
+    fe=bb(D.d.y)*min(emis(D.d.y*(.86+.28*n)*(.75+.25*sqrt(mu))),2.5e4);if(D.p.w<.03&&D.e.x>4.5){fe=mix(vec3f(.93,.97,1.06)*9000.*(.45+1.1*n)*(.8+.5*pow(1.-mu,2.)),fe,smoothstep(.002,.03,D.p.w));}}}}
  }
  if(U.cap.w>60.&&U.sim.w>.5&&U.env.y>.55){let oc=ro-vec3f(U.cap.x,U.cap.z-.35*U.cap.w,U.cap.y);let R=1.5*U.cap.w;let B=dot(oc,d);let k=B*B-dot(oc,oc)+R*R;if(k>0.){let s=sqrt(k);let t0=max(-B-s,0.);let t1=-B+s;if(t1>t0&&t0<sd){x0=min(x0,t0);x1=max(x1,t1);xi[xn]=vec3f(t0,t1,U.cap.w*.035);xn++;}}}
  // the cloud layer
@@ -503,7 +503,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  let mu=dot(d,U.sunD.xyz);let ph=vec3f(phase(mu,1.),phase(mu,.5),phase(mu,.25));
  let ign=fract(52.9829189*fract(dot(vec2f(id.xy),vec2f(.06711056,.00583715)))+U.pcam.w*.61803399);
  let K=U.m0.w/L;var first=true;let steps=i32(U.m0.z);let fb=U.amb.w;
- var cf=0;var ls=0.;
+ var cf=0;var ls=0.;let lh=select(1.,exp(-U.lt.w*36.),late); // the fluid stands still once the cloud only drifts, but its heat goes on fading
  for(var i=0;i<steps;i++){
   if(t>=te||T<.012){break;}var cl1=false;
   let p=ro+d*t;let pl=lateP(p);let u0=(pl-U.dom.xyz)/L;let ind=all(u0>vec3f(0))&&all(u0<vec3f(1))&&t<=d1;
@@ -514,21 +514,21 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
     st=max(h*.62,t*.0016);
     // where this gas was when the fluid was last solved
     vg=textureSampleLevel(vk,smpL,u0,0.).xyz;let pw=pl-vg*U.smp.w;if(late){vg=windP(p.y,U.lt2.zw);}let u=(pw-U.dom.xyz)/L;
-    let s=vis(textureSampleLevel(ts,smpL,u,0.));let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
+    var s=vis(textureSampleLevel(ts,smpL,u,0.));s.w*=lh;let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
     var l=bsp(u,U.sim.z*.5);l.z*=1.-.60*U.lt.w;l.x*=U.lt.z;l.y=mix(1.,l.y,U.lt.z);
     let ed=smoothstep(.5,.43,length(u.xz-.5))*smoothstep(1.,.93,u.y)*smoothstep(-.001,.05,u.y+step(U.dom.y,1.));
     if(l.z*ed>.10){
      let n=nse(pw,u,1.);let dd=erB(l.z*ed,n.x,bt);
      var ob=1.;var on=.5;if(late&&dd>.001){on=oldN(p);let g=smoothstep(0.,.22,U.lt.w);let th=.24+.50*U.lt.w;ob=mix(1.,2.1*smoothstep(th,th+.34,on),g);}
      if(dd*ob>.001){dn=dd*ob*U.lt.z/(U.lt.y*U.lt.y);
-      od1=l.x/mix(1.,U.lt.y,.7);sv=l.y;if(late){let g=smoothstep(0.,.22,U.lt.w);od1+=g*1.5*smoothstep(.45,.85,on);sv*=mix(1.,.55+.75*smoothstep(.75,.35,on),g);}gw=textureSampleLevel(gl,smpL,u,0.).xyz;
+      od1=l.x/mix(1.,U.lt.y,.7);sv=l.y;if(late){let g=smoothstep(0.,.22,U.lt.w);od1+=g*1.5*smoothstep(.45,.85,on);sv*=mix(1.,.55+.75*smoothstep(.75,.35,on),g);}gw=textureSampleLevel(gl,smpL,u,0.).xyz*lh*lh;
       let q=pw+U.sunD.xyz*h*1.5;let uq=(q-U.dom.xyz)/L;let l2=textureSampleLevel(lt,smpL,uq,0.).z;
       let cre=smoothstep(.22,.60,n.x);sv*=.30+.70*cre;
       let n2=nse(q,uq,.6);od1=od1*.8+erB(l2,n2.x,m)*h*K*2.6+(1.-cre)*.9;
-      let nox=sat(s.x*9.)*.55+hot*.3;var dc=mix(dustCol(),vec3f(.52,.385,.29),nox);
+      let nox=sat(s.x*9.)*.55+hot*.3;var dc=mix(dustCol(),vec3f(.52,.385,.29),nox);{let Z=U.det[0];dc=mix(dc,Z.f.xyz,Z.f.w*mix(.45,1.,smoothstep(.2,1.5,p.y/max(Z.a.y,1.))));}
       alb=mix(dc,vec3f(.985),s.z/(m+1e-3));alb=pow(alb,vec3f(mix(1.,1.35,sat(1.-n.x))));
       let Te=s.w*(.40+1.02*smoothstep(.15,.78,n.x))*mix(.70,1.20,smoothstep(.36,.64,n.z));var ec=bb(Te);let hi=smoothstep(45e3,62e3,p.y);ec=mix(ec,vec3f(.35,1.1,.55),hi*.7);
-      em=ec*min(emis(Te),6e3);if(late){em*=exp(-U.lt.w*22.);}
+      em=ec*min(emis(Te),6e3);
      }}}
   }
   if(late&&!ind&&t>=d0&&t<d1){st=h*3.;}

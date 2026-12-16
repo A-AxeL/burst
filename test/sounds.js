@@ -9,7 +9,10 @@ const r=await p.evaluate(async()=>{await __T.init(48,15,'1');await __T.r(.1);ret
  for(const k in A.lp){const s=A.lp[k].set;A.lp[k].set=(v,...a)=>{if(v>.004)heard[e].add(k);s(v,...a)}}
  S.cam='ground';S.paused=false;S.siren=true;for(e=0;e<5;e++){heard[e]=new Set();S.env=e;for(const tod of[2,12]){S.tod=tod;S.dets=[];S.t=0;Object.assign(OB,{qr:0,q:0,dp:0,t:-1,wind:0,dust:0,conc:0,br:0});cam.vel=[3,0,0];A.next=A.song=0;
   const run=n=>{for(let i=0;i<n;i++){off+=.5;soundFrame(.1)}};run(300);S.dets=[{x:0,z:0,h:0,t:1,type:0}];S.t=1;OB.qr=25;OB.q=20;run(20);OB.qr=0;OB.dust=.03;for(const dp of[.03,.12,.4]){OB.dp=dp;OB.t=1;hit(dp,3000,100)}OB.t=20;S.t=30;run(400)}}
+ // a reset silences what is still to come
+ off+=60;await new Promise(r=>setTimeout(r,300));e=1;S.env=1;S.cam='ground';hit(.3,3000,100);out.live=A.live.size;reset();out.after=A.live.size;
  S.dets=[];out.heard=Object.fromEntries(Object.entries(heard).map(([k,v])=>[k,[...v].sort()]));return out})()`)});
 const m=(l,k)=>l.some(x=>x.endsWith('*')?k.startsWith(x.slice(0,-1)):x===k);
 for(const e in r.heard){const wrong=r.heard[e].filter(k=>!m([...any,...OK[e]],k));if(wrong.length)bad++;console.log(['desert','city','ocean','snow','forest'][e],r.heard[e].join(' '),wrong.length?'WRONG: '+wrong:'')}
+if(!(r.live>10)||r.after){bad++;console.log('after reset',r.live,r.after,'WRONG')}else console.log('reset silenced',r.live);
 console.log('loaded',r.clips,'of',r.of,bad||r.clips!==r.of?'FAIL':'ok');await b.close();process.exit(bad?1:0)})().catch(e=>{console.log(String(e).slice(0,900));process.exit(1)})

@@ -1,6 +1,6 @@
 # Burst
 
-Nuclear explosion sandbox. WebGPU, no dependencies. Open `dist/index.html` in Chrome or Edge.
+Explosion sandbox: nuclear, hydrogen, antimatter, conventional, fuel-air, gas tanks, stockpiles, asteroids and orbital rods. WebGPU, no dependencies. Open `dist/index.html` in Chrome or Edge.
 
 ## Layout
 
@@ -8,7 +8,9 @@ Nuclear explosion sandbox. WebGPU, no dependencies. Open `dist/index.html` in Ch
 - `src/2_render.js` sky, terrain, buildings, cloud ray march, post
 - `src/2b_near.js` close-up trees, undergrowth, street props, particles, flames
 - `src/2c_bomb.js` the bomb models, outsides only
+- `src/2d_extra.js` flying fragments, firework stars, trails of things falling from space
 - `src/3_main.js` blast physics, scenarios, quality presets, GPU setup, frame loop
+- `src/3a_kinds.js` every kind of explosion: its settings and what it does. Add new ones here
 - `src/3c_fallout.js` weapon make-up, fallout transport, dose, map
 - `src/3b_sound.js` sound: the blast is synthesised, everything else plays recordings
 - `sounds/` the recordings (CC0), their loop points and credits

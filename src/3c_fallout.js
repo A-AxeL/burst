@@ -12,7 +12,7 @@ const JACKET={
  cobalt:{n:'Cobalt',t:'Weak at first, but it outlasts everything else. Dangerous for decades.',u:0,k:1/15000,hl:46200,flash:.5}};
 S.fu??=0;S.jk??='lead';S.wdir??=37;S.cloud??='thin';S.shel??='out';S.map??='rate';S.paint??=false;S.geiger??=true;
 // the split of a yield W into its parts, in kilotons
-function makeup(W=S.W){const j=JACKET[S.jk],base=W/(1+S.fu*j.u),fu=base*S.fu,fi=base-fu,ja=fu*j.u;
+function makeup(W=S.W,X=S.fx){if(X?.mk)return X.mk;const j=JACKET[S.jk],base=W/(1+S.fu*j.u),fu=base*S.fu,fi=base-fu,ja=fu*j.u;
   return{fi,fu,ja,fk:fi+ja,sk:j.k?fu+.12*fi:0,k:j.k||0,hl:j.hl||1,n:(1-S.fu)*1+S.fu*1.6*(j.flash===9?1:.5)*1,flash:S.fu>0?mix(1,j.flash,Math.min(S.fu*1.4,1)):1}}
 
 /* ---------- fallout ----------
@@ -79,7 +79,7 @@ function foStep(dt){
   if(!S.dets.length)return;FO.wv=wind2();const spd=dt/Math.max(last.dtR||.016,.004);FO.sun+=dt*Math.min(1,2500/Math.max(spd,1));
   if(!FO.mk||FO.nd!==S.dets.length){FO.nd=S.dets.length;const ds=S.dets.filter(D=>D.t<=S.t-S.ep+1);FO.mk=ds[ds.length-1].mk;FO.ep[0].hl=FO.mk.hl;FO.fk=FO.sk=FO.tot=0;FO.low=ds.every(D=>D.type>1);for(const D of ds){const e=escape(D);FO.fk+=D.mk.fk*e;FO.sk+=D.mk.sk*e;FO.tot+=D.W*(D.type>1?.6:Math.max(D.couple,.02))}}
   // soil near ground zero made radioactive by the neutrons themselves
-  for(const D of S.dets)if(!D.act&&D.t>20){D.act=1;if(D.h<1500&&D.type<2&&S.env!==2){const A0=10*D.mk.flash*Math.min(D.W/15,8)**.5*Math.exp(-Math.max(D.h-550,0)/220),sv=[FO.fk,FO.sk,FO.tot];FO.fk=A0*2*Math.PI*.2/R1;FO.sk=0;FO.tot=0;land(D.x,D.z,450,1);[FO.fk,FO.sk,FO.tot]=sv}}
+  for(const D of S.dets)if(!D.act&&D.t>20){D.act=1;if(D.mk.flash&&D.h<1500&&D.type<2&&S.env!==2){const A0=10*D.mk.flash*Math.min(D.W/15,8)**.5*Math.exp(-Math.max(D.h-550,0)/220),sv=[FO.fk,FO.sk,FO.tot];FO.fk=A0*2*Math.PI*.2/R1;FO.sk=0;FO.tot=0;land(D.x,D.z,450,1);[FO.fk,FO.sk,FO.tot]=sv}}
   const bt=[120,300,540];if(FO.batch<3&&eT()>=bt[FO.batch]){foBatch(FO.batch++)}
   // the flash of neutrons and gamma rays
   const p=last.c?.p||[0,0,0],pf=S.cam==='ground'?SHEL[S.shel][1]:1;
@@ -146,3 +146,6 @@ function foFrame(now){if(now-foT0>70&&(S.dets.length||FO.dirty)){foT0=now;if(FO.
 const harm=d=>d<50?'no symptoms':d<100?'mild':d<200?'radiation sickness':d<450?'severe sickness':d<1000?'half or more die':'fatal';
 const fR=v=>v>=100?Math.round(v)+'':v>=10?v.toFixed(0):v>=1?v.toFixed(1):v>=.001?v.toFixed(3):'0';
 const fClock=t=>t<3600?(t/60|0)+':'+String(Math.floor(t%60)).padStart(2,'0'):t<172800?(t/3600|0)+' h '+String(Math.floor(t%3600/60)).padStart(2,'0')+' min':t<5184e3?(t/86400).toFixed(1)+' days':t<63072e3?(t/2629800).toFixed(1)+' months':(t/31557600).toFixed(1)+' years';
+
+// does any of it leave radioactivity behind?
+const dirty=()=>S.dets.some(D=>!D.mk?.clean);
