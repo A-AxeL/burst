@@ -2305,7 +2305,7 @@ const CITY='Tokyo,35.68,139.69,37;Delhi,28.61,77.21,32;Shanghai,31.23,121.47,28;
 const arc=(a,b,c,d)=>{const u=axes(a,b).u,v=axes(c,d).u;return RE*Math.acos(clamp(V.dot(u,v),-1,1))};
 const nearCity=(la,lo)=>{let b=null,m=1e12;for(const c of CITY){const d=arc(la,lo,c.la,c.lo);if(d<m){m=d;b=c}}return[b,m]};
 // what stands there: 0 desert, 1 city, 2 ocean, 3 snow, 4 forest
-function landAt(la,lo){const[c,m]=nearCity(la,lo);if(m<2e4+9e3*Math.sqrt(c.p))return 1;if(!EARTH.ok)return 0;const i=(clamp((90-la)/180*1024|0,0,1023)*2048+((((lo+180)/360*2048|0)%2048+2048)%2048))*4;if(EARTH.w[i]>120)return 2;const[r,g,b]=EARTH.g.subarray(i,i+3);return Math.min(r,g,b)>148?3:r>g*1.07&&r>95?0:4}
+function landAt(la,lo){const[c,m]=nearCity(la,lo);if(m<2e4+9e3*Math.sqrt(c.p))return 1;if(!EARTH.ok)return 0;const i=(clamp((90-la)/180*1024|0,0,1023)*2048+((((lo+180)/360*2048|0)%2048+2048)%2048))*4;if(EARTH.w[i]>120)return 2;const[r,g,b]=EARTH.g.subarray(i,i+3);return Math.min(r,g,b)>148&&b>r*.9?3:(r>g*1.07&&r>95)||(r>b*1.2&&r>150)?0:4}
 // where scenes and hand-picked ground stand when nobody has chosen a spot on the globe
 const HOME=[[37.1,-116.05],[41.6,-93.6],[11.66,162.2],[73.4,-41],[60.886,101.894]];
 const SPOT={Trinity:[33.677,-106.475],'Little Boy':[34.395,132.454],'Fat Man':[32.774,129.863],'Crossroads Baker':[11.59,165.51],'RDS-1':[50.44,77.81],'Ivy Mike':[11.67,162.19],'Ivy King':[11.56,162.35],'Upshot-Knothole Grable':[36.80,-115.92],'Castle Bravo':[11.697,165.27],'Castle Romeo':[11.69,165.26],'Plumbbob Hood':[37.15,-116.04],'Hardtack Teak':[16.73,-169.53],'Tsar Bomba':[73.85,54.5],'Storax Sedan':[37.177,-116.046],'Davy Crockett':[37.12,-116.30],

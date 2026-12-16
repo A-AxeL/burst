@@ -6,7 +6,7 @@ await p.addInitScript(()=>{window.__manual=1});await p.route(/googleapis/,r=>r.a
 const ev=s=>p.evaluate(s=>__T.ev(s),s),is=async(n,s,f)=>{const r=await ev(s),ok=f(r);if(!ok)bad++;console.log(ok?'ok   ':'WRONG',n,JSON.stringify(r))};
 await is('bend and back',`Math.max(...[[5,2,-3],[3e4,9e3,1e4],[-8e6,4e5,3e6],[1.9e7,100,2e6]].map(q=>{const r=unbJ(bendJ(q));return Math.hypot(r[0]-q[0],r[1]-q[1],r[2]-q[2])}))`,x=>x<.01);
 await is('place and back',`(()=>{S.lat=48;S.lon=2;const q=toXZ(-33,151),l=toLL(q[0],q[2]);return[...l,Math.hypot(q[0],q[2])/1e3]})()`,x=>Math.abs(x[0]+33)<1e-6&&Math.abs(x[1]-151)<1e-6&&x[2]>16e3&&x[2]<17.5e3);
-for(const[n,la,lo,k]of[['Paris',48.86,2.35,1],['Atlantic',30,-45,2],['Sahara',23,10,0],['Antarctica',-82,60,3],['Amazon',-6,-66,4],['Pacific at the date line',5,179.9,2],['Greenland',74,-40,3]])await is(n,`landAt(${la},${lo})`,x=>x===k);
+for(const[n,la,lo,k]of[['Paris',48.86,2.35,1],['Atlantic',30,-45,2],['Sahara',23,10,0],['Antarctica',-82,60,3],['Amazon',-6,-66,4],['Pacific at the date line',5,179.9,2],['Greenland',74,-40,3],['Empty Quarter',20,50,0],['Gobi',43,105,0],['Siberia',68,100,4],['East Antarctica',-72,110,3]])await is(n,`landAt(${la},${lo})`,x=>x===k);
 await is('flat country, high country',`[[41.6,-93.6],[28.5,86]].map(q=>{S.lat=q[0];S.lon=q[1];S.env=0;return hillA()})`,x=>x[0]<500&&x[1]>2500);
 // sun: noon is light, midnight is dark, whatever the place
 await is('sun',`[[12,0],[0,0],[12,60],[0,-50]].map(([t,l])=>{S.tod=t;S.lat=l;return sunState().T[1]})`,x=>x[0]>.9&&x[1]<-.9&&x[2]>.4&&x[3]<-.5);
