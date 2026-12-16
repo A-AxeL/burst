@@ -73,7 +73,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div id="draw" class="pl" hidden>
 <section id="s-pre"><h2>Scenes</h2><div id="pre"></div></section>
 <section id="s-wep"><h2>Build an explosion</h2>
-<div class="seg kind"><button data-k="kind" data-v="fis">Atomic</button><button data-k="kind" data-v="hyd">Hydrogen</button><button data-k="kind" data-v="anti">Antimatter</button><button data-k="kind" data-v="he">Explosives</button><button data-k="kind" data-v="fae">Fuel-air</button><button data-k="kind" data-v="gas">Gas tank</button><button data-k="kind" data-v="sto">Warehouse</button><button data-k="kind" data-v="ast">Asteroid</button><button data-k="kind" data-v="rod">Space rod</button></div>
+<div class="seg kind"><button data-k="kind" data-v="fis">Atomic</button><button data-k="kind" data-v="hyd">Hydrogen</button><button data-k="kind" data-v="anti">Antimatter</button><button data-k="kind" data-v="he">Explosives</button><button data-k="kind" data-v="fae">Fuel-air</button><button data-k="kind" data-v="gas">Gas tank</button><button data-k="kind" data-v="sto">Warehouse</button><button data-k="kind" data-v="ast">Asteroid</button><button data-k="kind" data-v="rod">Space rod</button><button data-k="kind" data-v="vol" style="grid-column:1/-1">Volcano</button></div>
 <p class="note" id="k-n"></p>
 <h3 class="st">How heavy?</h3>
 <div class="wt"><button data-n="kg" data-d="-1" aria-label="A little lighter">−</button><input type="text" class="val" id="kg-v" inputmode="decimal" autocomplete="off" aria-label="Weight"><select id="kg-u" aria-label="Unit"></select><button data-n="kg" data-d="1" aria-label="A little heavier">+</button></div>
@@ -85,9 +85,10 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div data-p="fis"><h3 class="st">What type?</h3><div class="seg"><button data-k="des" data-v="plain">Plain</button><button data-k="des" data-v="boost">Boosted</button></div><p class="note" id="des-n2"></p></div>
 <div data-p="he"><h3 class="st">Which explosive?</h3><div class="seg"><button data-k="heT" data-v="tnt">TNT</button><button data-k="heT" data-v="high">Military</button><button data-k="heT" data-v="blast">Mining</button><button data-k="heT" data-v="black">Black powder</button><button data-k="heT" data-v="alu">With aluminium</button></div><p class="note" id="heT-n"></p><h3 class="st">Steel case?</h3><div class="seg"><button data-k="heC" data-v="bare">No</button><button data-k="heC" data-v="steel">Yes</button></div><p class="note" id="heC-n"></p></div>
 <div data-p="fae"><h3 class="st">How far does the mist spread?</h3><div class="seg"><button data-k="faS" data-v="tight">A little</button><button data-k="faS" data-v="norm">Normal</button><button data-k="faS" data-v="wide">Far</button></div><p class="note" id="faS-n"></p></div>
-<div data-p="gas"><h3 class="st">Which fuel?</h3><div class="seg"><button data-k="gaT" data-v="propane">Propane</button><button data-k="gaT" data-v="lng">Natural gas</button><button data-k="gaT" data-v="petrol">Petrol</button><button data-k="gaT" data-v="hydrogen">Hydrogen</button></div><p class="note" id="gaT-n"></p></div>
+<div data-p="gas"><h3 class="st">Which fuel?</h3><div class="seg"><button data-k="gaT" data-v="propane">Propane</button><button data-k="gaT" data-v="lng">Natural gas</button><button data-k="gaT" data-v="petrol">Petrol</button><button data-k="gaT" data-v="hydrogen">Hydrogen</button><button data-k="gaT" data-v="rocket">Rocket fuel</button></div><p class="note" id="gaT-n"></p></div>
 <div data-p="sto"><h3 class="st">What is inside?</h3><div class="seg"><button data-k="stT" data-v="nitrate">Fertiliser</button><button data-k="stT" data-v="ammo">Ammunition</button><button data-k="stT" data-v="works">Fireworks</button><button data-k="stT" data-v="dust">Grain dust</button></div><p class="note" id="stT-n"></p></div>
 <div data-p="ast"><h3 class="st">Made of?</h3><div class="seg"><button data-k="asM" data-v="ice">Ice</button><button data-k="asM" data-v="stone">Stone</button><button data-k="asM" data-v="iron">Iron</button></div><div class="ctl"><span>Speed</span><div class="num"><button data-n="asV" data-d="-1" aria-label="Speed: less">−</button><input type="text" class="val" id="o-asV" autocomplete="off" aria-label="Speed"><button data-n="asV" data-d="1" aria-label="Speed: more">+</button></div><input type="range" id="asV" min="11" max="72" step="any" aria-label="Speed"></div><div class="ctl"><span>Angle</span><div class="num"><button data-n="asA" data-d="-1" aria-label="Angle: less">−</button><input type="text" class="val" id="o-asA" autocomplete="off" aria-label="Angle"><button data-n="asA" data-d="1" aria-label="Angle: more">+</button></div><input type="range" id="asA" min="10" max="90" step="any" aria-label="Angle"></div><p class="note" id="as-n"></p></div>
+<div data-p="vol"><h3 class="st">How does it go off?</h3><div class="seg"><button data-k="voS" data-v="col">Straight up</button><button data-k="voS" data-v="side">Sideways</button><button data-k="voS" data-v="sea">Under the sea</button></div><p class="note" id="voS-n"></p></div>
 <div data-p="rod"><div class="ctl"><span>Speed</span><div class="num"><button data-n="roV" data-d="-1" aria-label="Speed: less">−</button><input type="text" class="val" id="o-roV" autocomplete="off" aria-label="Speed"><button data-n="roV" data-d="1" aria-label="Speed: more">+</button></div><input type="range" id="roV" min="2" max="11" step="any" aria-label="Speed"></div></div>
 <h3 class="st">What it would do</h3>
 <dl class="rd do"><dt>Ball of fire</dt><dd id="r-f"></dd><dt>Flattens houses</dt><dd id="r-5"></dd><dt>Breaks windows</dt><dd id="r-1"></dd><dt>Burns skin badly</dt><dd id="r-b"></dd><dt>Digs a crater</dt><dd id="r-c"></dd></dl>
@@ -185,7 +186,9 @@ struct Uni{
  ce:vec4f,cq:vec4f,pe:array<vec4f,3>,sunT:vec4f,sl:vec4f,be0:vec4f,be1:vec4f, // be0.w: how high the hills are here, be1.w: where the real map takes over
  gx:vec4f,gy:vec4f,
  // gy.zw: half width of the stem, its dust. gz: the old cloud: eddy mixing sideways and up, width of its box in heights before this step and after it
- gz:vec4f
+ gz:vec4f,
+ // vo: a volcano: height and half width of the mountain, how much lightning, speed of the vent. au: a burst in space: which shell of the magnetic field it is on, its longitude, seconds since, strength
+ vo:vec4f,au:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
@@ -345,7 +348,16 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  for(var i=0;i<nD;i++){
   let D=U.det[i];let t=D.p.w;if(t<0.){continue;}
   let rv=p-D.p.xyz;let rr=length(rv.xz);let Rf=D.a.y;
-  if(D.b.y<1.5){
+  if(D.g.y<0.){ // an eruption: a vent that keeps going. Ash, hot gas and steam shoot out, and whether they rise or fall back is up to the fluid
+   let st=-D.g.y;let r0=D.a.y;let on=smoothstep(0.,5.,t)*smoothstep(D.c.z,D.c.z*.8,t);let an=normalize(rv.xz+.01);let y0=U.vo.x;
+   if(on>0.){let pul=.70+.6*vn2(vec2f(t*.21,D.c.w));let rim=r0*(.80+.40*vn3(vec3f(an*2.3,t*.13+D.c.w)));let side=select(0.,smoothstep(75.,55.,t),st>1.5&&st<2.5);
+    var m=on*smoothstep(1.1,.75,rr/rim)*smoothstep(y0-1.5*h,y0-.5*h,p.y)*smoothstep(y0+max(3.5*h,r0*.9),y0+max(1.5*h,r0*.4),p.y);
+    let hot=select(1.15,.75,st>2.5);let jit=vec3f(vn3(p/r0*3.+t*.2),vn3(p/r0*3.+9.+t*.2),vn3(p/r0*3.+17.-t*.2))-.5;
+    if(m>0.&&side<1.){v=mix(v,(vec3f(an.x*.18,1.,an.y*.18)+jit*.6)*U.vo.w*pul,m*.9*(1.-side));s.x=max(s.x,m*.78*(1.-side));}
+    // a flank gives way: for a minute it all goes one way, too heavy to rise, and runs along the ground
+    if(side>0.){let f=vec2f(.8,.6);let q=rv.xz-f*r0*1.6;m=on*side*smoothstep(1.5,.9,length(q)/r0)*smoothstep(y0*.8+r0*1.2,y0*.5+r0*.5,p.y);v=mix(v,vec3f(f.x,.10,f.y)*U.vo.w*1.1+jit*U.vo.w*.5,m*.9);s.x=mix(s.x,-.10,m*.9);}
+    s.y=max(s.y,m*1.7);s.w=max(s.w,m*hot*(.7+.6*vn3(p/r0*4.+t*.3)));qx=max(qx,m*select(25.,130.,st>2.5));}
+  }else if(D.b.y<1.5){
    if(t<D.c.z+dt){
     let dir=normalize(rv+vec3f(.001));
     let n=vn3(dir*3.+D.c.w)*.35+vn3(dir*7.+D.c.w*2.)*.35+vn3(dir*15.+D.c.w*3.)*.30;
@@ -537,7 +549,7 @@ fn at(u:vec3f)->A{if(any(u<vec3f(0))||any(u>vec3f(1))){return A(vec4f(0),0.);}re
  // grains: the coarse ones went first, what is left sinks ever more slowly
  S.y+=(up.s.y-me.s.y)*min(dt*min(.3,450./max(U.lt.z,1.))/h,.9);
  // water. The air outside is not equally damp everywhere
- let px=(g.xz-.5)*L*sp;let damp=1.+.9*(vn3(vec3f(px/7300.,y/1100.).xzy+U.det[0].c.w)*.6+vn3(vec3f(px/2300.,y/500.).xzy)*.4-.5);let qa=qair(y)*damp;
+ let px=(g.xz-.5)*L*sp;let damp=1.+.9*(vn3(vec3f(px/7300.,y/1100.).xzy+U.det[0].c.w)*.6+vn3(vec3f(px/2300.,y/500.).xzy)*.4-.5);let qa=min(qair(y)*damp,.93*qsat(airT(y),airP(y)));
  let W=wet(S.x,max(q+qa,0.),max(S.z,0.),y);S.x=W.x*exp(-dt/900.);q=W.y-qa;S.z=W.z-min(dt*1.2e-3*max(W.z-1.,0.),W.z);
  let ck=U.det[0].e.y;S.w=S.w/pow(1.+3.*ck*dt*S.w*S.w*S.w,1./3.)*exp(-dt*ck*.35);
  textureStore(ov,id,vec4f(0.,0.,0.,q));textureStore(os,id,max(S,vec4f(-1.,0.,0.,0.)));}`;
@@ -669,6 +681,7 @@ const R_TER=/*wgsl*/`
 fn meshC()->vec2f{return select(vec2f(0.),floor(U.cam.xz/16.)*16.,U.obs3.w>.5&&dot(U.cam.xz,U.cam.xz)>1.6e8&&U.cam.y<6e3);}
 fn ridg(p0:vec2f)->f32{var p=p0;var a=.5;var s=0.;var w=1.;for(var i=0;i<6;i++){let n=1.-abs(vn2(p)*2.-1.);s+=a*n*n*w;w=sat(n*n*1.6);a*=.5;p=mat2x2f(1.6,1.2,-1.2,1.6)*p+17.3;}return s;}
 fn fb(p0:vec2f)->f32{var p=p0;var a=.5;var s=0.;for(var i=0;i<4;i++){s+=a*vn2(p);a*=.5;p=mat2x2f(1.6,1.2,-1.2,1.6)*p+9.1;}return s;}
+fn vo_h(r:f32)->f32{let k=max(1.-r/U.vo.y,0.);return U.vo.x*(pow(k,1.7)-.16*exp(-r*r/(U.vo.y*U.vo.y*.0025)));}
 fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
  if(t==2.){let q=p-vec2f(2600.,-1800.);let a=atan2(q.y,q.x);let rr=length(q);let R=9500.*(.8+.35*vn2(vec2f(cos(a),sin(a))*1.7+4.));
   let w=700.*(.35+1.1*vn2(vec2f(cos(a),sin(a))*9.));let e=(rr-R)/w;
@@ -676,6 +689,7 @@ fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
  else{let R0=select(26000.,34000.,t==1.)*U.sim2.z;let m=smoothstep(R0,R0*2.2,r*(.8+.45*vn2(p/21000.+3.)));
   let A=U.be0.w;
   h=(m*A*ridg(p/17000.+5.)*1.25+m*120.*fb(p/2600.))*smoothstep(7e5,2.5e5,r);h+=smoothstep(1500.,9000.,r)*(1.-m)*select(22.,0.,t==1.)*(fb(p/1800.)-.5);}
+ if(U.vo.x>0.){let c=vo_h(r);h=select(h+c,max(h,c),t==2.);}
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.c.x<=0.){continue;}let q=length(p-D.p.xz)/D.c.x;
   let w=1.+.12*(vn2(normalize(p-D.p.xz+.01)*5.+D.c.w)-.5);let x=q/w;
   let Z=select(D.c.x,2000.*pow(D.c.x/2000.,.3),D.c.x>2000.); // the biggest holes are wide and shallow: their walls cannot hold
@@ -889,6 +903,7 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
  let nd=relief(p/19.,vec2f(.013),.29,lod(4.,px))+nn*1.4;let pr=vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8);let l5=lod(50.,px);let nd2=(relief(p/211.,vec2f(.013),.71,l5)*.6+relief(pr/83.,vec2f(.013),.22,l5)*.35+relief(pr/641.,vec2f(.013),.4,l5)*.7)*(.35+1.1*a0.z)*select(1.,2.4,ty==4.);
  if(ty!=2.){n=normalize(n+vec3f(nd+nd2,0.,nd-nd2)*.45);}
 
+ if(U.vo.x>0.){let k=smoothstep(U.vo.y,U.vo.y*.45,length(p)+U.vo.y*.25*(a1.x-.5));alb=mix(alb,mix(vec3f(.085,.078,.072),vec3f(.12,.085,.065),a2.z)*(.6+.8*a3.x),k);}
  if(length(p)>U.be1.w*.8){gDet=mix(1.,clamp(dot(alb,vec3f(.3,.55,.15))/select(select(select(.31,.155,ty==1.),.80,ty==3.),mix(.07,.11,smoothstep(1.,14.,px)),ty==4.),.55,1.7),step(.1,abs(ty-2.))*smoothstep(2.6e5,9e4,length(p))*smoothstep(5e4,1.5e4,U.cam.y));}
  // blast marks
  var wet=0.;var ring=vec3f(0);var mdp=0.;
@@ -1132,7 +1147,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=
   if(D.b.w>0.){let dv=p-D.p.xyz;let dd=length(dv)/R;
    if(dd<.97&&p.y>0.){let s=p/(R*.55+400.);let n=textureSampleLevel(nz,smpR,s,0.).z;let n3=textureSampleLevel(nz,smpR,s.zxy*3.1+.3,0.).x;let s1=vn2(vec2f(p.y/170.,7.3+D.c.w))*.55+vn2(vec2f(p.y/610.,1.7))*.45;let hy=(.85+.15*sin(p.y/(260.+.06*R)+n*9.))*mix(2.6*smoothstep(.50,.80,s1+.22*(n-.5)+.10*(n3-.5)),1.,smoothstep(.60,.90,U.env.y));
     let sh=smoothstep(.97,.92,dd)*smoothstep(.45,.80,dd);let dn=D.b.w*sh*sat((n-.50)*3.4+(n3-.5)*1.3+.20)*hy*.6*exp(-max(p.y-2500.,0.)/2600.)*abs(U.m1.y)/R;r.d+=dn;r.v+=dn*.8;r.alb+=dn*vec3f(.98);}}
-  if(D.p.y>45e3){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.93)/.05;let k=exp(-kx*kx)*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
+  if(D.p.y>45e3&&D.p.y<1.5e5){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.93)/.05;let k=exp(-kx*kx)*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
   // where the shock of a huge bomb runs up into the thin air it makes the air itself shine: green near 100 km, red above
   if(D.a.x>2e5&&D.p.y<45e3&&p.y>52e3){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.91)/.050;let hi=smoothstep(52e3,105e3,p.y)*exp(-max(p.y-210e3,0.)/60e3);
    let e0=normalize(p-D.p.xyz);let n0=vn3(e0*vec3f(17.,4.,17.)+vec3f(0.,D.p.w*.01,0.))*.6+vn3(e0*vec3f(46.,9.,46.))*.4;let n=smoothstep(.22,.80,n0);let cg=mix(vec3f(.16,1.,.42),vec3f(1.,.055,.07),smoothstep(84e3,122e3,p.y));
@@ -1188,6 +1203,9 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  let te=min(max(d1,x1),sd);var t=min(d0,x0);if(ft<te&&ft<1e8){t=min(t,ft);}
  let mu=dot(d,U.sunD.xyz);let ph=vec3f(phase(mu,1.),phase(mu,.5),phase(mu,.25));
  let ign=fract(52.9829189*fract(dot(vec2f(id.xy),vec2f(.06711056,.00583715)))+U.pcam.w*.61803399);
+ // lightning in the ash: three places at a time, each a few flickers long
+ var lg:array<vec4f,3>;if(U.vo.z>0.){for(var k=0;k<3;k++){let tk=U.cam.w*2.1+f32(k)*.41;let b=floor(tk)*7.3+f32(k)*31.;let f=fract(tk);let a=h11(b)*6.283;let w=max(U.cap.w,U.det[0].a.y*1.5);
+  lg[k]=vec4f(U.cap.x+cos(a)*w*sqrt(h11(b+1.)),max(U.cap.z,U.vo.x+w)*(.25+.7*h11(b+2.)),U.cap.y+sin(a)*w*sqrt(h11(b+1.)),U.vo.z*step(h11(b+3.),.62)*(exp(-f*16.)+.8*exp(-abs(f-.22)*40.)+.5*exp(-abs(f-.37)*50.)));}}
  let K=U.m0.w/L;var first=true;let steps=i32(U.m0.z);let fb=U.amb.w;
  var cf=0;var ls=0.;let lh=1.;
  for(var i=0;i<steps;i++){
@@ -1251,6 +1269,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
    if(U.env.x==1.||U.env.x==4.){for(var k=0;k<i32(U.sim.w);k++){let D=U.det[k];if(D.b.y<1.5&&D.p.w>2.){
      Li+=alb*vec3f(1.,.34,.09)*.013*smoothstep(2.,20.,D.p.w)*smoothstep(1500.,400.,D.p.w)*smoothstep(D.d.z*1.3,D.d.z*.2,length(p.xz-D.p.xz))*exp(-max(p.y,0.)/(D.d.z*.35));}}}
    if(U.cl2.x>1.5&&p.y<U.cl.y+U.cl.z&&p.y>U.cl.y){Li+=alb*U.amb.xyz*.35;}
+   if(U.vo.z>0.){let w=max(U.cap.w,U.det[0].a.y*1.5)*.16;for(var k=0;k<3;k++){let x=distance(p,lg[k].xyz)/w;Li+=alb*vec3f(.60,.68,1.)*lg[k].w*9.*exp(-x*.7)/(.12+x*x);}}
    Li+=em;
    let w=T*(1.-tr);C+=w*Li;md+=w*t;mw+=w;mv+=w*vg;T*=tr;
   }
@@ -2122,6 +2141,33 @@ fn nn(p:vec3f)->f32{return textureSampleLevel(nz,smpR,p,0.).x;}
  for(var i=0;i<n;i++){let p=o+d*(t0+h*(f32(i)+ig));let r=length(p);let u=p/max(r,.01);let w=nn(u*.9+r*.25)*.5+nn(u.zxy*2.1+r*.4)*.3+nn(p*3.7)*.2;let k=smoothstep(1.,.15,r+(w-.5)*1.1);if(k<.003){continue;}
   let a=1.-exp(-k*den*h*3.*(.2+2.*w));let Te=(1.15+2.9*pow(k,.8))*(.45+.55*hot)*(.65+.6*w);C+=T*a*(bb(Te)*min(emis(Te),260.)+vec3f(.10,.085,.07)/PI*U.sunT.w*.25*(1.-hot));T*=1.-a;if(T<.02){break;}}
  return vec4f(C,1.-T);}`;
+/* a burst above the air. There is nothing to make a fireball or a shock of, so the bomb's own gas flies out until the Earth's magnetic field stops it, and its particles run along the field
+   lines into the air at both ends. Oxygen and nitrogen light up where they arrive: green near 100 km, red higher up. After Starfish Prime, 1962 */
+W_R.aur=W_R.fs+/*wgsl*/`
+@group(0) @binding(2) var dep:texture_depth_multisampled_2d;
+@group(0) @binding(3) var nz:texture_3d<f32>;
+@group(0) @binding(4) var smpR:sampler;
+fn ec(v:vec3f)->vec3f{return U.pe[0].xyz*v.x+U.pe[1].xyz*v.y+U.pe[2].xyz*v.z;}
+// shell of the field and longitude, both relative to the burst
+fn fl(X:vec3f)->vec3f{let q=ec(X);let r=length(q);let s=q.z/r;let c2=max(1.-s*s,1e-3);var f=atan2(q.y,q.x)-U.au.y;f-=6.2831853*round(f/6.2831853);return vec3f(r/(RE*c2)-U.au.x,f,s);}
+fn sheet(X:vec3f,w:f32)->f32{let a=fl(X);let k=exp(-a.x*a.x/(w*w))*exp(-a.y*a.y/.020);if(k<.002){return 0.;}
+ let n=textureSampleLevel(nz,smpR,vec3f(a.y*5.5,a.x*1.6,.3+U.au.z*.0009),0.).x*.6+textureSampleLevel(nz,smpR,vec3f(a.y*17.,a.x*2.6,.7),0.).x*.4;return k*(.18+2.2*smoothstep(.42,.72,n));}
+@fragment fn fs(@builtin(position) f:vec4f)->@location(0) vec4f{
+ let nd=vec2f(f.x/U.res.x*2.-1.,1.-f.y/U.res.y*2.);let rd=U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y;let rl=length(rd);let dl=rd/rl;let d=g2e(dl);let z=textureLoad(dep,vec2i(f.xy),0);let sd=select(1e12,U.cf.w/max(z,1e-12)*rl,z>1e-9);
+ let O=U.ce.xyz+vec3f(0.,RE,0.);let t=U.au.z;let D=U.det[0];let B=D.p.xyz+vec3f(0.,RE,0.);var C=vec3f(0);let on=1.-exp(-t*5.);
+ // the glowing layers, each crossed once or twice by the look
+ for(var k=0;k<5;k++){let h=array<f32,5>(1.02e5,1.25e5,1.9e5,2.7e5,3.7e5)[k];let s=sph(h,dl);if(s.y<=0.){continue;}let th=array<f32,5>(1.,.45,.5,.5,.35)[k];
+  let col=array<vec3f,5>(vec3f(.16,1.,.40),vec3f(.35,.9,.45),vec3f(1.,.22,.16),vec3f(1.,.07,.09),vec3f(.75,.04,.14))[k];
+  for(var j=0;j<2;j++){let x=select(s.x,s.y,j==1);if(x<=0.||x>sd){continue;}let X=O+d*x;let sl=min(1./max(abs(dot(d,normalize(X))),.06),9.);
+   var e=sheet(X,.045+.012*f32(k))*exp(-t/select(620.,260.,k<2))*.060;
+   if(k<2){let b=B-X;let l=length(b);e+=exp(-t*.9)*.55*pow(4e5/max(l,2e5),2.)*sat(dot(normalize(X),b/l)*1.2+.25);} // the first second: the whole sky under it turns green
+   C+=col*e*sl*th*on*U.au.w;}}
+ // the bomb's own gas, squeezed into a long bubble by the field
+ let m=ec(vec3f(0.,1.,0.));let zv=vec3f(U.pe[0].z,U.pe[1].z,U.pe[2].z);let up=normalize(B);let bd=normalize(3.*dot(zv,up)*up-zv);let R0=9.5e5*(1.-exp(-t*2.6));let o=O-B;let bb0=dot(o,d);let q=bb0*bb0-dot(o,o)+R0*R0*2.2;
+ if(q>0.){let s=sqrt(q);let t0=max(-bb0-s,0.);let t1=min(-bb0+s,sd);if(t1>t0){let n=26;let ds=(t1-t0)/f32(n);let ig=fract(52.98*fract(dot(f.xy,vec2f(.0671,.00584)))+U.pcam.w*.618);for(var i=0;i<n;i++){let X=o+d*(t0+ds*(f32(i)+ig));let al=dot(X,bd);let pr=length(X-bd*al);
+   let w=textureSampleLevel(nz,smpR,vec3f(dot(X,up),al*.16,dot(X,cross(bd,up)))/9e5+.2,0.).x;let e=exp(-pr*pr/(R0*R0*.032))*exp(-al*al/(R0*R0*.75))*(.15+1.9*smoothstep(.38,.70,w));
+   let c=mix(vec3f(.85,.92,1.),vec3f(.80,.22,.42),sat(t/25.));C+=c*e*ds/4e5*(.9*exp(-t/9.)+.10*exp(-t/150.))*U.au.w;}}}
+ return vec4f(min(C,vec3f(300.)),0.);}`;
 // makes the smaller copies of a picture, and packs four grey ones into one
 const W_MIP=/*wgsl*/`@group(0) @binding(0) var a:texture_2d<f32>;@group(0) @binding(1) var s:sampler;
 struct V{@builtin(position) q:vec4f,@location(0) u:vec2f};
@@ -2165,6 +2211,10 @@ async function loadEarth(){
 const mapAt=(m,la,lo)=>{const x=(lo+180)/360*2048-.5,y=clamp((90-la)/180*1024-.5,0,1022.99),i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,v=(a,b)=>m[(b*2048+((a%2048)+2048)%2048)*4];return mix(mix(v(i,j),v(i+1,j),f),mix(v(i,j+1),v(i+1,j+1),f),g)};
 // how high the hills on the horizon are: as high as the real ones within a hundred kilometres
 const HILL={};function hillA(){if(!EARTH.ok||S.env===2)return[2300,1300,0,2900,900][S.env];const k=S.lat+','+S.lon;if(HILL.k===k)return HILL.v;let a=1e9,b=0;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const h=(mapAt(EARTH.h,S.lat+i*.3,S.lon+j*.3/Math.max(Math.cos(S.lat*RAD),.2))/255)**2*8500;a=Math.min(a,h);b=Math.max(b,h)}HILL.k=k;return HILL.v=clamp((b-a)*1.25,60,4500)}
+/* volcanoes: the mountain stands there before it goes off */
+const volc=()=>S.kind!=='vol'?[0,1]:S.voS==='sea'?[170,2600]:[1900,8800];
+// a burst in space: the shell of the magnetic field it lies on. Field lines stay on one shell, r = L cos^2(latitude)
+const aur=()=>{const D=S.dets[0];if(!D||D.h<1.5e5)return[0,0,0,0];return[(RE+D.h)/RE/Math.cos(S.lat*RAD)**2,S.lon*RAD,D.t,Math.min(D.W/1400,30)**.5]};
 /* places */
 const CITY='Tokyo,35.68,139.69,37;Delhi,28.61,77.21,32;Shanghai,31.23,121.47,28;Dhaka,23.81,90.41,22;Sao Paulo,-23.55,-46.63,22;Mexico City,19.43,-99.13,22;Cairo,30.04,31.24,22;Beijing,39.90,116.41,21;Mumbai,19.08,72.88,21;Osaka,34.69,135.50,19;New York,40.71,-74.01,19;Chongqing,29.56,106.55,16;Karachi,24.86,67.00,16;Istanbul,41.01,28.98,15;Kinshasa,-4.32,15.31,16;Lagos,6.52,3.38,15;Buenos Aires,-34.60,-58.38,15;Kolkata,22.57,88.36,15;Manila,14.60,120.98,14;Tianjin,39.34,117.36,14;Guangzhou,23.13,113.26,19;Rio de Janeiro,-22.91,-43.17,13.6;Lahore,31.55,74.34,13.5;Bangalore,12.97,77.59,13;Shenzhen,22.54,114.06,13;Moscow,55.76,37.62,12.6;Chennai,13.08,80.27,11.5;Bogota,4.71,-74.07,11;Paris,48.86,2.35,11;Jakarta,-6.21,106.85,11;Lima,-12.05,-77.04,11;Bangkok,13.76,100.50,10.9;Hyderabad,17.39,78.49,10.5;Seoul,37.57,126.98,10;Nagoya,35.18,136.91,9.5;London,51.51,-0.13,9.5;Chengdu,30.57,104.07,9.5;Nanjing,32.06,118.80,9.2;Tehran,35.69,51.39,9.3;Ho Chi Minh City,10.82,106.63,9;Luanda,-8.84,13.23,8.9;Wuhan,30.59,114.31,8.6;Xian,34.34,108.94,8.3;Ahmedabad,23.02,72.57,8.4;Kuala Lumpur,3.14,101.69,8.4;Hangzhou,30.27,120.16,7.9;Surat,21.17,72.83,7.8;Suzhou,31.30,120.58,7.7;Hong Kong,22.32,114.17,7.6;Riyadh,24.71,46.68,7.5;Shenyang,41.81,123.43,7.4;Baghdad,33.31,44.37,7.5;Dongguan,23.02,113.75,7.4;Foshan,23.02,113.12,7.4;Dar es Salaam,-6.79,39.21,7;Pune,18.52,73.86,7;Santiago,-33.45,-70.67,6.8;Madrid,40.42,-3.70,6.7;Haerbin,45.80,126.53,6.6;Toronto,43.65,-79.38,6.3;Belo Horizonte,-19.92,-43.94,6.1;Khartoum,15.50,32.56,6;Johannesburg,-26.20,28.05,10;Singapore,1.35,103.82,6;Dalian,38.91,121.60,5.8;Qingdao,36.07,120.38,5.7;Zhengzhou,34.75,113.63,5.5;Jinan,36.65,117.12,5.4;Barcelona,41.39,2.17,5.6;Abidjan,5.36,-4.01,5.5;Addis Ababa,9.03,38.74,5.2;Yangon,16.87,96.20,5.5;Alexandria,31.20,29.92,5.5;Saint Petersburg,59.93,30.34,5.5;Chittagong,22.36,91.78,5.2;Nairobi,-1.29,36.82,5.1;Guadalajara,20.67,-103.35,5.3;Ankara,39.93,32.86,5.3;Hanoi,21.03,105.85,5;Melbourne,-37.81,144.96,5.1;Sydney,-33.87,151.21,5.2;Monterrey,25.69,-100.32,5;Cape Town,-33.92,18.42,4.8;Brasilia,-15.79,-47.88,4.8;Jeddah,21.49,39.19,4.8;Los Angeles,34.05,-118.24,13;Chicago,41.88,-87.63,9.5;Dallas,32.78,-96.80,7.6;Houston,29.76,-95.37,7.1;Washington,38.91,-77.04,6.3;Philadelphia,39.95,-75.17,6.2;Miami,25.76,-80.19,6.1;Atlanta,33.75,-84.39,6.1;Boston,42.36,-71.06,4.9;Phoenix,33.45,-112.07,4.9;San Francisco,37.77,-122.42,4.7;Detroit,42.33,-83.05,4.3;Seattle,47.61,-122.33,4;Minneapolis,44.98,-93.27,3.7;San Diego,32.72,-117.16,3.3;Tampa,27.95,-82.46,3.2;Denver,39.74,-104.99,3;St Louis,38.63,-90.20,2.8;Charlotte,35.23,-80.84,2.7;Orlando,28.54,-81.38,2.7;Portland,45.52,-122.68,2.5;Kansas City,39.10,-94.58,2.2;Las Vegas,36.17,-115.14,2.3;Salt Lake City,40.76,-111.89,1.3;New Orleans,29.95,-90.07,1.3;Nashville,36.16,-86.78,2;Pittsburgh,40.44,-79.99,2.3;Cleveland,41.50,-81.69,2.1;Cincinnati,39.10,-84.51,2.2;Indianapolis,39.77,-86.16,2.1;San Antonio,29.42,-98.49,2.6;Oklahoma City,35.47,-97.52,1.4;Memphis,35.15,-90.05,1.3;Albuquerque,35.08,-106.65,.9;Omaha,41.26,-95.94,.9;Billings,45.78,-108.50,.2;Boise,43.62,-116.20,.8;Anchorage,61.22,-149.90,.4;Honolulu,21.31,-157.86,1;Montreal,45.50,-73.57,4.3;Vancouver,49.28,-123.12,2.6;Calgary,51.04,-114.07,1.6;Edmonton,53.55,-113.49,1.5;Winnipeg,49.90,-97.14,.8;Quebec City,46.81,-71.21,.8;Halifax,44.65,-63.58,.45;Havana,23.11,-82.37,2.1;Santo Domingo,18.49,-69.93,3.4;San Juan,18.47,-66.11,2.4;Port-au-Prince,18.59,-72.31,2.9;Guatemala City,14.63,-90.51,3;San Salvador,13.69,-89.22,1.1;Managua,12.11,-86.24,1.1;San Jose,9.93,-84.08,1.4;Panama City,8.98,-79.52,1.9;Medellin,6.25,-75.56,4;Cali,3.45,-76.53,2.8;Caracas,10.48,-66.90,2.9;Maracaibo,10.65,-71.65,2.3;Quito,-.18,-78.47,1.9;Guayaquil,-2.17,-79.92,3.1;La Paz,-16.49,-68.12,1.9;Santa Cruz,-17.78,-63.18,1.8;Asuncion,-25.26,-57.58,3.5;Montevideo,-34.90,-56.16,1.8;Cordoba,-31.42,-64.18,1.6;Rosario,-32.95,-60.64,1.5;Mendoza,-32.89,-68.83,1.2;Salvador,-12.97,-38.50,3.9;Fortaleza,-3.73,-38.53,4.1;Recife,-8.05,-34.88,4.2;Curitiba,-25.43,-49.27,3.8;Porto Alegre,-30.03,-51.23,4.2;Belem,-1.46,-48.50,2.4;Manaus,-3.12,-60.02,2.3;Goiania,-16.69,-49.26,2.8;Concepcion,-36.83,-73.05,1;Berlin,52.52,13.40,3.7;Hamburg,53.55,9.99,1.9;Cologne,50.94,6.96,5;Frankfurt,50.11,8.68,2.5;Munich,48.14,11.58,1.6;Stuttgart,48.78,9.18,1.4;Amsterdam,52.37,4.90,2.5;Rotterdam,51.92,4.48,1.8;Brussels,50.85,4.35,2.1;Antwerp,51.22,4.40,1.1;Lille,50.63,3.06,1.1;Lyon,45.76,4.84,1.8;Marseille,43.30,5.37,1.6;Toulouse,43.60,1.44,1.1;Bordeaux,44.84,-.58,1;Nantes,47.22,-1.55,.7;Manchester,53.48,-2.24,2.8;Birmingham,52.49,-1.89,2.6;Glasgow,55.86,-4.25,1.7;Leeds,53.80,-1.55,1.9;Dublin,53.35,-6.26,1.3;Milan,45.46,9.19,4.9;Rome,41.90,12.50,4.3;Naples,40.85,14.27,3.1;Turin,45.07,7.69,1.8;Palermo,38.12,13.36,.9;Lisbon,38.72,-9.14,2.9;Porto,41.16,-8.63,1.3;Valencia,39.47,-.38,1.7;Seville,37.39,-5.98,1.3;Vienna,48.21,16.37,1.9;Budapest,47.50,19.04,1.8;Prague,50.08,14.44,1.3;Warsaw,52.23,21.01,1.8;Katowice,50.26,19.02,2.7;Krakow,50.06,19.94,1;Bucharest,44.43,26.10,1.8;Sofia,42.70,23.32,1.3;Belgrade,44.79,20.45,1.4;Zagreb,45.81,15.98,.8;Athens,37.98,23.73,3.2;Thessaloniki,40.64,22.94,.8;Copenhagen,55.68,12.57,1.4;Stockholm,59.33,18.07,1.6;Oslo,59.91,10.75,1.1;Gothenburg,57.71,11.97,.6;Helsinki,60.17,24.94,1.3;Riga,56.95,24.11,.6;Vilnius,54.69,25.28,.6;Minsk,53.90,27.57,2;Kyiv,50.45,30.52,3;Kharkiv,49.99,36.23,1.4;Odesa,46.48,30.72,1;Dnipro,48.46,35.05,1;Donetsk,48.02,37.80,1.5;Rostov,47.24,39.70,1.1;Volgograd,48.71,44.51,1;Kazan,55.80,49.11,1.3;Samara,53.20,50.15,1.2;Nizhny Novgorod,56.33,44.00,1.3;Ufa,54.74,55.97,1.1;Yekaterinburg,56.84,60.65,1.5;Chelyabinsk,55.16,61.40,1.2;Omsk,54.99,73.37,1.2;Novosibirsk,55.01,82.94,1.6;Krasnoyarsk,56.01,92.87,1.1;Irkutsk,52.29,104.28,.6;Khabarovsk,48.48,135.07,.6;Vladivostok,43.12,131.89,.6;Yakutsk,62.03,129.73,.3;Murmansk,68.97,33.07,.3;Reykjavik,64.15,-21.94,.2;Tunis,36.81,10.18,2.4;Algiers,36.75,3.06,2.8;Oran,35.70,-.64,1.2;Casablanca,33.57,-7.59,3.8;Marrakesh,31.63,-7.99,1;Tripoli,32.89,13.19,1.2;Benghazi,32.12,20.09,.7;Luxor,25.69,32.64,.8;Aswan,24.09,32.90,.5;Asyut,27.18,31.18,.6;Dakar,14.72,-17.47,3.2;Accra,5.60,-.19,2.6;Kano,12.00,8.52,4.2;Abuja,9.06,7.49,3.6;Port Harcourt,4.82,7.05,3.3;Douala,4.05,9.77,3.8;Kampala,.35,32.58,3.6;Lusaka,-15.39,28.32,3;Harare,-17.83,31.05,1.5;Maputo,-25.97,32.57,1.1;Durban,-29.86,31.02,3.2;Antananarivo,-18.88,47.51,3.7;Tel Aviv,32.09,34.78,4.3;Amman,31.96,35.95,2.2;Damascus,33.51,36.29,2.4;Beirut,33.89,35.50,2.4;Kuwait City,29.38,47.99,3.2;Doha,25.29,51.53,2.4;Dubai,25.20,55.27,3.5;Abu Dhabi,24.45,54.38,1.5;Muscat,23.59,58.41,1.6;Sanaa,15.37,44.19,3.2;Izmir,38.42,27.14,3;Adana,37.00,35.32,1.8;Tbilisi,41.72,44.79,1.1;Baku,40.41,49.87,2.4;Yerevan,40.18,44.51,1.1;Mashhad,36.30,59.61,3.3;Isfahan,32.65,51.67,2.2;Shiraz,29.59,52.58,1.7;Tabriz,38.08,46.29,1.6;Kabul,34.56,69.21,4.5;Tashkent,41.30,69.24,2.6;Almaty,43.22,76.85,2;Astana,51.17,71.43,1.2;Islamabad,33.68,73.05,3.8;Faisalabad,31.45,73.14,3.6;Jaipur,26.91,75.79,4.1;Lucknow,26.85,80.95,3.8;Kanpur,26.45,80.33,3.2;Nagpur,21.15,79.09,2.9;Indore,22.72,75.86,3.2;Patna,25.59,85.14,2.5;Bhopal,23.26,77.41,2.5;Visakhapatnam,17.69,83.22,2.3;Coimbatore,11.02,76.96,2.9;Kochi,9.93,76.27,3.2;Ludhiana,30.90,75.86,1.9;Colombo,6.93,79.85,2.5;Kathmandu,27.72,85.32,1.5;Mandalay,21.96,96.08,1.5;Phnom Penh,11.56,104.92,2.2;Vientiane,17.98,102.63,.7;Chiang Mai,18.79,98.98,1.2;Penang,5.41,100.33,2.5;Medan,3.60,98.67,2.4;Palembang,-2.99,104.76,1.8;Bandung,-6.92,107.62,2.6;Semarang,-6.97,110.42,1.7;Surabaya,-7.26,112.75,3;Denpasar,-8.65,115.22,1;Makassar,-5.15,119.43,1.6;Cebu,10.32,123.89,3;Davao,7.07,125.61,1.9;Taipei,25.03,121.57,7;Kaohsiung,22.63,120.30,2.8;Taichung,24.15,120.67,2.8;Busan,35.18,129.08,3.4;Daegu,35.87,128.60,2.4;Pyongyang,39.02,125.75,3.1;Sapporo,43.06,141.35,2.6;Sendai,38.27,140.87,2.3;Hiroshima,34.39,132.46,2;Fukuoka,33.59,130.40,5.5;Xiamen,24.48,118.09,3.8;Fuzhou,26.07,119.30,3.9;Wenzhou,28.00,120.67,3;Ningbo,29.87,121.54,4;Changsha,28.23,112.94,4.8;Nanchang,28.68,115.86,3.7;Hefei,31.82,117.23,4.2;Kunming,25.04,102.71,4.6;Guiyang,26.65,106.63,3.3;Nanning,22.82,108.32,4;Lanzhou,36.06,103.83,3.1;Taiyuan,37.87,112.55,4.2;Shijiazhuang,38.04,114.51,4.3;Changchun,43.82,125.32,4.6;Urumqi,43.83,87.62,4.5;Hohhot,40.84,111.75,2.2;Yinchuan,38.49,106.23,1.6;Xining,36.62,101.78,1.6;Lhasa,29.65,91.14,.6;Ulaanbaatar,47.89,106.91,1.6;Brisbane,-27.47,153.03,2.5;Perth,-31.95,115.86,2.1;Adelaide,-34.93,138.60,1.4;Canberra,-35.28,149.13,.5;Darwin,-12.46,130.84,.15;Townsville,-19.26,146.82,.2;Alice Springs,-23.70,133.88,.03;Auckland,-36.85,174.76,1.7;Wellington,-41.29,174.78,.4;Christchurch,-43.53,172.64,.4;Port Moresby,-9.44,147.18,.4;Suva,-18.12,178.45,.2;Noumea,-22.27,166.44,.2'.split(';').map(l=>{const a=l.split(',');return{n:a[0],la:+a[1],lo:+a[2],p:+a[3]}});
 const arc=(a,b,c,d)=>{const u=axes(a,b).u,v=axes(c,d).u;return RE*Math.acos(clamp(V.dot(u,v),-1,1))};
@@ -2174,7 +2224,7 @@ function landAt(la,lo){const[c,m]=nearCity(la,lo);if(m<2e4+9e3*Math.sqrt(c.p))re
 // where scenes and hand-picked ground stand when nobody has chosen a spot on the globe
 const HOME=[[37.1,-116.05],[41.6,-93.6],[11.66,162.2],[73.4,-41],[60.886,101.894]];
 const SPOT={Trinity:[33.677,-106.475],'Little Boy':[34.395,132.454],'Fat Man':[32.774,129.863],'Crossroads Baker':[11.59,165.51],'RDS-1':[50.44,77.81],'Ivy Mike':[11.67,162.19],'Ivy King':[11.56,162.35],'Upshot-Knothole Grable':[36.80,-115.92],'Castle Bravo':[11.697,165.27],'Castle Romeo':[11.69,165.26],'Plumbbob Hood':[37.15,-116.04],'Hardtack Teak':[16.73,-169.53],'Tsar Bomba':[73.85,54.5],'Storax Sedan':[37.177,-116.046],'Davy Crockett':[37.12,-116.30],
-  Halifax:[44.67,-63.60],'Sailor Hat':[20.50,-156.68],'Minor Scale':[33.63,-106.48],Beirut:[33.901,35.519],'Meteor Crater':[35.027,-111.022],Tunguska:[60.886,101.894],Chelyabinsk:[54.8,61.1],'End of the dinosaurs':[21.3,-89.5]};
+  Halifax:[44.67,-63.60],'Sailor Hat':[20.50,-156.68],'Minor Scale':[33.63,-106.48],Beirut:[33.901,35.519],'Meteor Crater':[35.027,-111.022],Tunguska:[60.886,101.894],Chelyabinsk:[54.8,61.1],'The end of the dinosaurs':[21.3,-89.5],'Hunga Tonga':[-20.54,-175.39],'Mount St. Helens':[46.2,-122.19],'Starfish Prime':[16.7,-169.5],'N1 moon rocket':[45.99,63.56],Tianjin:[39.04,117.74],'A string of comets':[12,-35],'A supervolcano':[44.43,-110.67]};
 const fLL=(la,lo)=>Math.abs(la).toFixed(1)+'° '+(la<0?'S':'N')+', '+Math.abs(lo).toFixed(1)+'° '+(lo<0?'W':'E');
 const placeName=()=>{const[c,m]=nearCity(S.lat,S.lon);return m<9e4?c.n:['Desert','City','Ocean','Ice and snow','Forest and fields'][S.env]};
 // moves ground zero. The sun stays where it is, so a spot on the dark side is dark
@@ -2254,10 +2304,11 @@ const slowT=R=>Math.sqrt(Math.max(R/13450,1));
 const coolOf=W=>.15/(6.5*Math.min(Math.max(W,.005),100)**.4*Math.max(W/100,1)**.22);
 // X: what sets this explosion apart from a nuclear one, see 3a_kinds.js. Empty means nuclear
 function makeDet(W,x,z,h,X=S.fx||{}){
-  const chem=!!X.chem;let Rf=X.Rf?vast(X.Rf(W,h)):fireballR(W,h),type=0,couple=0;
-  if(h<-.5)type=S.env===2?2:3;else{couple=X.lift?0:clamp(1-h/(Rf*.9),0,1);if(couple>0)type=1;Rf*=1+.22*couple;}
+  const chem=!!X.chem;let Rf=X.vol?X.vol.r0:X.Rf?vast(X.Rf(W,h)):fireballR(W,h),type=0,couple=0;
+  if(h<-.5)type=S.env===2?2:3;else{couple=X.lift?0:clamp(1-h/(Rf*.9),0,1);if(couple>0)type=1;if(!X.vol)Rf*=1+.22*couple;}
   const T=shockTable(W*(X.blast??1),h),D={W,x,z,h,Rf,type,couple,T,X,chem,t:0,seed:Math.random()*50,heard:false,thK:(X.th??.35)/.35,T0:X.T0??5.2,soot:X.soot??.45,smoke:X.smoke||[0,0,0,0],flat:X.flat||1,sp:X.sparks||0,sm:X.sparkKind||0};
   D.tmax=X.pulse?X.pulse(W):.0417*W**.44;D.Pmax=X.pulse?(X.th??.35)*W*KT/(2.64*D.tmax):3.18*W**.56*KT*D.thK;D.ts=Math.min(X.grow?X.grow(W):5*(W/1000)**.4,79*slowT(Rf));{const m=18.2*slowT(Rf);if(D.tmax>m){D.Pmax*=D.tmax/m;D.tmax=m}}D.cool=X.glow?.63/X.glow(W):coolOf(W);
+  if(X.vol){D.ts=X.vol.T;D.Pmax=0;D.tmax=.1}
   const g=d=>d>Math.abs(h)?Math.sqrt(d*d-h*h):0;
   D.Rd=h<20000?g(rangeFor(T,.27)):0;D.Rfire=h<30000?g(Math.min(530*Math.sqrt(W*D.thK),.72*horizon(h+Rf))):0;
   const land=S.env!==2;
@@ -2314,7 +2365,7 @@ const save=()=>{try{localStorage.setItem('burst',JSON.stringify({q:S.q,rs:S.rs})
 /* ---------- gpu ---------- */
 let dev,ctx,fmt,G={},N=160,cv=$('#c');
 const DF=32; // numbers per burst in the uniforms
-const ubuf=new Float32Array(4*(33+MAXD*DF/4+38));
+const ubuf=new Float32Array(4*(33+MAXD*DF/4+40));
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
 function mod(code,label){return dev.createShaderModule({code:W_COMMON+code,label});}
@@ -2359,7 +2410,7 @@ async function initGPU(){
   sp('sbld',W_R.bld);sp('sprop',W_N.prop,{HI:0});sp('scar',W_N.prop,{HI:1});sp('srub0',W_N.rub,{MODE:0});sp('srub1',W_N.rub,{MODE:1});sp('stree',W_N.tree,{LOD:1,SH:1},'fsd');
   const PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};
   rp('psprite',W_N.psprite,H,0,{blend:PM});for(const i of[0,1])rp('flame'+i,W_N.flame,H,0,{blend:PM,k:{MODE:i}});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,2);rp('plume',W_N.plume,H,0,{blend:PM});
-  rp('bomb',W_N.bomb,H,2);rp('spark',W_N.spark,H,0,{blend:PM});rp('core',W_R.core,H,0,{blend:PM});rp('trail',W_N.trail,H,0,{blend:PM});G.inB=dev.createBuffer({size:MAXD*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});rp('fall',W_N.fall,H,0,{blend:PM});rp('puff',W_N.puff,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
+  rp('bomb',W_N.bomb,H,2);rp('spark',W_N.spark,H,0,{blend:PM});rp('core',W_R.core,H,0,{blend:PM});rp('aur',W_R.aur,H,0,{blend:PM});rp('trail',W_N.trail,H,0,{blend:PM});G.inB=dev.createBuffer({size:MAXD*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});rp('fall',W_N.fall,H,0,{blend:PM});rp('puff',W_N.puff,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
   rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);
   let d=0;jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));
   jobs.push(loadEarth());await Promise.all(jobs);G.P=P;
@@ -2480,7 +2531,7 @@ const INC=[]; // things on their way down, and the trails they leave
 function reset(){hush();S.dets=[];S.queue=[];INC.length=0;S.t=0;top=0;fire.I=0;fire.to=null;umax=50;gen++;lastRed=null;S.ep=0;ltReset();cam.shake=0;resetObs();foReset();last.sun=null;clearSim();frame=0;hud();}
 function drop(x,z,W=S.W,h=S.h,X=S.fx){
   flush();if(S.dets.length>=MAXD)S.dets.shift();
-  const D=makeDet(W,x,z,h,X);let first=!S.dets.length;D.mk=makeup(W,X);if(first){S.ep=S.t;LATE=600*slowT(D.Rf)}
+  const D=makeDet(W,x,z,h,X);let first=!S.dets.length;D.mk=makeup(W,X);if(first){S.ep=S.t;LATE=X.vol?D.ts+420:600*slowT(D.Rf)}
   if(!first&&late()){S.ep=S.t;ltReset();first=true;gen++;clearSim();lastRed=null;top=0;umax=50;CP.fill(0);fire.I=0;fire.to=null;foEpoch()}
   S.dets.push(D);
   const R=D.type>1?Math.max(D.Rc*.95,D.H*.16):D.Rf;
@@ -2488,16 +2539,18 @@ function drop(x,z,W=S.W,h=S.h,X=S.fx){
   else{const a=Math.min(dom.x-dom.L/2,x-3*R),b=Math.max(dom.x+dom.L/2,x+3*R),c=Math.min(dom.z-dom.L/2,z-3*R),d=Math.max(dom.z+dom.L/2,z+3*R);dom.L=Math.max(b-a,d-c,h+4*R-dom.y,dom.L);dom.x=(a+b)/2;dom.z=(c+d)/2;if(h-3*R<dom.y)dom.y=Math.max(0,h-3*R);}
   const buf=new Float32Array(MAXD*128);S.dets.forEach((D,i)=>buf.set(D.T,i*128));dev.queue.writeBuffer(G.shk,0,buf);}
 function detonate(){audioInit();const n=S.num,r=S.spread;S.queue=[];
-  for(let i=0;i<n;i++){const a=i*2.4+.5,q=i?r*Math.sqrt(i/(n-1)):0;launch(Math.cos(a)*q,Math.sin(a)*q,i*1.6)}pump();}
+  if(S.line)for(let i=0;i<n;i++){const q=(i-(n-1)/2)*r;launch(q*.92,q*.39,i*S.line)}
+  else for(let i=0;i<n;i++){const a=i*2.4+.5,q=i?r*Math.sqrt(i/(n-1)):0;launch(Math.cos(a)*q,Math.sin(a)*q,i*1.6)}pump();}
 // one explosion as its kind wants it: at once, at the end of a fall from the sky, or as a string of smaller ones
 function launch(x,z,wait=0){const X=S.fx||{},q=(t,x,z,W,h)=>S.queue.push({t:S.t+t,x,z,W,h,X});
   if(X.fall&&!S.bomb){const t=wait+X.fall.t;X.fall.T=t;INC.push({x,z,h:Math.max(S.h,0),t:S.t+t,...X.fall});q(t,x,z,S.W,S.h)}
+  else if(S.pair&&S.num===1){q(wait,x-40,z+25,S.W*.012,S.h);q(wait+S.pair,x,z,S.W,S.h)} // a small one first, then the big one
   else if(X.cook&&S.num===1){const w=[.55,.07,.12,.05,.13,.08],t=[0,1.1,2.3,4.2,6.1,9.4],r=X.Rf(S.W)*.7;w.forEach((f,i)=>q(wait+t[i],x+(i?Math.cos(i*2.4)*r:0),z+(i?Math.sin(i*2.4)*r:0),S.W*f,S.h))}
   else q(wait,x,z,S.W,S.h);S.queue.sort((a,b)=>a.t-b.t)}
 function pump(){while(S.queue.length&&S.queue[0].t<=S.t+1e-6){const q=S.queue.shift();drop(q.x,q.z,q.W,q.h,q.X)}}
 // the clock for rain, ash, grass and sparkle: real time, but it stops with the pause button and slows down with slow motion
 let clk=0;
-function speedNow(){if(S.speed!=='auto')return+S.speed;const D=S.dets[0];if(!D)return INC.length?Math.max(1,(INC[0].T||3.4)/6):1;if(S.bomb)return 1.5e-8+S.t*.85;if(!away()&&OB.need>0)return 1;if(broken())return clamp(45+D.t*.35,45,900);if(late())return clamp(26+(eT()-LATE)/22,26,3000);const k=Math.sqrt(D.Rf/300),t=away()?S.dets[S.dets.length-1].t:Math.max(OB.after,0)+2;return clamp(.35+t/(5.5*Math.max(k,.5)**.6),.35,26*Math.max(k,.35))}
+function speedNow(){if(S.speed!=='auto')return+S.speed;const D=S.dets[0];if(!D)return INC.length?Math.max(1,(INC[0].T||3.4)/6):1;if(S.bomb)return 1.5e-8+S.t*.85;if(!away()&&OB.need>0)return 1;if(inSpace())return D.t<20?1:clamp(D.t*.12,1,12);if(D.X.vol)return late()?clamp(30+(eT()-LATE)/22,30,3000):clamp(2+D.t*.2,2,22);if(broken())return clamp(45+D.t*.35,45,900);if(late())return clamp(26+(eT()-LATE)/22,26,3000);const k=Math.sqrt(D.Rf/300),t=away()?S.dets[S.dets.length-1].t:Math.max(OB.after,0)+2;return clamp(.35+t/(5.5*Math.max(k,.5)**.6),.35,26*Math.max(k,.35))}
 // no mushroom cloud outgrows this in its first ten minutes. Without a limit the box and the faint dust in it could feed each other
 const boxMax=()=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,W=0;for(const D of S.dets){if(D.t>LATE*1.5)continue;x0=Math.min(x0,D.x);x1=Math.max(x1,D.x);z0=Math.min(z0,D.z);z1=Math.max(z1,D.z);W=Math.max(W,D.W)}return 68e3*(Math.max(W,.001)/1000)**.27+Math.max(x1-x0,z1-z0,0)*1.2+Math.max(0,...S.dets.map(D=>D.h>2e4?D.h+6*D.Rf:0))};
 function domStep(dt){
@@ -2527,7 +2580,9 @@ function lateStep(dt){if(!lastRed)return;LT.owe+=dt;if(LT.owe<4)return;const d=M
   writeU(d,G.US);const e=dev.createCommandEncoder(),c=e.beginComputePass(),q=N/8;run(c,G.P.old,{0:G.US,1:G.sC,2:G.v[0],3:G.s[sw],4:G.v[1],5:G.s[1-sw]},q,q,N/4);[G.v[0],G.v[1]]=[G.v[1],G.v[0]];LT.sp0=LT.sp;finish(e,c)}
 const ltC=()=>{const s=FO.wv;FO.wv=[LT.x,LT.z];const c=windY(Math.max(top*.8,300));FO.wv=s;return c};
 const eT=()=>S.t-S.ep,late=()=>eT()>LATE;S.ep=0;
-function advance(dt){tick(dt);if(!S.dets.length)return;if(broken()){flush();debt=0;solved=S.t;fire.I=0;fire.to=null;return}{const D=S.dets[0];if(S.dets.length<2&&D.type<2&&!D.chem&&D.t<D.ts*.3){debt=0;top=D.h+D.Rf*ballF(D);return}} // in the first instants only the ball of light grows, nothing flows yet
+// above the air there is nothing to make a cloud of
+const inSpace=()=>S.dets.length>0&&S.dets.every(D=>D.h>1.5e5);
+function advance(dt){tick(dt);if(!S.dets.length)return;if(broken()||inSpace()){flush();debt=0;solved=S.t;fire.I=0;fire.to=null;return}{const D=S.dets[0];if(S.dets.length<2&&D.type<2&&!D.chem&&D.t<D.ts*.3){debt=0;top=D.h+D.Rf*ballF(D);return}} // in the first instants only the ball of light grows, nothing flows yet
 
   if(late()){flush();debt=0;solved=S.t;fire.to=null;fire.I*=Math.exp(-dt/60);if(fire.I<1)fire.I=0;lateStep(dt);return}
   const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
@@ -2620,14 +2675,14 @@ function writeU(dt,to=G.U){
   const wA=1-Math.abs(2*phi-1);let W=0;S.dets.forEach(D=>W=Math.max(W,D.W));const cool=.15/(6.5*clamp(W,.005,1e7)**.4);
   u.set([fA,wA,rA,fB, 1-wA,rB,cool,window.__HA??.12],88);
   {const q=!S.dets.length&&INC.length?incHead(INC[0]):null;q?set(24,q.p,q.I):set(24,fire.p,fire.I)}
-  const mR=S.dets.reduce((m,D)=>Math.max(m,D.Rf),1),vm=S.dets.reduce((m,D)=>Math.max(m,4.5*Math.sqrt(9.8*D.Rf)+20,D.type>1?D.V*1.8:0),20);
+  const mR=S.dets.reduce((m,D)=>Math.max(m,D.Rf),1),vm=S.dets.reduce((m,D)=>Math.max(m,4.5*Math.sqrt(9.8*D.Rf)+20,D.type>1?D.V*1.8:0,D.X.vol?D.X.vol.v*1.9:0),20);
   let ref=0;S.dets.forEach(D=>{const dp=tabAt(D.T,frontR(D.T,D.t),1);ref=Math.max(ref,clamp(dp*3,0,1)*(D.type<2?1:.5)*(D.chem?.5:1))});
   const K=window.__K??150;u.set([S.ev-(S.bomb&&S.dets.length?2.6*sstep(.03,.005,S.t):0),last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, tropY(),(S.dets.some(D=>D.type>1||D.Rf>2e4)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR)*(window.__CF??1),S.rings?1:0, surfT(),fire.r,farK(),0, ...OB.w,OB.t, OB.dp,OB.qr,OB.q,OB.dust, near()?1:0,OB.shim,OB.conc,OB.dtP, OB.rs,groundY(c.p[0],c.p[2]),Math.exp(-(last.dtR||.016)/6.5),away()?0:1],100);
   for(let i=0;i<MAXD;i++){const D=S.dets[i],o=132+i*DF;if(!D){u.fill(0,o,o+DF);u[o+3]=-1;continue}
     const tau=D.t/D.tmax,t2=tau*tau,P=D.type<2&&tau<60?D.Pmax*(2*t2/(1+t2*t2)+.5*Math.exp(-((tau/.04)**2)))*Math.exp(-Math.max(0,tau-1.2)/2.6):0,f=ballF(D),Rs=frontR(D.T,D.t),dp=tabAt(D.T,Rs,1);
     const wl=D.type===2?0:D.h<20000?clamp((S.rh-.30)/.5,0,1)*sstep(.75,.35,dp)*sstep(.085,.17,dp):0;
     u.set([D.x,D.h,D.z,D.t, D.W,D.Rf,Rs,D.Rd, eye(D,P*.35/(4*Math.PI)/100,D.Rf*f),D.type,D.type===3?D.vent:D.couple,wl, D.crater,D.dust,D.ts,D.seed, D.Rf*f,D.type>1||D.t>=D.ts*1.3||D.X.slow?0:D.chem?D.T0*(1.3-.35*Math.min(D.t/D.ts,1)):3.3-.9*sstep(.5,3,tau)+5.2*Math.sqrt(P/D.Pmax)+2.5*Math.exp(-tau*9),D.type<2?D.Rfire:D.V,D.type<2?0:D.Rc,
-      D.T0,D.cool,D.soot,D.thK, ...D.smoke, 2.5*D.tmax,D.flat,D.sp,D.sm],o);}
+      D.T0,D.cool,D.soot,D.thK, ...D.smoke, 2.5*D.tmax,D.X.vol?-D.X.vol.st:D.flat,D.sp,D.sm],o);}
   {const o=132+MAXD*DF+52,k=skyNow(),b=lastRed,D=S.dets[0],cp=CP;
     if(D&&b&&D.type<2&&eT()>1){const r=Math.min((b.x1-b.x0)*.5,(b.z1-b.z0)*.5,Math.max(b.y1*.42,D.Rf*1.1))*.9,g=[(b.x0+b.x1)/2,(b.z0+b.z1)/2,b.y1,r,Math.max(b.cr||r,D.Rf*.6)];
       // follow position and speed together, so a steady climb is tracked without lag and a step in the measurement never shows
@@ -2640,7 +2695,7 @@ function writeU(dt,to=G.U){
   {const k=bombKind(),B=bombBox(k),q=bombAt(k),D=S.dets[0],R_=D&&D.type<2?D.Rf*ballF(D):0,o=132+MAXD*DF+88,sp=D&&k===0?sstep(2e-5,8e-5,D.t)*sstep(6e-3,2.5e-3,D.t):0,g=sp?R_*2.2:0;
     u.set([k,k===20?['ice','stone','iron'].indexOf(S.asM):Math.abs(S.h),modelS(k),R_, g?Math.min(B.b[0],0):B.b[0],Math.max(B.b[1],g),Math.max(B.b[2],g),Math.max(B.b[3],g), ...q,D?1+(sp?.5+.5*sp:0):0],o)}
   {const o=132+MAXD*DF+100,A=axes(S.lat,S.lon),y=Math.max(c.p[1],1.5),q=c.q,L=late()&&lastRed,k=132+MAXD*DF+80,B=L?boxE([u[k],u[k+1],u[k+2]],[u[k+4],u[k+5],u[k+6]]):boxE([dom.x-dom.L/2,dom.y,dom.z-dom.L/2],[dom.x+dom.L/2,dom.y+dom.L,dom.z+dom.L/2]),w=worldFx(),G_=steer();
-    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],hillA(), ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],G_.s,G_.d, LT.kh||0,3,LT.sp0,0],o);
+    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],hillA(), ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],G_.s,G_.d, LT.kh||0,3,LT.sp0,0, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur()],o);
     // the rows above are the axes one by one, the shader wants them as columns
     for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*DF+51]=late()?0:Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
@@ -2661,12 +2716,12 @@ function shadowCams(u,sd){
 // CPU copy of the terrain shader, so the camera stays above ground
 const fr=x=>x-Math.floor(x),hh=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1031),c=a;const d=a*(b+33.33)+b*(c+33.33)+c*(a+33.33);a+=d;b+=d;c+=d;return fr((a+b)*c)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=x-i,g=y-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return mix(mix(hh(i,j),hh(i+1,j),f),mix(hh(i,j+1),hh(i+1,j+1),f),g)};
-function groundY(x,z){const r=Math.hypot(x,z);if(S.env===2)return 0;const R0=(S.env===1?34000:26000)*farK(),A=hillA();
+function groundY(x,z){const r=Math.hypot(x,z),[vh,vr]=volc(),vy=vh&&r<vr?vh*((1-r/vr)**1.7-.16*Math.exp(-r*r/(vr*vr*.0025))):0;if(S.env===2)return vy;const R0=(S.env===1?34000:26000)*farK(),A=hillA();
   const oct=(x,y,n,f)=>{for(let i=0;i<n;i++){f(x,y);[x,y]=[1.6*x-1.2*y,1.2*x+1.6*y]}};
   const m=sstep(R0,R0*2.2,r*(.8+.45*vn(x/21000+3,z/21000+3)));let h=0;
   if(m>0){let p=x/17000+5,q=z/17000+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=1-Math.abs(vn(p,q)*2-1);s+=a*n*n*w;w=clamp(n*n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}h=(m*A*s*1.25+m*130)*sstep(7e5,2.5e5,r);if(EARTH.ok){const q=toLL(x,z);h*=1-sstep(.35,.65,mapAt(EARTH.w,q[0],q[1])/255)}}
   else if(S.env!==1&&r>1500){let p=x/1800,q=z/1800,a=.5,s=0;for(let i=0;i<4;i++){s+=a*vn(p,q);a*=.5;[p,q]=[1.6*p-1.2*q+9.1,1.2*p+1.6*q+9.1]}h=sstep(1500,9000,r)*22*(s-.5)}
-  return h;}
+  return h+vy;}
 const dirOf=(y,p)=>[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const eyeH=()=>[1.75,1.75,6,1.75,1.75][S.env];
 // on foot: stand in the road facing ground zero
@@ -2757,7 +2812,7 @@ function render(dtR){
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&S.env===4){d(P.tree0,NB,660,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
   if(nr&&S.env===1){d(P.prop,NB,216,2000);d(P.car,NB,1656,480)}
-  if(!S.dets.length||S.ep===0&&S.dets[0].t<(S.dets[0].chem?S.dets[0].ts*.5:8e-3)){const k=bombKind(),q=bombAt(k);if(S.num<2&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<Math.max(4000,bombBox(k).v*9))d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
+  if(!S.dets.length||S.ep===0&&S.dets[0].t<(S.dets[0].chem?S.dets[0].ts*.5:8e-3)){const k=bombKind(),q=bombAt(k);if(S.num<2&&S.kind!=='vol'&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<Math.max(4000,bombBox(k).v*9))d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);
   if(S.fleet&&S.env===2)d(P.ship,{0:U,10:G.skyT,11:G.sC,13:G.lt},360,26);
   if(S.env===1)for(const t of fallen(inView())){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2]),B={...NB,5:G.insB};if(D-t.r<620)d(P.rub0,B,600,t.n,0,0,t.i);if(D-t.r<260)d(P.rub1,B,720,t.n,0,0,t.i);if(D+t.r>620)d(P.rub2,B,54,t.n,0,0,t.i)}
@@ -2768,6 +2823,7 @@ function render(dtR){
   const fs=(p,v,m,load)=>{r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:load||'clear',storeOp:'store'}]});d(p,m,3);r.end()};
   fs(P.comp,R.hdr,{0:U,1:R.sc,2:R.hi[h2],3:R.vd,4:G.sC,5:R.dep,6:G.foV,7:R.ms});
   if(wreck){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.core,{0:U,2:R.dep,3:G.nz,4:G.sR},3);r.end()}
+  if(inSpace()){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.aur,{0:U,2:R.dep,3:G.nz,4:G.sR},3);r.end()}
   if(foLeft()>0&&!wreck){const n=foPuffs();if(n){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.puff,{0:U,2:R.dep,3:G.nz,4:G.sR,5:G.foB,10:G.skyT,11:G.sC},6,nr?Math.min(n,300):n);r.end()}}
   // tiles the heat or the shock is working on right now
   if((S.env===1||S.env===4)&&S.dets.length){const hot=t=>S.dets.some(D=>{const d=Math.hypot(t.x-D.x,t.z-D.z),a=Math.hypot(Math.max(d-t.r,0),D.h),b=Math.hypot(d+t.r,D.h);return D.t<tabAt(D.T,b,0)+8&&(D.t>tabAt(D.T,a,0)||D.type<2&&2.78e6*D.W*D.thK/(a*a)>4)});
@@ -2806,7 +2862,7 @@ function loop(now){
    Every one starts from a weight: S.kg. Weight times rate (TNT-kilos per kilo) is the energy, and W is that energy in kilotons of TNT. blast: yield of the nuclear burst with the same air blast, per W. th: share given off as heat.
    Rf: fireball radius in metres. glow: seconds it stays hot. smoke: colour, and how much of it. lift: burns above the ground and digs no hole */
 const CLEAN={fi:0,fu:0,ja:0,fk:0,sk:0,k:0,hl:1,n:0,flash:0,clean:1};
-Object.assign(S,{kind:'fis',kg:4400,eff:0,lvl:'first',heT:'tnt',heC:'bare',faS:'norm',gaT:'propane',stT:'nitrate',asM:'stone',asV:19,asA:45,roV:9,des:'plain'});
+Object.assign(S,{kind:'fis',kg:4400,eff:0,lvl:'first',heT:'tnt',heC:'bare',faS:'norm',gaT:'propane',stT:'nitrate',asM:'stone',voS:'col',line:0,pair:0,asV:19,asA:45,roV:9,des:'plain'});
 // how many times its own weight in TNT a whole bomb is worth, case and all. From bombs that were really built:
 // Little Boy (15 kt, 4.4 t), Mark 5 class of the 1950s, Ivy King (500 kt, 3.9 t); Ivy Mike (10.4 Mt, 74 t), Castle Bravo (15 Mt, 10.7 t), B41 (25 Mt, 4.8 t)
 const LEVEL={fis:{first:[3400,'Like the first bombs of 1945: huge, heavy and wasteful.'],fifties:[3e4,'Like the bombs of the 1950s.'],best:[128e3,'Like Ivy King, the strongest bomb ever to run on fission alone.']},
@@ -2823,12 +2879,19 @@ const SPREAD={tight:{k:.72,b:2.1,n:'Less time to spread: a harder blast from a s
 const GAS={propane:{n:'Propane',e:11,soot:.34,smoke:[.045,.042,.040,.9],T0:2.35,s:'The tank bursts, the liquid flashes to gas and a ball of flame rolls up into the sky.'},
  lng:{n:'Natural gas',e:12,soot:.16,smoke:[.24,.23,.22,.8],T0:2.5,s:'Burns brighter and cleaner than propane.'},
  petrol:{n:'Petrol',e:10.5,soot:.85,smoke:[.028,.026,.025,.95],T0:2.2,s:'Deep orange, and rolling black smoke.'},
+ rocket:{n:'Rocket fuel',e:2.4,soot:.30,smoke:[.16,.14,.125,.8],T0:3.5,th:.22,b:.12,s:'Kerosene with its own liquid oxygen. Far hotter and whiter than a fuel fire, with a real blast.'},
  hydrogen:{n:'Hydrogen',e:28.7,soot:.05,smoke:[.90,.90,.92,.95],T0:1.95,th:.10,s:'A pale flame with no soot. What is left is steam.'}};
 const STORE={nitrate:{n:'Ammonium nitrate',e:.2,smoke:[.46,.20,.115,.80],soot:.85,sp:.15,s:'Fertiliser in bulk. Red-brown smoke over a white dome of mist when the air is damp.'},
  ammo:{n:'Munitions',e:.45,smoke:[.15,.135,.12,.8],soot:.8,sp:.9,cook:1,s:'One big blast and then the rest, stack after stack, for ten seconds.'},
  works:{n:'Fireworks',e:.12,smoke:[.62,.61,.63,.85],soot:.7,sp:1,kind:1,s:'Not much of a blast. Everything else is stars.'},
  dust:{n:'Grain silo',e:.06,smoke:[.52,.42,.28,.8],soot:.6,sp:.25,T0:2.1,s:'Dust in the air burns all at once. Weak, but it fills the sky with yellow smoke.'}};
 const ROCK={ice:{n:'Ice',r:1000,c:[.78,.80,.83,.45]},stone:{n:'Stone',r:3300,c:[.36,.32,.28,.5]},iron:{n:'Iron',r:7800,c:[.22,.17,.14,.5]}};
+// li: how much lightning. s: what is known
+const VOLC={col:{n:'Ash column',st:1,li:.8,b:.02,smoke:[.135,.125,.118,.88],s:'Straight up. Hot ash drags in air, the air warms and lifts it, and a column climbs for kilometres until it spreads out like an umbrella.'},
+ side:{n:'Side blast',st:2,li:.5,b:.28,smoke:[.17,.16,.15,.88],s:'A flank gives way. For a minute ash and gas too heavy to rise race down one side of the mountain. Then the column goes up.'},
+ sea:{n:'Under the sea',st:3,li:1.6,b:.05,smoke:[.40,.40,.41,.7],s:'Magma meets the sea and the water flashes to steam. Far more violent than on land, whiter, and full of lightning.'}};
+// kg thrown out, how long it lasts, how fast it comes and how wide the opening has to be for that much heat
+function vent(){const M=S.kg,T=clamp(240*(M/1e9)**.15,60,1200),v=Math.min(60*(M/T)**.06,320),Q=.2*4.184e6*M/T;return{T,v,r0:Math.sqrt(Q/(3.5e5*.9)/(Math.PI*v)),st:VOLC[S.voS].st,li:VOLC[S.voS].li}}
 const sph=x=>Math.PI/6*x**3;
 // a body D metres wide, r kg/m3, v m/s, at an angle a to the ground. Where it breaks up, or that it reaches the ground (Collins and others 2005)
 function entry(D,r,v,a){const s=Math.sin(a),H=8000,r0=1.22,Cd=2,Y=10**(2.107+.0624*Math.sqrt(r)),E=.5*r*sph(D)*v*v/KT;let z=0;
@@ -2851,11 +2914,13 @@ const KIND={
  fae:{n:'Fuel-air',kg:10000,rng:[1,8],what:'fuel',s:'Fuel sprayed out as a mist, then lit. It burns the oxygen of the air, so it needs to carry none.',rate:()=>4,
   fx:()=>{const k=SPREAD[S.faS];return{chem:1,blast:k.b,th:.22,Rf:W=>1.5*ballKg(W)*k.k,T0:2.75,soot:.26,smoke:[.17,.15,.135,.8],grow:W=>.010*third(W)*k.k,pulse:W=>.02*third(W),glow:W=>.8*(W*1e6)**.25,dig:.2,flat:1.5+.35*k.k,sparks:.04,mk:CLEAN}}},
  gas:{n:'Gas tank',ground:1,kg:50000,rng:[2,8],what:'fuel in the tank',s:'A tank of fuel bursts in a fire. A giant ball of flame, but hardly any blast.',rate:()=>GAS[S.gaT].e,
-  fx:()=>{const g=GAS[S.gaT],m=S.kg;return{chem:1,slow:1,lift:1,blast:.07,th:g.th??.28,Rf:()=>2.9*Math.cbrt(m),T0:g.T0,soot:g.soot,smoke:g.smoke,grow:()=>.10*Math.cbrt(m),pulse:()=>.11*Math.cbrt(m),glow:()=>.40*Math.cbrt(m),sparks:.05,mk:CLEAN}}},
+  fx:()=>{const g=GAS[S.gaT],m=S.kg;return{chem:1,slow:1,lift:1,blast:g.b??.07,th:g.th??.28,Rf:()=>2.9*Math.cbrt(m),T0:g.T0,soot:g.soot,smoke:g.smoke,grow:()=>.10*Math.cbrt(m),pulse:()=>.11*Math.cbrt(m),glow:()=>.40*Math.cbrt(m),sparks:.05,mk:CLEAN}}},
  sto:{n:'Stockpile',ground:1,kg:500000,rng:[3,9],what:'stored goods',s:'A whole warehouse goes up at once. The worst accidents were like this.',rate:()=>STORE[S.stT].e,
   fx:()=>{const g=STORE[S.stT];return{chem:1,blast:2,th:.07,Rf:W=>ballKg(W)*(S.stT==='works'||S.stT==='dust'?1.5:1),T0:g.T0??2.7,soot:g.soot,smoke:g.smoke,grow:W=>.005*third(W)*(S.stT==='dust'?5:1),pulse:W=>.008*third(W),glow:W=>.6*(W*1e6)**.25,dig:S.stT==='dust'?.2:1.6,sparks:g.sp,sparkKind:g.kind||0,cook:g.cook,mk:CLEAN}}},
  ast:{n:'Asteroid',auto:1,kg:1.4e7,rng:[4,16],what:'rock',s:'No explosive at all. A rock from space hits so fast that its speed does everything.',rate:()=>V2T(S.asV*1000),
   fx:()=>{const r=ROCK[S.asM],a=S.asA*Math.PI/180,D=rockD(),e=S.en=entry(D,r.r,S.asV*1000,a),air=e.h>0;S.h=air?e.h:2;return{...(air?{chem:1,slow:1,Rf:(W,h)=>.5*fireballR(W,h),grow:W=>1.4*(W/1000)**.4,pulse:W=>.0417*W**.44,glow:W=>9*W**.22}:{}),blast:1,th:air?.14:.05,T0:air?4.3:S.W>2e6?3.1:5.0,smoke:r.c,soot:air?.30:.7,hole:()=>e.hole,sparks:air?.35:.8,mk:CLEAN,fall:fall(S.asV*1000,a,D,80,1)}}},
+ vol:{n:'Volcano',ground:1,kg:1e11,rng:[7,15],what:'ash and gas',s:'Not one bang but minutes of it: a hole in the ground that keeps blowing out hot ash.',rate:()=>.2,
+  fx:()=>{const g=VOLC[S.voS];return{chem:1,slow:1,free:1,vol:vent(),blast:g.b,th:0,T0:1.3,soot:1.2,smoke:g.smoke,hole:()=>0,pulse:()=>.1,grow:()=>60,glow:()=>25,mk:CLEAN}}},
  rod:{n:'Orbital rod',auto:1,kg:9000,rng:[2,8],what:'metal rod',s:'A heavy metal rod dropped from orbit. No explosive in it, only speed.',rate:()=>V2T(S.roV*1000),
   fx:()=>{S.h=S.W>300?2:-.8;return{chem:1,blast:1.3,th:.03,T0:3,smoke:[.40,.33,.25,.4],soot:.6,sparks:.8,mk:CLEAN,fall:fall(S.roV*1000,1.45,Math.cbrt(S.kg/1000)*.55,30,.35)}}}};
 // how wide a rock of the chosen weight is
@@ -2873,7 +2938,7 @@ function refit(f){const a=ballNow();f();const b=ballNow();if(S.cam==='orbit'&&!S
 const DESIGN={plain:{fu:0,jk:'lead'},boost:{fu:.12,jk:'lead'},full:{fu:.5,jk:'uranium'},clean:{fu:.97,jk:'lead'},neutron:{fu:.6,jk:'open'},salted:{fu:.6,jk:'cobalt'}};
 const DSAY={plain:'Fission and nothing else. Half a megaton is about as far as it goes.',boost:'A pinch of fusion fuel helps more of the core split before it flies apart.',full:'Three steps: fission, fusion, then the jacket splits too. Most of the fallout comes from that last step.',clean:'Nearly all fusion, with a jacket that adds nothing. The Tsar Bomba was built this way.',neutron:'Small, and it lets its neutrons out. Less blast, a much deadlier flash.',salted:'A jacket chosen to become radioactive. Nobody is known to have built one.'};
 const KGS={}; // each kind remembers the weight it was left at
-function setKind(v){KGS[S.kind]=S.kg;S.kind=v;S.m=null;S.eff=0;S.fleet=false;S.kg=KGS[v]??KIND[v].kg;kgU=bestU(S.kg);S.lvl=v==='hyd'?'fifties':'first';S.fu=0;S.jk='lead';
+function setKind(v){S.line=S.pair=0;KGS[S.kind]=S.kg;S.kind=v;S.m=null;S.eff=0;S.fleet=false;S.kg=KGS[v]??KIND[v].kg;kgU=bestU(S.kg);S.lvl=v==='hyd'?'fifties':'first';S.fu=0;S.jk='lead';
   if(isNuke())Object.assign(S,DESIGN[S.des=v==='fis'?'plain':'full']);S.hm=v==='he'?'surf':'air';derive();
   if(S.cam==='orbit')S.dist=clamp(ballNow()*13/1000+(S.h>0?S.h*.0012:0),.01,1e6)}
 function setDesign(d){S.eff=0;S.des=d;Object.assign(S,DESIGN[d])}
@@ -2881,9 +2946,16 @@ function setDesign(d){S.eff=0;S.des=d;Object.assign(S,DESIGN[d])}
 const incDir=q=>{const c=Math.cos(q.a);return[-c*.8,-Math.sin(q.a),-c*.6]};
 function incHead(q){const d=incDir(q),s=Math.max(q.t-S.t,0)*q.v,p=[q.x-d[0]*s,q.h-d[1]*s,q.z-d[2]*s];return{p,I:p[1]>1e5+q.size?0:6e6*q.size*q.size/(1+(q.size/600)**2)*(q.v/19000)**3*(q.lum/80)*sstep(1e5+q.size,q.h+4000+q.size*.5,p[1])}}
 /* ---------- which model stands there ---------- */
-const kindModel=()=>({fis:undefined,hyd:undefined,anti:22,he:S.h<-.5?undefined:S.h>12?15:S.kg>=2e4?14:16,fae:15,gas:S.kg>=2e5?17:18,sto:19,ast:20,rod:21})[S.kind];
+const kindModel=()=>({vol:16,fis:undefined,hyd:undefined,anti:22,he:S.h<-.5?undefined:S.h>12?15:S.kg>=2e4?14:16,fae:15,gas:S.kg>=2e5?17:18,sto:19,ast:20,rod:21})[S.kind];
 const modelS=k=>{const t=S.kg/1000;return({14:Math.cbrt(t*.36),15:Math.cbrt(Math.max(t/10,.01)),16:Math.cbrt(Math.max(t,.02)),17:Math.cbrt(t/2.1),18:Math.cbrt(t/50),19:Math.max(Math.cbrt(t/600),.45),20:rockD()/2,21:Math.cbrt(t/9)})[k]??1};
 PRE.push(
+ {n:'Hunga Tonga',yr:2022,kind:'vol',env:2,tod:17.2,rh:.8,wind:6,cam:'orbit',d:95,pt:.12,cloud:'heaps',kg:3e12,p:{voS:'sea'},s:'15 January. A volcano under the sea threw up the tallest cloud ever measured from an eruption, 58 km, and the most lightning: 2,600 flashes a minute. Here its climax is squeezed into a quarter of an hour.'},
+ {n:'Mount St. Helens',yr:1980,kind:'vol',env:4,tod:8.5,rh:.5,wind:8,wdir:0,cam:'orbit',d:30,pt:.10,kg:1.2e11,p:{voS:'side'},s:'Washington, 18 May. The north flank slid away and the mountain burst sideways. In all it gave off about 24 megatons, 7 of them as blast, and the ash passed 24 km in under 15 minutes.'},
+ {n:'Starfish Prime',yr:1962,kind:'hyd',W:1400,h:4e5,env:2,tod:22.6,rh:.7,wind:5,cam:'iss',d:300,fu:.5,jk:'uranium',m:12,kg:750,s:'Above Johnston Island, 9 July. 1.4 Mt set off 400 km up, where the space station flies now. No cloud and no bang: an artificial aurora, seen as far away as New Zealand. The view is from the space station, which was not there yet.'},
+ {n:'N1 moon rocket',yr:1969,kind:'gas',env:0,tod:23.3,rh:.35,wind:4,cam:'orbit',d:3.2,kg:2.3e6,p:{gaT:'rocket'},s:'Baikonur, 3 July. The Soviet moon rocket fell back on its pad with some 2,300 tonnes of fuel aboard. Estimates of the blast run from 250 tonnes of TNT to several kilotons. Most of the fuel never burned, here all of it does.'},
+ {n:'Tianjin',yr:2015,kind:'sto',W:.336,env:1,tod:23.5,rh:.7,wind:3,cam:'orbit',d:1.3,kg:8e5,p:{stT:'nitrate',pair:31},s:'12 August. A fire in a port warehouse, a first explosion, and half a minute later one far larger, from about 800 tonnes of ammonium nitrate. 173 people died. The city here is a generic one.'},
+ {n:'A string of comets',kind:'ast',num:6,spread:26e4,env:2,tod:15,rh:.6,wind:6,cam:'orbit',d:2600,pt:.35,kg:rockKg(1500,'ice'),p:{asM:'ice',asV:30,asA:55,line:5},s:'A comet torn into a chain, as Shoemaker-Levy 9 was before it hit Jupiter in 1994. Six pieces, each 1.5 km wide, one after the other.'},
+ {n:'A supervolcano',when:'640,000 years ago',yr:-64e4,kind:'vol',env:4,tod:15,rh:.45,wind:8,cam:'orbit',d:420,pt:.16,kg:2.5e15,p:{voS:'col'},s:'Yellowstone. About 1,000 cubic kilometres of rock came out, about a thousand times as much as Mount St. Helens. Really it took days or more. Here it is minutes.'},
  {n:'Halifax',yr:1917,kind:'he',W:2.9,h:2,env:1,tod:9.1,rh:.75,wind:4,cam:'orbit',d:2.2,cloud:'heaps',kg:29e5,p:{heT:'tnt',heC:'steel'},s:'Nova Scotia, 6 December. A French ship full of explosives burned in the harbour and went up with the force of 2.9 kt, the largest explosion people had made until then. The city here is a generic one.'},
  {n:'Sailor Hat',yr:1965,kind:'he',W:.45,h:2,env:2,tod:10,rh:.75,wind:6,cam:'orbit',d:1.5,cloud:'heaps',kg:454e3,p:{heT:'tnt',heC:'bare'},s:'Kahoolawe, Hawaii. 500 short tons of TNT blocks stacked in a dome beside the sea, to try out warships without an atomic bomb. It went off on the shore. Here it stands at sea.'},
  {n:'Minor Scale',yr:1985,kind:'he',W:3.87,h:2,env:0,tod:12.3,rh:.2,wind:4,cam:'orbit',d:2.8,kg:4304e3,p:{heT:'blast',heC:'bare'},s:'New Mexico, 27 June. 4,744 short tons of blasting agent, equal to about 4 kt of TNT: the largest planned conventional explosion. It stood in for an 8 kt nuclear blast.'},
@@ -3200,7 +3272,7 @@ const LEN={km:1e3,kilo:1e3,cm:.01,mi:1609.344,m:1,ft:.3048,feet:.3048,foot:.3048
 const WIND8=['E','SE','S','SW','W','NW','N','NE'];
 const SL={
  kg:{g:()=>S.kg,w:v=>setKg(v),m:LOG,s:two,f:()=>{const v=S.kg/UNIT[kgU][1];return v<1e-3||v>=1e8?v.toExponential(4).replace(/\.?0+e/,'e'):ex(v,9)},p:t=>{const[v,u]=split(t);if(/^(lb|pound)/.test(u)){const k=v*.45359237;kgU=bestU(k);return k}const i=u?UNIT.findIndex(x=>x[2].test(u)):-1;if(i>=0)kgU=i;mine=true;return v*UNIT[kgU][1]},lo:1e-9,hi:1e60},
- h:{g:()=>S.h,w:v=>{S.h=v;S.hm=S.m=null},m:{to:h2s,of:s2h},s:v=>Math.abs(v)<20?1:two(v),f:()=>S.h<-.05?fL(-S.h)+(S.env===2?' deep':' down'):fL(S.h),p:t=>{const v=len(()=>S.h)(t);return/deep|down|under|buried|below/.test(t.toLowerCase())?-Math.abs(v):v},lo:-3000,hi:3e5},
+ h:{g:()=>S.h,w:v=>{S.h=v;S.hm=S.m=null},m:{to:h2s,of:s2h},s:v=>Math.abs(v)<20?1:two(v),f:()=>S.h<-.05?fL(-S.h)+(S.env===2?' deep':' down'):fL(S.h),p:t=>{const v=len(()=>S.h)(t);return/deep|down|under|buried|below/.test(t.toLowerCase())?-Math.abs(v):v},lo:-3000,hi:1e6},
  asV:{w:v=>refit(()=>{S.eff=0;S.asV=v}),s:1,f:()=>ex(S.asV)+' km/s',lo:.5,hi:1000},asA:{w:v=>refit(()=>S.asA=v),s:1,f:()=>ex(S.asA)+'°',lo:1,hi:90},roV:{w:v=>refit(()=>{S.eff=0;S.roV=v}),s:.1,f:()=>ex(S.roV)+' km/s',lo:.1,hi:1000},
  fu:{w:v=>refit(()=>{S.eff=0;S.des='own';S.fu=v}),s:.01,f:()=>ex(S.fu*100,4)+'%',p:pct,lo:0,hi:.99},num:{s:1,whole:1,f:()=>S.num+'',lo:1,hi:6},spread:{m:LOG,s:two,f:()=>fL(S.spread),p:len(()=>S.spread),lo:10,hi:1e6},
  tod:{s:1/12,fine:1/60,f:()=>fT(S.tod),p:t=>{const q=t.toLowerCase().match(/(\d+(?:\.\d+)?)(?:[:h.](\d\d))?\s*([ap])?/);if(!q)return NaN;let v=+q[1]+(q[2]?+q[2]/60:0);if(q[3])v=v%12+(q[3]==='p'?12:0);return v},lo:0,hi:24},
@@ -3270,7 +3342,7 @@ function showKind(){derive();document.querySelectorAll('[data-p]').forEach(e=>e.
   const g=p=>{const r=rangeFor(D.T,p/14.7);return D.T[1]<p/14.7||r<=Math.abs(S.h)*1.0005||D.type===2?none:'out to '+fD(Math.sqrt(r*r-S.h*S.h))},q=2.78e6*S.W*D.thK/8,qr=Math.sqrt(Math.max(q-S.h*S.h,0));
   t('#r-f',fD(2*D.Rf)+' wide');t('#r-5',g(5));t('#r-1',g(.4));t('#r-b',D.type>1||qr<D.Rf?'only inside the fire':'out to '+fD(Math.min(18000*(1+(D.h+D.Rf)/1500)*Math.log1p(qr/(18000*(1+(D.h+D.Rf)/1500))),Math.max(horizon(D.h+D.Rf),D.Rf))));t('#r-c',D.crater>.5?fD(2*D.crater)+' wide':none);
   const L=LEVEL[S.kind];if(L)t('#lvl-n',S.eff?`As the real one was: each kilo gave ${fN(+S.eff.toPrecision(2))} kg of TNT.`:S.des==='neutron'?'Made to be weak: all that matters is the radiation.':L[S.lvl][1]);document.querySelectorAll('[data-k=lvl]').forEach(b=>b.disabled=S.des==='neutron');
-  for(const i of['#des-n','#des-n2'])t(i,DSAY[S.des]||'Your own mix.');t('#heT-n',HE[S.heT].s);t('#heC-n',CASE[S.heC][1]);t('#faS-n',SPREAD[S.faS].n);t('#gaT-n',GAS[S.gaT].s);t('#stT-n',STORE[S.stT].s);
+  for(const i of['#des-n','#des-n2'])t(i,DSAY[S.des]||'Your own mix.');t('#heT-n',HE[S.heT].s);t('#heC-n',CASE[S.heC][1]);t('#faS-n',SPREAD[S.faS].n);t('#gaT-n',GAS[S.gaT].s);t('#stT-n',STORE[S.stT].s);t('#voS-n',VOLC[S.voS].s);$('#see').hidden=S.kind==='vol';
   if(S.kind==='ast')t('#as-n',S.en.h>0?`Too weak to hold together: it bursts ${fD(S.en.h)} up.`:'It reaches the ground.')}
 function sync(){showKind();for(const k in SL)show1(k);
   document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',String(S[b.dataset.k])===b.dataset.v&&!(b.dataset.k==='lvl'&&S.eff)));
@@ -3282,7 +3354,7 @@ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.datase
   if(k==='lvl'){refit(()=>{S.eff=0;S.lvl=v});S.m=null;sync();return}
   if(k==='kind'){if(S.dets.length||S.queue.length)reset();setKind(v);curPre=-1;sync();return}
   if(k==='des'){refit(()=>setDesign(v));S.m=null;sync();return}
-  if(/^(he|fa|ga|st|as)[TCSM]$/.test(k)){S.m=null;refit(()=>{S.eff=0;S[k]=v});sync();return}
+  if(/^(he|fa|ga|st|as|vo)[TCSM]$/.test(k)){S.m=null;refit(()=>{S.eff=0;S[k]=v});sync();return}
   if(k==='cam'){setCam(v);sync();return}
   S[k]=v;if(k==='q'){save();reset();dyn=1}if(k==='env'){if(!S.placed)[S.lat,S.lon]=HOME[v];S.placed=S.placed&&true;reset();last.sun=null}if(b.dataset.v==='true')b.setAttribute('aria-pressed',S[k]);sync()});
 // burst heights as people think of them. Airburst is the height that spreads 5 psi furthest
@@ -3295,11 +3367,11 @@ function calc(){const c=Math.cbrt(effW()),b=bestHob(+S.psi),h=Math.min(b.h*c,4e4
 let curPre=0;
 $('#pre').innerHTML=[['Nuclear tests, in order',PRE.filter(p=>p.yr&&!p.kind)],['Other real explosions',PRE.filter(p=>p.yr&&p.kind).sort((a,b)=>a.yr-b.yr)],['Made up',PRE.filter(p=>!p.yr)]].map(([n,l])=>`<h3>${n}</h3>`+l.map(p=>`<button data-i="${PRE.indexOf(p)}">${p.n}<span>${p.when||(p.yr?p.yr+(p.W?', ':''):p.num?p.num+' × ':'')}${p.W?fW(p.W):p.yr?'':{gas:'gas tank',sto:'warehouse',fae:'fuel-air',rod:'space rod',anti:'antimatter'}[p.kind]}</span></button>${p.s?`<p class="note" hidden>${p.s}</p>`:''}`).join('')).join('');
 // the bomb view: stand next to it, let time run by powers of ten, then fall back to the wide shot
-function seeBomb(on=!S.bomb){if(on){if(S.dets.length||S.queue.length)$('#rst').click();setCam('orbit');S.bomb=true;S.speed='auto';cam.bl=0;cam.bz=cam.gbz=1;const k=bombKind();cam.yaw=cam.gyaw=k===4||k===6?.45:k===5?.5:.75;cam.pitch=cam.gpitch=[.02,.05,.05,-.12,.10,.10,.10,.05,-.05,.10,.10,.14,-.08,.05,.10,.05,.22,.04,.10,.16,.10,.05,.12][k];show(null)}else setCam('orbit');sync()}
+function seeBomb(on=!S.bomb){if(on&&S.kind==='vol')return;if(on){if(S.dets.length||S.queue.length)$('#rst').click();setCam('orbit');S.bomb=true;S.speed='auto';cam.bl=0;cam.bz=cam.gbz=1;const k=bombKind();cam.yaw=cam.gyaw=k===4||k===6?.45:k===5?.5:.75;cam.pitch=cam.gpitch=[.02,.05,.05,-.12,.10,.10,.10,.05,-.05,.10,.10,.14,-.08,.05,.10,.05,.22,.04,.10,.16,.10,.05,.12][k];show(null)}else setCam('orbit');sync()}
 $('#bomb').onclick=$('#bomb2').onclick=()=>seeBomb();$('#see').onclick=()=>seeBomb(true);
 const fClk=t=>!t?'0 s':t<1e-6?(t*1e9).toFixed(0)+' ns':t<1e-3?(t*1e6).toFixed(t<1e-4?1:0)+' µs':t<.1?(t*1e3).toFixed(1)+' ms':t<60?t.toFixed(t<10?2:1)+' s':fClock(t);
 $('#pre').onclick=e=>{const b=e.target.closest('button');if(b)preset(+b.dataset.i)};
-function preset(i){const p=PRE[i];{const q=SPOT[p.n]||HOME[p.env];S.lat=q[0];S.lon=q[1];S.placed=!!SPOT[p.n];EARTH.hand=false}Object.assign(S,{W:p.W??1,h:p.h??2,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin',wdir:p.wdir??37,m:p.m??null,fleet:!!p.fleet,hm:null,kind:p.kind||(p.fu?'hyd':'fis'),eff:p.W&&p.kg?p.W*1e6/p.kg:0,lvl:'fifties'},p.p);S.des=Object.keys(DESIGN).find(k=>isNuke()&&DESIGN[k].fu===S.fu&&DESIGN[k].jk===S.jk)||'own';S.kg=p.kg??p.W*1e6/KIND[S.kind].rate();kgU=bestU(S.kg);derive();S.bomb=false;const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:S.h>0?S.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;Object.assign(FOV,{orbit:46,ground:68,fly:60});curPre=i;reset();sync();
+function preset(i){const p=PRE[i];{const q=SPOT[p.n]||HOME[p.env];S.lat=q[0];S.lon=q[1];S.placed=!!SPOT[p.n];EARTH.hand=false}Object.assign(S,{W:p.W??1,h:p.h??2,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin',wdir:p.wdir??37,m:p.m??null,fleet:!!p.fleet,hm:null,line:0,pair:0,kind:p.kind||(p.fu?'hyd':'fis'),eff:p.W&&p.kg?p.W*1e6/p.kg:0,lvl:'fifties'},p.p);S.des=Object.keys(DESIGN).find(k=>isNuke()&&DESIGN[k].fu===S.fu&&DESIGN[k].jk===S.jk)||'own';S.kg=p.kg??p.W*1e6/KIND[S.kind].rate();kgU=bestU(S.kg);derive();S.bomb=false;const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:S.h>0?S.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;cam.iss=0;if(p.cam==='iss')cam.aim=true;Object.assign(FOV,{orbit:46,ground:68,fly:60,iss:52});curPre=i;reset();sync();
   // keep the light falling on each scene from the side it was composed for
   if(p.cam==='orbit'){const a=(p.tod-12)/12*Math.PI*.9+.9,s=sunState(),n=Math.atan2(s.d[0],s.d[2]),o=s.night?2.2:a;cam.yaw=cam.gyaw=.6+n-o}}
 // one drawer at a time, beside the rail. Setting up is over once it goes off, so those drawers get out of the way

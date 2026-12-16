@@ -62,6 +62,7 @@ const R_TER=/*wgsl*/`
 fn meshC()->vec2f{return select(vec2f(0.),floor(U.cam.xz/16.)*16.,U.obs3.w>.5&&dot(U.cam.xz,U.cam.xz)>1.6e8&&U.cam.y<6e3);}
 fn ridg(p0:vec2f)->f32{var p=p0;var a=.5;var s=0.;var w=1.;for(var i=0;i<6;i++){let n=1.-abs(vn2(p)*2.-1.);s+=a*n*n*w;w=sat(n*n*1.6);a*=.5;p=mat2x2f(1.6,1.2,-1.2,1.6)*p+17.3;}return s;}
 fn fb(p0:vec2f)->f32{var p=p0;var a=.5;var s=0.;for(var i=0;i<4;i++){s+=a*vn2(p);a*=.5;p=mat2x2f(1.6,1.2,-1.2,1.6)*p+9.1;}return s;}
+fn vo_h(r:f32)->f32{let k=max(1.-r/U.vo.y,0.);return U.vo.x*(pow(k,1.7)-.16*exp(-r*r/(U.vo.y*U.vo.y*.0025)));}
 fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
  if(t==2.){let q=p-vec2f(2600.,-1800.);let a=atan2(q.y,q.x);let rr=length(q);let R=9500.*(.8+.35*vn2(vec2f(cos(a),sin(a))*1.7+4.));
   let w=700.*(.35+1.1*vn2(vec2f(cos(a),sin(a))*9.));let e=(rr-R)/w;
@@ -69,6 +70,7 @@ fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
  else{let R0=select(26000.,34000.,t==1.)*U.sim2.z;let m=smoothstep(R0,R0*2.2,r*(.8+.45*vn2(p/21000.+3.)));
   let A=U.be0.w;
   h=(m*A*ridg(p/17000.+5.)*1.25+m*120.*fb(p/2600.))*smoothstep(7e5,2.5e5,r);h+=smoothstep(1500.,9000.,r)*(1.-m)*select(22.,0.,t==1.)*(fb(p/1800.)-.5);}
+ if(U.vo.x>0.){let c=vo_h(r);h=select(h+c,max(h,c),t==2.);}
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.c.x<=0.){continue;}let q=length(p-D.p.xz)/D.c.x;
   let w=1.+.12*(vn2(normalize(p-D.p.xz+.01)*5.+D.c.w)-.5);let x=q/w;
   let Z=select(D.c.x,2000.*pow(D.c.x/2000.,.3),D.c.x>2000.); // the biggest holes are wide and shallow: their walls cannot hold
@@ -282,6 +284,7 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
  let nd=relief(p/19.,vec2f(.013),.29,lod(4.,px))+nn*1.4;let pr=vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8);let l5=lod(50.,px);let nd2=(relief(p/211.,vec2f(.013),.71,l5)*.6+relief(pr/83.,vec2f(.013),.22,l5)*.35+relief(pr/641.,vec2f(.013),.4,l5)*.7)*(.35+1.1*a0.z)*select(1.,2.4,ty==4.);
  if(ty!=2.){n=normalize(n+vec3f(nd+nd2,0.,nd-nd2)*.45);}
 
+ if(U.vo.x>0.){let k=smoothstep(U.vo.y,U.vo.y*.45,length(p)+U.vo.y*.25*(a1.x-.5));alb=mix(alb,mix(vec3f(.085,.078,.072),vec3f(.12,.085,.065),a2.z)*(.6+.8*a3.x),k);}
  if(length(p)>U.be1.w*.8){gDet=mix(1.,clamp(dot(alb,vec3f(.3,.55,.15))/select(select(select(.31,.155,ty==1.),.80,ty==3.),mix(.07,.11,smoothstep(1.,14.,px)),ty==4.),.55,1.7),step(.1,abs(ty-2.))*smoothstep(2.6e5,9e4,length(p))*smoothstep(5e4,1.5e4,U.cam.y));}
  // blast marks
  var wet=0.;var ring=vec3f(0);var mdp=0.;
@@ -525,7 +528,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=
   if(D.b.w>0.){let dv=p-D.p.xyz;let dd=length(dv)/R;
    if(dd<.97&&p.y>0.){let s=p/(R*.55+400.);let n=textureSampleLevel(nz,smpR,s,0.).z;let n3=textureSampleLevel(nz,smpR,s.zxy*3.1+.3,0.).x;let s1=vn2(vec2f(p.y/170.,7.3+D.c.w))*.55+vn2(vec2f(p.y/610.,1.7))*.45;let hy=(.85+.15*sin(p.y/(260.+.06*R)+n*9.))*mix(2.6*smoothstep(.50,.80,s1+.22*(n-.5)+.10*(n3-.5)),1.,smoothstep(.60,.90,U.env.y));
     let sh=smoothstep(.97,.92,dd)*smoothstep(.45,.80,dd);let dn=D.b.w*sh*sat((n-.50)*3.4+(n3-.5)*1.3+.20)*hy*.6*exp(-max(p.y-2500.,0.)/2600.)*abs(U.m1.y)/R;r.d+=dn;r.v+=dn*.8;r.alb+=dn*vec3f(.98);}}
-  if(D.p.y>45e3){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.93)/.05;let k=exp(-kx*kx)*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
+  if(D.p.y>45e3&&D.p.y<1.5e5){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.93)/.05;let k=exp(-kx*kx)*step(45e3,p.y)*exp(-D.p.w*.02);r.e+=vec3f(1.,.10,.08)*k*.004*exp(-D.p.w*.03)*(.5+.9*vn3(normalize(p-D.p.xyz)*5.))/R*U.m0.x;}
   // where the shock of a huge bomb runs up into the thin air it makes the air itself shine: green near 100 km, red above
   if(D.a.x>2e5&&D.p.y<45e3&&p.y>52e3){let dd=distance(p,D.p.xyz)/max(R,1.);let kx=(dd-.91)/.050;let hi=smoothstep(52e3,105e3,p.y)*exp(-max(p.y-210e3,0.)/60e3);
    let e0=normalize(p-D.p.xyz);let n0=vn3(e0*vec3f(17.,4.,17.)+vec3f(0.,D.p.w*.01,0.))*.6+vn3(e0*vec3f(46.,9.,46.))*.4;let n=smoothstep(.22,.80,n0);let cg=mix(vec3f(.16,1.,.42),vec3f(1.,.055,.07),smoothstep(84e3,122e3,p.y));
@@ -581,6 +584,9 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  let te=min(max(d1,x1),sd);var t=min(d0,x0);if(ft<te&&ft<1e8){t=min(t,ft);}
  let mu=dot(d,U.sunD.xyz);let ph=vec3f(phase(mu,1.),phase(mu,.5),phase(mu,.25));
  let ign=fract(52.9829189*fract(dot(vec2f(id.xy),vec2f(.06711056,.00583715)))+U.pcam.w*.61803399);
+ // lightning in the ash: three places at a time, each a few flickers long
+ var lg:array<vec4f,3>;if(U.vo.z>0.){for(var k=0;k<3;k++){let tk=U.cam.w*2.1+f32(k)*.41;let b=floor(tk)*7.3+f32(k)*31.;let f=fract(tk);let a=h11(b)*6.283;let w=max(U.cap.w,U.det[0].a.y*1.5);
+  lg[k]=vec4f(U.cap.x+cos(a)*w*sqrt(h11(b+1.)),max(U.cap.z,U.vo.x+w)*(.25+.7*h11(b+2.)),U.cap.y+sin(a)*w*sqrt(h11(b+1.)),U.vo.z*step(h11(b+3.),.62)*(exp(-f*16.)+.8*exp(-abs(f-.22)*40.)+.5*exp(-abs(f-.37)*50.)));}}
  let K=U.m0.w/L;var first=true;let steps=i32(U.m0.z);let fb=U.amb.w;
  var cf=0;var ls=0.;let lh=1.;
  for(var i=0;i<steps;i++){
@@ -644,6 +650,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
    if(U.env.x==1.||U.env.x==4.){for(var k=0;k<i32(U.sim.w);k++){let D=U.det[k];if(D.b.y<1.5&&D.p.w>2.){
      Li+=alb*vec3f(1.,.34,.09)*.013*smoothstep(2.,20.,D.p.w)*smoothstep(1500.,400.,D.p.w)*smoothstep(D.d.z*1.3,D.d.z*.2,length(p.xz-D.p.xz))*exp(-max(p.y,0.)/(D.d.z*.35));}}}
    if(U.cl2.x>1.5&&p.y<U.cl.y+U.cl.z&&p.y>U.cl.y){Li+=alb*U.amb.xyz*.35;}
+   if(U.vo.z>0.){let w=max(U.cap.w,U.det[0].a.y*1.5)*.16;for(var k=0;k<3;k++){let x=distance(p,lg[k].xyz)/w;Li+=alb*vec3f(.60,.68,1.)*lg[k].w*9.*exp(-x*.7)/(.12+x*x);}}
    Li+=em;
    let w=T*(1.-tr);C+=w*Li;md+=w*t;mw+=w;mv+=w*vg;T*=tr;
   }

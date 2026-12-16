@@ -58,6 +58,33 @@ fn nn(p:vec3f)->f32{return textureSampleLevel(nz,smpR,p,0.).x;}
  for(var i=0;i<n;i++){let p=o+d*(t0+h*(f32(i)+ig));let r=length(p);let u=p/max(r,.01);let w=nn(u*.9+r*.25)*.5+nn(u.zxy*2.1+r*.4)*.3+nn(p*3.7)*.2;let k=smoothstep(1.,.15,r+(w-.5)*1.1);if(k<.003){continue;}
   let a=1.-exp(-k*den*h*3.*(.2+2.*w));let Te=(1.15+2.9*pow(k,.8))*(.45+.55*hot)*(.65+.6*w);C+=T*a*(bb(Te)*min(emis(Te),260.)+vec3f(.10,.085,.07)/PI*U.sunT.w*.25*(1.-hot));T*=1.-a;if(T<.02){break;}}
  return vec4f(C,1.-T);}`;
+/* a burst above the air. There is nothing to make a fireball or a shock of, so the bomb's own gas flies out until the Earth's magnetic field stops it, and its particles run along the field
+   lines into the air at both ends. Oxygen and nitrogen light up where they arrive: green near 100 km, red higher up. After Starfish Prime, 1962 */
+W_R.aur=W_R.fs+/*wgsl*/`
+@group(0) @binding(2) var dep:texture_depth_multisampled_2d;
+@group(0) @binding(3) var nz:texture_3d<f32>;
+@group(0) @binding(4) var smpR:sampler;
+fn ec(v:vec3f)->vec3f{return U.pe[0].xyz*v.x+U.pe[1].xyz*v.y+U.pe[2].xyz*v.z;}
+// shell of the field and longitude, both relative to the burst
+fn fl(X:vec3f)->vec3f{let q=ec(X);let r=length(q);let s=q.z/r;let c2=max(1.-s*s,1e-3);var f=atan2(q.y,q.x)-U.au.y;f-=6.2831853*round(f/6.2831853);return vec3f(r/(RE*c2)-U.au.x,f,s);}
+fn sheet(X:vec3f,w:f32)->f32{let a=fl(X);let k=exp(-a.x*a.x/(w*w))*exp(-a.y*a.y/.020);if(k<.002){return 0.;}
+ let n=textureSampleLevel(nz,smpR,vec3f(a.y*5.5,a.x*1.6,.3+U.au.z*.0009),0.).x*.6+textureSampleLevel(nz,smpR,vec3f(a.y*17.,a.x*2.6,.7),0.).x*.4;return k*(.18+2.2*smoothstep(.42,.72,n));}
+@fragment fn fs(@builtin(position) f:vec4f)->@location(0) vec4f{
+ let nd=vec2f(f.x/U.res.x*2.-1.,1.-f.y/U.res.y*2.);let rd=U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y;let rl=length(rd);let dl=rd/rl;let d=g2e(dl);let z=textureLoad(dep,vec2i(f.xy),0);let sd=select(1e12,U.cf.w/max(z,1e-12)*rl,z>1e-9);
+ let O=U.ce.xyz+vec3f(0.,RE,0.);let t=U.au.z;let D=U.det[0];let B=D.p.xyz+vec3f(0.,RE,0.);var C=vec3f(0);let on=1.-exp(-t*5.);
+ // the glowing layers, each crossed once or twice by the look
+ for(var k=0;k<5;k++){let h=array<f32,5>(1.02e5,1.25e5,1.9e5,2.7e5,3.7e5)[k];let s=sph(h,dl);if(s.y<=0.){continue;}let th=array<f32,5>(1.,.45,.5,.5,.35)[k];
+  let col=array<vec3f,5>(vec3f(.16,1.,.40),vec3f(.35,.9,.45),vec3f(1.,.22,.16),vec3f(1.,.07,.09),vec3f(.75,.04,.14))[k];
+  for(var j=0;j<2;j++){let x=select(s.x,s.y,j==1);if(x<=0.||x>sd){continue;}let X=O+d*x;let sl=min(1./max(abs(dot(d,normalize(X))),.06),9.);
+   var e=sheet(X,.045+.012*f32(k))*exp(-t/select(620.,260.,k<2))*.060;
+   if(k<2){let b=B-X;let l=length(b);e+=exp(-t*.9)*.55*pow(4e5/max(l,2e5),2.)*sat(dot(normalize(X),b/l)*1.2+.25);} // the first second: the whole sky under it turns green
+   C+=col*e*sl*th*on*U.au.w;}}
+ // the bomb's own gas, squeezed into a long bubble by the field
+ let m=ec(vec3f(0.,1.,0.));let zv=vec3f(U.pe[0].z,U.pe[1].z,U.pe[2].z);let up=normalize(B);let bd=normalize(3.*dot(zv,up)*up-zv);let R0=9.5e5*(1.-exp(-t*2.6));let o=O-B;let bb0=dot(o,d);let q=bb0*bb0-dot(o,o)+R0*R0*2.2;
+ if(q>0.){let s=sqrt(q);let t0=max(-bb0-s,0.);let t1=min(-bb0+s,sd);if(t1>t0){let n=26;let ds=(t1-t0)/f32(n);let ig=fract(52.98*fract(dot(f.xy,vec2f(.0671,.00584)))+U.pcam.w*.618);for(var i=0;i<n;i++){let X=o+d*(t0+ds*(f32(i)+ig));let al=dot(X,bd);let pr=length(X-bd*al);
+   let w=textureSampleLevel(nz,smpR,vec3f(dot(X,up),al*.16,dot(X,cross(bd,up)))/9e5+.2,0.).x;let e=exp(-pr*pr/(R0*R0*.032))*exp(-al*al/(R0*R0*.75))*(.15+1.9*smoothstep(.38,.70,w));
+   let c=mix(vec3f(.85,.92,1.),vec3f(.80,.22,.42),sat(t/25.));C+=c*e*ds/4e5*(.9*exp(-t/9.)+.10*exp(-t/150.))*U.au.w;}}}
+ return vec4f(min(C,vec3f(300.)),0.);}`;
 // makes the smaller copies of a picture, and packs four grey ones into one
 const W_MIP=/*wgsl*/`@group(0) @binding(0) var a:texture_2d<f32>;@group(0) @binding(1) var s:sampler;
 struct V{@builtin(position) q:vec4f,@location(0) u:vec2f};

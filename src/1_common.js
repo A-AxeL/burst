@@ -24,7 +24,9 @@ struct Uni{
  ce:vec4f,cq:vec4f,pe:array<vec4f,3>,sunT:vec4f,sl:vec4f,be0:vec4f,be1:vec4f, // be0.w: how high the hills are here, be1.w: where the real map takes over
  gx:vec4f,gy:vec4f,
  // gy.zw: half width of the stem, its dust. gz: the old cloud: eddy mixing sideways and up, width of its box in heights before this step and after it
- gz:vec4f
+ gz:vec4f,
+ // vo: a volcano: height and half width of the mountain, how much lightning, speed of the vent. au: a burst in space: which shell of the magnetic field it is on, its longitude, seconds since, strength
+ vo:vec4f,au:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
@@ -184,7 +186,16 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  for(var i=0;i<nD;i++){
   let D=U.det[i];let t=D.p.w;if(t<0.){continue;}
   let rv=p-D.p.xyz;let rr=length(rv.xz);let Rf=D.a.y;
-  if(D.b.y<1.5){
+  if(D.g.y<0.){ // an eruption: a vent that keeps going. Ash, hot gas and steam shoot out, and whether they rise or fall back is up to the fluid
+   let st=-D.g.y;let r0=D.a.y;let on=smoothstep(0.,5.,t)*smoothstep(D.c.z,D.c.z*.8,t);let an=normalize(rv.xz+.01);let y0=U.vo.x;
+   if(on>0.){let pul=.70+.6*vn2(vec2f(t*.21,D.c.w));let rim=r0*(.80+.40*vn3(vec3f(an*2.3,t*.13+D.c.w)));let side=select(0.,smoothstep(75.,55.,t),st>1.5&&st<2.5);
+    var m=on*smoothstep(1.1,.75,rr/rim)*smoothstep(y0-1.5*h,y0-.5*h,p.y)*smoothstep(y0+max(3.5*h,r0*.9),y0+max(1.5*h,r0*.4),p.y);
+    let hot=select(1.15,.75,st>2.5);let jit=vec3f(vn3(p/r0*3.+t*.2),vn3(p/r0*3.+9.+t*.2),vn3(p/r0*3.+17.-t*.2))-.5;
+    if(m>0.&&side<1.){v=mix(v,(vec3f(an.x*.18,1.,an.y*.18)+jit*.6)*U.vo.w*pul,m*.9*(1.-side));s.x=max(s.x,m*.78*(1.-side));}
+    // a flank gives way: for a minute it all goes one way, too heavy to rise, and runs along the ground
+    if(side>0.){let f=vec2f(.8,.6);let q=rv.xz-f*r0*1.6;m=on*side*smoothstep(1.5,.9,length(q)/r0)*smoothstep(y0*.8+r0*1.2,y0*.5+r0*.5,p.y);v=mix(v,vec3f(f.x,.10,f.y)*U.vo.w*1.1+jit*U.vo.w*.5,m*.9);s.x=mix(s.x,-.10,m*.9);}
+    s.y=max(s.y,m*1.7);s.w=max(s.w,m*hot*(.7+.6*vn3(p/r0*4.+t*.3)));qx=max(qx,m*select(25.,130.,st>2.5));}
+  }else if(D.b.y<1.5){
    if(t<D.c.z+dt){
     let dir=normalize(rv+vec3f(.001));
     let n=vn3(dir*3.+D.c.w)*.35+vn3(dir*7.+D.c.w*2.)*.35+vn3(dir*15.+D.c.w*3.)*.30;
@@ -376,7 +387,7 @@ fn at(u:vec3f)->A{if(any(u<vec3f(0))||any(u>vec3f(1))){return A(vec4f(0),0.);}re
  // grains: the coarse ones went first, what is left sinks ever more slowly
  S.y+=(up.s.y-me.s.y)*min(dt*min(.3,450./max(U.lt.z,1.))/h,.9);
  // water. The air outside is not equally damp everywhere
- let px=(g.xz-.5)*L*sp;let damp=1.+.9*(vn3(vec3f(px/7300.,y/1100.).xzy+U.det[0].c.w)*.6+vn3(vec3f(px/2300.,y/500.).xzy)*.4-.5);let qa=qair(y)*damp;
+ let px=(g.xz-.5)*L*sp;let damp=1.+.9*(vn3(vec3f(px/7300.,y/1100.).xzy+U.det[0].c.w)*.6+vn3(vec3f(px/2300.,y/500.).xzy)*.4-.5);let qa=min(qair(y)*damp,.93*qsat(airT(y),airP(y)));
  let W=wet(S.x,max(q+qa,0.),max(S.z,0.),y);S.x=W.x*exp(-dt/900.);q=W.y-qa;S.z=W.z-min(dt*1.2e-3*max(W.z-1.,0.),W.z);
  let ck=U.det[0].e.y;S.w=S.w/pow(1.+3.*ck*dt*S.w*S.w*S.w,1./3.)*exp(-dt*ck*.35);
  textureStore(ov,id,vec4f(0.,0.,0.,q));textureStore(os,id,max(S,vec4f(-1.,0.,0.,0.)));}`;

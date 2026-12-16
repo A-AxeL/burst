@@ -33,6 +33,10 @@ async function loadEarth(){
 const mapAt=(m,la,lo)=>{const x=(lo+180)/360*2048-.5,y=clamp((90-la)/180*1024-.5,0,1022.99),i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,v=(a,b)=>m[(b*2048+((a%2048)+2048)%2048)*4];return mix(mix(v(i,j),v(i+1,j),f),mix(v(i,j+1),v(i+1,j+1),f),g)};
 // how high the hills on the horizon are: as high as the real ones within a hundred kilometres
 const HILL={};function hillA(){if(!EARTH.ok||S.env===2)return[2300,1300,0,2900,900][S.env];const k=S.lat+','+S.lon;if(HILL.k===k)return HILL.v;let a=1e9,b=0;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const h=(mapAt(EARTH.h,S.lat+i*.3,S.lon+j*.3/Math.max(Math.cos(S.lat*RAD),.2))/255)**2*8500;a=Math.min(a,h);b=Math.max(b,h)}HILL.k=k;return HILL.v=clamp((b-a)*1.25,60,4500)}
+/* volcanoes: the mountain stands there before it goes off */
+const volc=()=>S.kind!=='vol'?[0,1]:S.voS==='sea'?[170,2600]:[1900,8800];
+// a burst in space: the shell of the magnetic field it lies on. Field lines stay on one shell, r = L cos^2(latitude)
+const aur=()=>{const D=S.dets[0];if(!D||D.h<1.5e5)return[0,0,0,0];return[(RE+D.h)/RE/Math.cos(S.lat*RAD)**2,S.lon*RAD,D.t,Math.min(D.W/1400,30)**.5]};
 /* places */
 const CITY=__CITIES__.split(';').map(l=>{const a=l.split(',');return{n:a[0],la:+a[1],lo:+a[2],p:+a[3]}});
 const arc=(a,b,c,d)=>{const u=axes(a,b).u,v=axes(c,d).u;return RE*Math.acos(clamp(V.dot(u,v),-1,1))};
@@ -42,7 +46,7 @@ function landAt(la,lo){const[c,m]=nearCity(la,lo);if(m<2e4+9e3*Math.sqrt(c.p))re
 // where scenes and hand-picked ground stand when nobody has chosen a spot on the globe
 const HOME=[[37.1,-116.05],[41.6,-93.6],[11.66,162.2],[73.4,-41],[60.886,101.894]];
 const SPOT={Trinity:[33.677,-106.475],'Little Boy':[34.395,132.454],'Fat Man':[32.774,129.863],'Crossroads Baker':[11.59,165.51],'RDS-1':[50.44,77.81],'Ivy Mike':[11.67,162.19],'Ivy King':[11.56,162.35],'Upshot-Knothole Grable':[36.80,-115.92],'Castle Bravo':[11.697,165.27],'Castle Romeo':[11.69,165.26],'Plumbbob Hood':[37.15,-116.04],'Hardtack Teak':[16.73,-169.53],'Tsar Bomba':[73.85,54.5],'Storax Sedan':[37.177,-116.046],'Davy Crockett':[37.12,-116.30],
-  Halifax:[44.67,-63.60],'Sailor Hat':[20.50,-156.68],'Minor Scale':[33.63,-106.48],Beirut:[33.901,35.519],'Meteor Crater':[35.027,-111.022],Tunguska:[60.886,101.894],Chelyabinsk:[54.8,61.1],'End of the dinosaurs':[21.3,-89.5]};
+  Halifax:[44.67,-63.60],'Sailor Hat':[20.50,-156.68],'Minor Scale':[33.63,-106.48],Beirut:[33.901,35.519],'Meteor Crater':[35.027,-111.022],Tunguska:[60.886,101.894],Chelyabinsk:[54.8,61.1],'The end of the dinosaurs':[21.3,-89.5],'Hunga Tonga':[-20.54,-175.39],'Mount St. Helens':[46.2,-122.19],'Starfish Prime':[16.7,-169.5],'N1 moon rocket':[45.99,63.56],Tianjin:[39.04,117.74],'A string of comets':[12,-35],'A supervolcano':[44.43,-110.67]};
 const fLL=(la,lo)=>Math.abs(la).toFixed(1)+'° '+(la<0?'S':'N')+', '+Math.abs(lo).toFixed(1)+'° '+(lo<0?'W':'E');
 const placeName=()=>{const[c,m]=nearCity(S.lat,S.lon);return m<9e4?c.n:['Desert','City','Ocean','Ice and snow','Forest and fields'][S.env]};
 // moves ground zero. The sun stays where it is, so a spot on the dark side is dark
