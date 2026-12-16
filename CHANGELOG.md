@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2 - 2026-12-15
+- The upper air glows over the biggest bombs: a shell of green near 100 km and red above it, spreading with the shock and fading over several minutes.
+- The gigaton cloud flattens into one broad pancake instead of a dome on a ring, and cools as it ages.
+- Kiloton clouds rise about as high as the real ones did: near 9 km for Trinity and 10 km for Little Boy, up from about 5 and 7.
+- Ribs on heaped clouds, rings on the Baker dome and streaks in the blast mist are gone. Rays start at a random offset that covers a whole step, and come back in with short steps when they touch a cloud.
+- The city costs the processor far less: about 1 to 2.5 ms a frame instead of 6.
+
 ## 0.9.1 - 2026-12-15
 - The stem stays joined to the cap: a draught follows the cloud up and leans with the wind. Trinity no longer comes apart.
 - Caps no longer grow a second cloud out of the top. The middle of a cap cannot outrun the ring around it, and the heat of condensation follows the climb of the whole cloud.
