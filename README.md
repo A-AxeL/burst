@@ -26,6 +26,6 @@ Explosion sandbox: nuclear, hydrogen, antimatter, conventional, fuel-air, gas ta
 
 1. Bump `VERSION`: +0.0.1 for a small change, +0.1.0 for a big one.
 2. Add an entry to `CHANGELOG.md`.
-3. Build, commit, tag `vX.Y.Z`.
+3. Run `test/*.js`, build, commit, tag `vX.Y.Z`.
 
 To go back to an old version: `git checkout vX.Y.Z`.

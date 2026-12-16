@@ -391,7 +391,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
   let e=q-id-.5-(h-.5)*.6;let ca=cos(w);let sa=sin(w);let f=vec2f(e.x*ca+e.y*sa,(e.y*ca-e.x*sa)/max(abs(cos(w*1.7)),.22));let on=step(.30+.55*l*l+.25*i.t.z,h12(id*3.1+7.));
   let px=i.t.w*U.cr.w*2./U.res.x*c/i.r;let near=smoothstep(.20,.10,length(f*vec2f(.62,1.1)))*on;a=mix(near,.17*(1.-.6*l*l)*on,smoothstep(.25,.9,px))*step(l,.98);sh=.6+.8*h.y;}
  // clouds and dust in front of it hide it
- let uv=i.q.xy/U.res.xy*U.res.zw;let vi=vec2i(uv);let tr=textureLoad(vo,vi,0).w;let m=textureLoad(vd,vi,0).x*100.;a*=mix(1.,tr,smoothstep(.85,1.1,i.t.w/max(m,1.)));
+ let uv=i.q.xy/U.res.xy*U.res.zw;let vi=vec2i(uv);let tr=textureLoad(vo,vi,0).w;let m=textureLoad(vd,vi,0).x*DSC();a*=mix(1.,tr,smoothstep(.85,1.1,i.t.w/max(m,1.)));
  a*=i.c.w;let v=i.p-U.cam.xyz;let d=v/i.t.w;return vec4f(aerial(i.c.xyz*sh,d,i.t.w,i.p.y)*a,a);}`;
 /* ---------- the target fleet of 1946: old warships at anchor in rings round the bomb ---------- */
 W_N.ship=R_SKY+R_FIRE+R_SHK+R_SHAD+/*wgsl*/`
@@ -452,7 +452,7 @@ const NP=12u;
  let n=textureSampleLevel(nz,smpR,vec3f(i.u*.20+s,i.t.z*.5+s),0.).x*.58+textureSampleLevel(nz,smpR,vec3f(i.u.yx*.63-s,i.t.z*.9),0.).x*.42;
  var a=sat((1.-l-(.60-n)*1.35)*2.4)*sat(gap/(i.t.y*.5)+.05);
  let sd=vec3f(dot(U.sunD.xyz,normalize(U.cr.xyz)),dot(U.sunD.xyz,normalize(U.cu.xyz)),.35);let sh=.40+.85*sat(.5+.5*dot(normalize(vec3f(i.u,.7)),sd))*(.45+.95*n);
- let uv=i.q.xy/U.res.xy*U.res.zw;let vi=vec2i(uv);let tr=textureLoad(vo,vi,0).w;let m=textureLoad(vd,vi,0).x*100.;a*=mix(1.,tr,smoothstep(.85,1.1,i.t.w/max(m,1.)));
+ let uv=i.q.xy/U.res.xy*U.res.zw;let vi=vec2i(uv);let tr=textureLoad(vo,vi,0).w;let m=textureLoad(vd,vi,0).x*DSC();a*=mix(1.,tr,smoothstep(.85,1.1,i.t.w/max(m,1.)));
  a*=i.c.w;let d=(i.p-U.cam.xyz)/i.t.w;return vec4f(aerial(i.c.xyz*sh+i.e*(.4+1.2*n),d,i.t.w,i.p.y)*a,a);}`;
 /* ---------- rubble where buildings came down ---------- */
 W_N.rub=R_SKY+R_FIRE+R_SHK+R_SHAD+R_BLAST+/*wgsl*/`

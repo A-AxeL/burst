@@ -18,7 +18,8 @@ function makeup(W=S.W,X=S.fx){if(X?.mk)return X.mk;const j=JACKET[S.jk],base=W/(
 /* ---------- fallout ----------
    Parcels are drawn from the simulated cloud itself, each a grain size with its share of the radioactivity. They ride the wind at
    their height, sink at the speed of a real grain that size, are washed out by rain, and land on the ground grids */
-const FN=4500,FG=256,FE=[16e3,128e3,1024e3],LATE=600; // parcels, cells across a grid, half widths in metres, when the fluid hands over
+const FN=4500,FG=256,FE=[16e3,128e3,1024e3]; // parcels, cells across a grid, half widths in metres
+let LATE=600; // seconds until the fluid hands over: ten minutes, longer for the giants
 const R1=5200;                                        // R/h one hour after the burst from 1 kt of fission spread over 1 km2
 const SHEL={out:['Outside',1],car:['Car',1.5],house:['House',3],base:['Basement',20],bunk:['Shelter',1000]};
 const FO={n:0,batch:0,t:0,sun:0,dose:0,prompt:0,rate:0,arr:0,flux:0,ash:0,rain:0,black:0,dirty:false,up:0,
@@ -80,7 +81,7 @@ function foStep(dt){
   if(!FO.mk||FO.nd!==S.dets.length){FO.nd=S.dets.length;const ds=S.dets.filter(D=>D.t<=S.t-S.ep+1);FO.mk=ds[ds.length-1].mk;FO.ep[0].hl=FO.mk.hl;FO.fk=FO.sk=FO.tot=0;FO.low=ds.every(D=>D.type>1);for(const D of ds){const e=escape(D);FO.fk+=D.mk.fk*e;FO.sk+=D.mk.sk*e;FO.tot+=D.W*(D.type>1?.6:Math.max(D.couple,.02))}}
   // soil near ground zero made radioactive by the neutrons themselves
   for(const D of S.dets)if(!D.act&&D.t>20){D.act=1;if(D.mk.flash&&D.h<1500&&D.type<2&&S.env!==2){const A0=10*D.mk.flash*Math.min(D.W/15,8)**.5*Math.exp(-Math.max(D.h-550,0)/220),sv=[FO.fk,FO.sk,FO.tot];FO.fk=A0*2*Math.PI*.2/R1;FO.sk=0;FO.tot=0;land(D.x,D.z,450,1);[FO.fk,FO.sk,FO.tot]=sv}}
-  const bt=[120,300,540];if(FO.batch<3&&eT()>=bt[FO.batch]){foBatch(FO.batch++)}
+  const bt=[.2,.5,.9].map(x=>x*LATE);if(FO.batch<3&&eT()>=bt[FO.batch]){foBatch(FO.batch++)}
   // the flash of neutrons and gamma rays
   const p=last.c?.p||[0,0,0],pf=S.cam==='ground'?SHEL[S.shel][1]:1;
   for(const D of S.dets){if(D.type>1&&D.h<-3||D.t-dt>25)continue;const r=Math.max(Math.hypot(p[0]-D.x,p[1]-D.h,p[2]-D.z),50),a=Math.max(D.h,0)>2e4?0:1,P=5.2e9*D.W*D.mk.flash/(r*r)*Math.exp(-r/(300*(1+.035*Math.cbrt(D.W))))*a,e=x=>Math.exp(-Math.max(x,0)/1.6);FO.prompt+=P*(e(D.t-dt)-e(D.t))/Math.max(pf*.6,1)}

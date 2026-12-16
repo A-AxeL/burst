@@ -31,7 +31,7 @@ fn fireAt(p:vec3f,n:vec3f,wrap:f32)->vec3f{var s=vec3f(0);
 `;
 const R_SHK=/*wgsl*/`
 @group(0) @binding(12) var<storage,read> shk:array<vec2f>;
-fn shkAt(i:i32,d:f32)->vec2f{let x=clamp(log(max(d,10.)/10.)/11.9*63.,0.,62.99);let k=i32(x);return mix(shk[i*64+k],shk[i*64+k+1],x-f32(k));}
+fn shkAt(i:i32,d:f32)->vec2f{let x=clamp(log(max(d,10.)/10.)/17.3*63.,0.,62.99);let k=i32(x);return mix(shk[i*64+k],shk[i*64+k+1],x-f32(k));}
 `;
 const R_SHAD=/*wgsl*/`
 @group(0) @binding(13) var ltT:texture_3d<f32>;
@@ -63,7 +63,8 @@ fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
   h=(m*A*ridg(p/17000.+5.)*1.25+m*120.*fb(p/2600.))*smoothstep(7e5,2.5e5,r);h+=smoothstep(1500.,9000.,r)*(1.-m)*select(22.,0.,t==1.)*(fb(p/1800.)-.5);}
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.c.x<=0.){continue;}let q=length(p-D.p.xz)/D.c.x;
   let w=1.+.12*(vn2(normalize(p-D.p.xz+.01)*5.+D.c.w)-.5);let x=q/w;
-  h+=D.c.x*(.0+.07*smoothstep(1.,1.12,x)*exp(-(x-1.)*3.2)-select(0.,.36*(1.-x*x*.85),x<1.08)*smoothstep(1.08,.9,x))*smoothstep(0.,max(D.c.z,.4),D.p.w);}
+  let Z=select(D.c.x,2000.*pow(D.c.x/2000.,.3),D.c.x>2000.); // the biggest holes are wide and shallow: their walls cannot hold
+  h+=Z*(.0+.07*smoothstep(1.,1.12,x)*exp(-(x-1.)*3.2)-select(0.,.36*(1.-x*x*.85),x<1.08)*smoothstep(1.08,.9,x))*smoothstep(0.,max(D.c.z,.4),D.p.w);}
  return h;}
 `;
 const W_R={};
@@ -147,7 +148,7 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
 @fragment fn fs(i:V)->@location(0) vec4f{
  let v=i.p-U.cam.xyz;let dist=length(v);let d=v/dist;let p=i.p.xz;let ty=U.env.x;
  let px=dist*U.cr.w*2./U.res.x/pow(max(abs(d.y),.02),.72);var n=normalize(i.n);
- let a0=mix(nt(p/9000.,.13),nt(vec2f(p.x*.6+p.y*.8,-p.x*.8+p.y*.6)/23700.,.43),.5);let a1=mix(nt(p/1400.,.37),nt(vec2f(p.x*.83-p.y*.56,p.x*.56+p.y*.83)/2310.,.61),.5);let a2=ntl(p/170.,.71,vec2f(p.x*.28+p.y*.96,-p.x*.96+p.y*.28)/287.,.17,lod(40.,px));let a3=ntl(p/19.,.29,vec2f(p.x*.73+p.y*.68,-p.x*.68+p.y*.73)/47.,.53,lod(7.,px));
+ let a0=ntl(p/9000.,.13,vec2f(p.x*.6+p.y*.8,-p.x*.8+p.y*.6)/23700.,.43,lod(2400.,px));let a1=ntl(p/1400.,.37,vec2f(p.x*.83-p.y*.56,p.x*.56+p.y*.83)/2310.,.61,lod(400.,px));let a2=ntl(p/170.,.71,vec2f(p.x*.28+p.y*.96,-p.x*.96+p.y*.28)/287.,.17,lod(40.,px));let a3=ntl(p/19.,.29,vec2f(p.x*.73+p.y*.68,-p.x*.68+p.y*.73)/47.,.53,lod(7.,px));
  var bu=0.;var alb=vec3f(.3);var plan=0.;var rough=1.;var em=vec3f(0);let slope=1.-n.y;
  if(ty==0.){alb=mix(vec3f(.52,.40,.28),vec3f(.40,.29,.20),sat(a0.z*1.6-.3));alb*=.78+.3*a1.x+.22*(a2.z-.5)+.25*(a3.z-.5);
   let veg=smoothstep(.30,.62,a0.x*.5+a1.z*.5+.10*(a2.x-.5))*(.25+.75*smoothstep(500.,2600.,length(p)+700.*(a1.x-.5)));let wash=smoothstep(.06,.0,abs(a1.z-.5+.25*(a2.z-.5)));
@@ -476,7 +477,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  let z=textureLoad(dep,vec2i((vec2f(id.xy)+.5)/U.res.zw*U.res.xy),0);let sd=select(1e9,U.cf.w/max(z,1e-12)*rl,z>1e-9);
  let ro=U.cam.xyz;let L=U.dom.w*U.sim.z;let h=U.dom.w;
  var T=1.;var C=vec3f(0);var md=0.;var mw=0.;var mv=vec3f(0);var vg=vec3f(0);
- if(U.sim.w<.5&&U.cl2.x<.5){textureStore(o,id.xy,vec4f(0,0,0,1));textureStore(od,id.xy,vec4f(999.,min(sd,6e6)/100.,0,0));return;}
+ if(U.sim.w<.5&&U.cl2.x<.5){textureStore(o,id.xy,vec4f(0,0,0,1));textureStore(od,id.xy,vec4f(999.,min(sd,6e4*DSC())/DSC(),0,0));return;}
  let iv=1./(d+vec3f(1e-7));let late=U.lt.x>.5;let a=(select(U.dom.xyz,U.rb0.xyz,late)-ro)*iv;let b=(select(U.dom.xyz+L,U.rb1.xyz,late)-ro)*iv;
  var d0=max(max(min(a.x,b.x),min(a.y,b.y)),max(min(a.z,b.z),0.));var d1=min(min(max(a.x,b.x),max(a.y,b.y)),max(a.z,b.z));if(d1<=d0||U.sim.w<.5||(late&&U.lt.z<.003)){d0=1e9;d1=-1.;}
  var xi:array<vec3f,20>;var xn=0;var x0=1e9;var x1=-1.;var ft=1e9;var fe=vec3f(0);var fa=0.;
@@ -572,10 +573,10 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
   ls=select(0.,st,cl1&&dn<.0005);t+=st;
  }
  if(fa>0.&&ft<te){C+=T*fe*fa;md+=T*fa*ft;mw+=T*fa;T*=1.-fa;}
- let m=select(min(te,1e6),md/max(mw,1e-5),mw>.002);
+ let m=select(min(te,1e4*DSC()),md/max(mw,1e-5),mw>.002);
  if(T<.999){let y=ro.y+d.y*m;let X=extT(m,ro.y,y);let hd=normalize(vec3f(d.x,max(d.y,.012)+.01,d.z));let hA=smoothstep(3e3,16e3,U.cam.y);C=C*X+mix(airL(hd)*(1.-X),skyL(d)*exp(-max(y,0.)/7000.),hA)*(1.-T);}
  textureStore(o,id.xy,vec4f(min(C,vec3f(3e4)),T));var sm=vec2f(0);if(mw>.002){let P=ro+d*m;let q0=U.pvp*vec4f(P,1);let q1=U.pvp*vec4f(P-mv/mw*U.sim.x,1);if(q0.w>0.&&q1.w>0.){sm=clamp((q1.xy/q1.w-q0.xy/q0.w)*vec2f(.5,-.5),vec2f(-.1),vec2f(.1));}}
- textureStore(od,id.xy,vec4f(min(m,6e6)/100.,min(sd,6e6)/100.,sm));}`;
+ textureStore(od,id.xy,vec4f(min(m,6e4*DSC())/DSC(),min(sd,6e4*DSC())/DSC(),sm));}`;
 W_R.taa=/*wgsl*/`
 @group(0) @binding(1) var cur:texture_2d<f32>;
 @group(0) @binding(2) var dp:texture_2d<f32>;
@@ -610,11 +611,11 @@ struct UP{v:vec4f,m:f32};
 // depth aware upsample of the clouds and dust for a surface at distance sd
 fn ups(uv:vec2f,sd:f32)->UP{let vp=uv*U.res.zw-.5;let bi=vec2i(floor(vp));let f=fract(vp);var a=vec4f(0);var w=0.;var md=0.;let S=vec2i(U.res.zw)-1;
  for(var k=0;k<16;k++){let o=vec2i(k&3,k>>2)-1;let j=clamp(bi+o,vec2i(0),S);let l=max(1.-abs(vec2f(o)-f)*.72,vec2f(0));let g=textureLoad(dp,j,0);
-  let s=min(sd,6e6)/100.;let rd2=abs(g.y-s)/(min(g.y,s)+.004);let ww=(l.x*l.x*l.y*l.y+.00002)/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}
+  let s=min(sd,6e4*DSC())/DSC();let rd2=abs(g.y-s)/(min(g.y,s)+.004);let ww=(l.x*l.x*l.y*l.y+.00002)/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}
  // a gap between leaves can have nothing but leaves around it: look further out for haze that reaches as far as this does
  if(w<.012){for(var k=0;k<32;k++){let an=f32(k)*2.39996;let o=vec2i(round(vec2f(cos(an),sin(an))*(2.+.42*f32(k))));let j=clamp(bi+o,vec2i(0),S);let g=textureLoad(dp,j,0);
-  let s=min(sd,6e6)/100.;let rd2=abs(g.y-s)/(min(g.y,s)+.004);let ww=.06/(1.+.15*f32(k))/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}}
- return UP(a/w,md/w*100.);}
+  let s=min(sd,6e4*DSC())/DSC();let rd2=abs(g.y-s)/(min(g.y,s)+.004);let ww=.06/(1.+.15*f32(k))/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}}
+ return UP(a/w,md/w*DSC());}
 fn air(d:vec3f,m:f32,lp:vec3f,r:f32)->f32{let v=lp-U.cam.xyz;let b=dot(v,d);let h=sqrt(max(dot(v,v)-b*b,0.)+r*r);return (atan((m-b)/h)+atan(b/h))/h;}
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{
  var uv=q.xy/U.res.xy;let nd=vec2f(uv.x*2.-1.,1.-uv.y*2.);let rd=U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y;let rl=length(rd);let d=rd/rl;

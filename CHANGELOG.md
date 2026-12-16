@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 - 2026-12-15
+- Every explosion starts from its weight. Pick what it is, type or drag how heavy it is, choose the options, and the panel works out the TNT from there and shows the sum.
+- How many times stronger than TNT each kind is comes from real ones: for atomic and hydrogen bombs you choose how good the design is, from the first ones to the best ever built.
+- No upper limit. The slider stretches, x10 can be pressed for ever, any weight can be typed. Blast, fireball, crater, cloud, camera and clock all scale far past a gigaton.
+- The panel is rewritten in plain words, the answer stays in view, and weights and explosions are compared with things people know. Rarely needed settings moved under More settings.
+- The real nuclear tests carry the weight of the real bomb. New scene: the end of the dinosaurs.
+- Rocks wider than 250 m are drawn as a mountain of rock with a glowing front. The widest craters are shallow, as real ones are.
+- Far-off ground no longer shows a fine moire pattern.
+
 ## 0.10.0 - 2026-12-15
 - Build panel: nine kinds of explosion, each with its own settings. Fission, hydrogen, antimatter, conventional, fuel-air, gas tank, stockpile, asteroid and orbital rod.
 - The panel shows what the current choice does: energy, fireball, how far houses collapse, windows break and people burn, and the crater.

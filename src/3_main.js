@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mi
 const V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]}};
 
 /* ---------- blast physics ---------- */
-const C0=340,KT=4.184e12,TX=11.9; // TX: the blast tables run from 10 m to 10 m times e to this, about 1500 km
+const C0=340,KT=4.184e12,TX=17.3; // TX: the blast tables run from 10 m to 10 m times e to this, further than the moon
 const pAmb=y=>101325*Math.exp(-y/7600);
 const overP=z=>z<1.0877?6.7/z**3+1:.975/z+1.455/z**2+5.85/z**3;       // Brode, z in m/kg^(1/3), result / ambient
 // what the ground adds. The wave bounces off it, catches up with itself and merges into one steep front (the Mach stem), which is why an
@@ -13,7 +13,7 @@ const mach=(h,x)=>{const r=h/Math.max(x,1);return(1+0.932*r/(r+.12)+0.714*Math.e
 const HOBT={};function bestHob(psi){if(HOBT[psi])return HOBT[psi];const s=Math.cbrt(.875e6),P=(h,x)=>overP(Math.hypot(h,x)/s)*14.7*mach(h,x),at=h=>{let x=4000;while(x>4&&P(h,x)<psi)x-=4;return x};let b=[0,0];for(let h=0;h<1500;h+=10){const x=at(h);if(x>b[1])b=[h,x]}return HOBT[psi]={h:b[0],x:b[1],s:at(0)}}
 // a fireball wider than the thick part of the air is not held in: the part above the weather bursts out into space and takes its share of the
 // blast with it. Nothing this size was ever tested, so this is an estimate. 1 = all of it stays
-const held=(W,h)=>h<2e4?1/(1+.9*W/1e6):1;
+const held=(W,h)=>h<2e4?(1+2.6*W/1e6)**-.5:1;
 // how far away the curve of the earth still lets light from a height y be seen. The maps are flat, real places are not
 const horizon=y=>3570*Math.sqrt(Math.max(y,1));
 // the shaking, as an earthquake magnitude. Buried shots couple best, airbursts hardly at all
@@ -27,15 +27,19 @@ function shockTable(W,hob){
 const tabAt=(T,d,c)=>{const x=clamp(Math.log(Math.max(d,10)/10)/TX*63,0,62.99),i=x|0;return mix(T[i*2+c],T[i*2+2+c],x-i)};
 const frontR=(T,t)=>{if(t<=T[0])return 10*Math.max(t/T[0],0)**.4;let i=0;while(i<62&&T[i*2+2]<t)i++;return 10*Math.exp(TX*(i+clamp((t-T[i*2])/(T[i*2+2]-T[i*2]),0,1))/63)};
 const rangeFor=(T,p)=>{let i=0;while(i<62&&T[i*2+3]>p)i++;const a=T[i*2+1],b=T[i*2+3];return 10*Math.exp(TX*(i+clamp((a-p)/(a-b+1e-9),0,1))/63)};
-function fireballR(W,h){const E=.45*W*KT*(h>45e3?.12:1),P=pAmb(Math.max(h,0));let r=Math.cbrt(3*E/(4*Math.PI*3.5*P*.95));r=Math.min(r,17000);return r;}
+function fireballR(W,h){const E=.45*W*KT*(h>45e3?.12:1),P=pAmb(Math.max(h,0));let r=Math.cbrt(3*E/(4*Math.PI*3.5*P*.95));return h>2e4?Math.min(r,17000*Math.max(W/1e6,1)**.27):vast(r);}
+// past the depth of the air a ball of fire has nothing to push against but itself, so from there on it grows more slowly. No limit
+const vast=r=>r>17000?17000*(r/17000)**.8:r;
+// times that go with the size of the ball rather than with the energy, for the very largest
+const slowT=R=>Math.sqrt(Math.max(R/13450,1));
 // how long a cloud stays hot enough to glow. Big ones last longer, but not in step with their yield
 const coolOf=W=>.15/(6.5*Math.min(Math.max(W,.005),100)**.4*Math.max(W/100,1)**.22);
 // X: what sets this explosion apart from a nuclear one, see 3a_kinds.js. Empty means nuclear
 function makeDet(W,x,z,h,X=S.fx||{}){
-  const chem=!!X.chem;let Rf=X.Rf?X.Rf(W,h):fireballR(W,h),type=0,couple=0;
+  const chem=!!X.chem;let Rf=X.Rf?vast(X.Rf(W,h)):fireballR(W,h),type=0,couple=0;
   if(h<-.5)type=S.env===2?2:3;else{couple=X.lift?0:clamp(1-h/(Rf*.9),0,1);if(couple>0)type=1;Rf*=1+.22*couple;}
   const T=shockTable(W*(X.blast??1),h),D={W,x,z,h,Rf,type,couple,T,X,chem,t:0,seed:Math.random()*50,heard:false,thK:(X.th??.35)/.35,T0:X.T0??5.2,soot:X.soot??.45,smoke:X.smoke||[0,0,0,0],flat:X.flat||1,sp:X.sparks||0,sm:X.sparkKind||0};
-  D.tmax=X.pulse?X.pulse(W):.0417*W**.44;D.Pmax=X.pulse?(X.th??.35)*W*KT/(2.64*D.tmax):3.18*W**.56*KT*D.thK;D.ts=X.grow?X.grow(W):5*(W/1000)**.4;D.cool=X.glow?.63/X.glow(W):coolOf(W);
+  D.tmax=X.pulse?X.pulse(W):.0417*W**.44;D.Pmax=X.pulse?(X.th??.35)*W*KT/(2.64*D.tmax):3.18*W**.56*KT*D.thK;D.ts=Math.min(X.grow?X.grow(W):5*(W/1000)**.4,79*slowT(Rf));{const m=18.2*slowT(Rf);if(D.tmax>m){D.Pmax*=D.tmax/m;D.tmax=m}}D.cool=X.glow?.63/X.glow(W):coolOf(W);
   const g=d=>d>Math.abs(h)?Math.sqrt(d*d-h*h):0;
   D.Rd=h<20000?g(rangeFor(T,.27)):0;D.Rfire=h<30000?g(Math.min(530*Math.sqrt(W*D.thK),.72*horizon(h+Rf))):0;
   const land=S.env!==2;
@@ -50,21 +54,21 @@ function makeDet(W,x,z,h,X=S.fx||{}){
 const ENV=['Desert','City','Ocean','Snow','Forest'];
 // real tests first, in order. m: which model stands at ground zero. Yields, heights and settings from public records
 const PRE=[
- {n:'Trinity',yr:1945,W:24.8,h:30,env:0,tod:5.9,rh:.5,wind:4,wdir:315,cam:'orbit',d:2.6,m:0,s:'New Mexico, 16 July. The first nuclear explosion, on a 30 m steel tower. A 2021 reanalysis raised its yield from 21 to 24.8 kt.'},
- {n:'Little Boy',yr:1945,W:15,h:580,env:1,tod:8.25,rh:.65,wind:2,cam:'orbit',d:3.6,m:1,s:'Dropped on Hiroshima, 6 August. The city here is a generic one, not Hiroshima.'},
- {n:'Fat Man',yr:1945,W:21,h:503,env:1,tod:11,rh:.6,wind:3,cam:'orbit',d:3.8,m:2,cloud:'heaps',s:'Dropped on Nagasaki, 9 August, the last nuclear weapon used in war. The city here is a generic one.'},
- {n:'Crossroads Baker',yr:1946,W:23,h:-27,env:2,tod:8.6,rh:.85,wind:4,cam:'orbit',d:4.6,pt:.36,cloud:'heaps',fleet:1,m:10,s:'Bikini, 25 July. Hung 27 m below a landing ship in the middle of a fleet of old warships, it threw up a hollow column of water through a dome of mist.'},
- {n:'RDS-1',yr:1949,W:22,h:30,env:0,tod:7,rh:.45,wind:6,wdir:20,cam:'orbit',d:2.6,m:0,cloud:'heaps',s:'Semipalatinsk, 29 August. The first Soviet bomb, also on a 30 m tower.'},
- {n:'Ivy Mike',yr:1952,W:10400,h:3,env:2,tod:7.25,rh:.8,wind:7,cam:'orbit',d:24,fu:.3,jk:'uranium',m:4,s:'Enewetak, 1 November. The first full-size hydrogen bomb, the size of a building. It erased the island of Elugelab.'},
- {n:'Ivy King',yr:1952,W:500,h:450,env:2,tod:11.5,rh:.75,wind:6,cam:'orbit',d:9,m:2,s:'Enewetak, 16 November. Dropped from a B-36. The biggest bomb ever to run on fission alone.'},
- {n:'Upshot-Knothole Grable',yr:1953,W:15,h:160,env:0,tod:8.5,rh:.25,wind:5,cam:'orbit',d:2.4,m:7,s:'Nevada, 25 May. Fired as a shell from a 280 mm cannon.'},
- {n:'Castle Bravo',yr:1954,W:15000,h:2,env:2,tod:6.75,rh:.8,wind:9,wdir:0,cam:'orbit',d:26,fu:.5,jk:'uranium',m:6,s:'Bikini, 1 March. Meant to be about 6 Mt, it gave 15. Its fallout drifted east over inhabited islands and a fishing boat.'},
- {n:'Castle Romeo',yr:1954,W:11000,h:4,env:2,tod:6.5,rh:.8,wind:7,cam:'orbit',d:24,fu:.57,jk:'uranium',m:5,s:'Bikini, 27 March. The first test on a barge. The source of some of the best-known mushroom cloud photographs.'},
- {n:'Plumbbob Hood',yr:1957,W:74,h:457,env:0,tod:5.2,rh:.3,wind:4,cam:'orbit',d:4.6,m:8,s:'Nevada, 5 July. Hung from a balloon at 457 m. The largest blast in the air over the mainland United States.'},
- {n:'Hardtack Teak',yr:1958,W:3800,h:76800,env:2,tod:23.8,rh:.6,wind:5,cam:'ground',d:80,fu:.5,jk:'uranium',m:12,s:'Johnston Island, 1 August. Carried up by a Redstone rocket to 77 km.'},
- {n:'Tsar Bomba',yr:1961,W:50000,h:4000,env:3,tod:11.5,rh:.5,wind:8,cam:'orbit',d:42,fu:.97,m:3,cloud:'heaps',s:'Novaya Zemlya, 30 October. The largest ever. Its uranium jacket was swapped for lead, which halved the yield and kept it clean.'},
- {n:'Storax Sedan',yr:1962,W:104,h:-194,env:0,tod:10,rh:.2,wind:5,cam:'orbit',d:2.6,fu:.7,m:11,s:'Nevada, 6 July. Buried 194 m down to see if bombs could dig. It left a crater nearly 400 m wide.'},
- {n:'Davy Crockett',yr:1962,W:.018,h:9,env:0,tod:10,rh:.25,wind:3,cam:'orbit',d:.4,m:9,s:'Little Feller I, Nevada, 17 July. An 18-ton warhead fired by soldiers from a tripod. The last US test in the open air in Nevada.'},
+ {n:'Trinity',kg:4700,yr:1945,W:24.8,h:30,env:0,tod:5.9,rh:.5,wind:4,wdir:315,cam:'orbit',d:2.6,m:0,s:'New Mexico, 16 July. The first nuclear explosion, on a 30 m steel tower. A 2021 reanalysis raised its yield from 21 to 24.8 kt.'},
+ {n:'Little Boy',kg:4400,yr:1945,W:15,h:580,env:1,tod:8.25,rh:.65,wind:2,cam:'orbit',d:3.6,m:1,s:'Dropped on Hiroshima, 6 August. The city here is a generic one, not Hiroshima.'},
+ {n:'Fat Man',kg:4700,yr:1945,W:21,h:503,env:1,tod:11,rh:.6,wind:3,cam:'orbit',d:3.8,m:2,cloud:'heaps',s:'Dropped on Nagasaki, 9 August, the last nuclear weapon used in war. The city here is a generic one.'},
+ {n:'Crossroads Baker',kg:4700,yr:1946,W:23,h:-27,env:2,tod:8.6,rh:.85,wind:4,cam:'orbit',d:4.6,pt:.36,cloud:'heaps',fleet:1,m:10,s:'Bikini, 25 July. Hung 27 m below a landing ship in the middle of a fleet of old warships, it threw up a hollow column of water through a dome of mist.'},
+ {n:'RDS-1',kg:4600,yr:1949,W:22,h:30,env:0,tod:7,rh:.45,wind:6,wdir:20,cam:'orbit',d:2.6,m:0,cloud:'heaps',s:'Semipalatinsk, 29 August. The first Soviet bomb, also on a 30 m tower.'},
+ {n:'Ivy Mike',kg:74000,yr:1952,W:10400,h:3,env:2,tod:7.25,rh:.8,wind:7,cam:'orbit',d:24,fu:.3,jk:'uranium',m:4,s:'Enewetak, 1 November. The first full-size hydrogen bomb, the size of a building. It erased the island of Elugelab.'},
+ {n:'Ivy King',kg:3900,yr:1952,W:500,h:450,env:2,tod:11.5,rh:.75,wind:6,cam:'orbit',d:9,m:2,s:'Enewetak, 16 November. Dropped from a B-36. The biggest bomb ever to run on fission alone.'},
+ {n:'Upshot-Knothole Grable',kg:364,yr:1953,W:15,h:160,env:0,tod:8.5,rh:.25,wind:5,cam:'orbit',d:2.4,m:7,s:'Nevada, 25 May. Fired as a shell from a 280 mm cannon.'},
+ {n:'Castle Bravo',kg:10700,yr:1954,W:15000,h:2,env:2,tod:6.75,rh:.8,wind:9,wdir:0,cam:'orbit',d:26,fu:.5,jk:'uranium',m:6,s:'Bikini, 1 March. Meant to be about 6 Mt, it gave 15. Its fallout drifted east over inhabited islands and a fishing boat.'},
+ {n:'Castle Romeo',kg:17960,yr:1954,W:11000,h:4,env:2,tod:6.5,rh:.8,wind:7,cam:'orbit',d:24,fu:.57,jk:'uranium',m:5,s:'Bikini, 27 March. The first test on a barge. The source of some of the best-known mushroom cloud photographs.'},
+ {n:'Plumbbob Hood',kg:200,yr:1957,W:74,h:457,env:0,tod:5.2,rh:.3,wind:4,cam:'orbit',d:4.6,m:8,s:'Nevada, 5 July. Hung from a balloon at 457 m. The largest blast in the air over the mainland United States. Its weight here is a guess.'},
+ {n:'Hardtack Teak',kg:2900,yr:1958,W:3800,h:76800,env:2,tod:23.8,rh:.6,wind:5,cam:'ground',d:80,fu:.5,jk:'uranium',m:12,s:'Johnston Island, 1 August. Carried up by a Redstone rocket to 77 km.'},
+ {n:'Tsar Bomba',kg:27000,yr:1961,W:50000,h:4000,env:3,tod:11.5,rh:.5,wind:8,cam:'orbit',d:42,fu:.97,m:3,cloud:'heaps',s:'Novaya Zemlya, 30 October. The largest ever. Its uranium jacket was swapped for lead, which halved the yield and kept it clean.'},
+ {n:'Storax Sedan',kg:212,yr:1962,W:104,h:-194,env:0,tod:10,rh:.2,wind:5,cam:'orbit',d:2.6,fu:.7,m:11,s:'Nevada, 6 July. Buried 194 m down to see if bombs could dig. It left a crater nearly 400 m wide.'},
+ {n:'Davy Crockett',kg:23,yr:1962,W:.018,h:9,env:0,tod:10,rh:.25,wind:3,cam:'orbit',d:.4,m:9,s:'Little Feller I, Nevada, 17 July. An 18-ton warhead fired by soldiers from a tripod. The last US test in the open air in Nevada.'},
  {n:'City street',W:100,h:900,env:1,tod:16.2,rh:.45,wind:3,cam:'ground',d:2.9,fu:.5,jk:'uranium'},
  {n:'Forest road',W:340,h:1500,env:4,tod:16.4,rh:.5,wind:4,cam:'ground',d:4.6,fu:.5,jk:'uranium'},
  {n:'Rain over a city',W:20,h:560,env:1,tod:10,rh:.8,wind:5,cam:'ground',d:2.6,cloud:'rain'},
@@ -256,7 +260,7 @@ const INC=[]; // things on their way down, and the trails they leave
 function reset(){hush();S.dets=[];S.queue=[];INC.length=0;S.t=0;top=0;fire.I=0;fire.to=null;umax=50;gen++;lastRed=null;S.ep=0;ltReset();cam.shake=0;resetObs();foReset();last.sun=null;clearSim();frame=0;hud();}
 function drop(x,z,W=S.W,h=S.h,X=S.fx){
   flush();if(S.dets.length>=MAXD)S.dets.shift();
-  const D=makeDet(W,x,z,h,X);let first=!S.dets.length;D.mk=makeup(W,X);if(first)S.ep=S.t;
+  const D=makeDet(W,x,z,h,X);let first=!S.dets.length;D.mk=makeup(W,X);if(first){S.ep=S.t;LATE=600*slowT(D.Rf)}
   if(!first&&late()){S.ep=S.t;ltReset();first=true;gen++;clearSim();lastRed=null;top=0;umax=50;CP.fill(0);fire.I=0;fire.to=null;foEpoch()}
   S.dets.push(D);
   const R=D.type>1?Math.max(D.Rc*.95,D.H*.16):D.Rf;
@@ -267,18 +271,18 @@ function detonate(){audioInit();const n=S.num,r=S.spread;S.queue=[];
   for(let i=0;i<n;i++){const a=i*2.4+.5,q=i?r*Math.sqrt(i/(n-1)):0;launch(Math.cos(a)*q,Math.sin(a)*q,i*1.6)}pump();}
 // one explosion as its kind wants it: at once, at the end of a fall from the sky, or as a string of smaller ones
 function launch(x,z,wait=0){const X=S.fx||{},q=(t,x,z,W,h)=>S.queue.push({t:S.t+t,x,z,W,h,X});
-  if(X.fall&&!S.bomb){const t=wait+X.fall.t;INC.push({x,z,h:Math.max(S.h,0),t:S.t+t,...X.fall});q(t,x,z,S.W,S.h)}
+  if(X.fall&&!S.bomb){const t=wait+X.fall.t;X.fall.T=t;INC.push({x,z,h:Math.max(S.h,0),t:S.t+t,...X.fall});q(t,x,z,S.W,S.h)}
   else if(X.cook&&S.num===1){const w=[.55,.07,.12,.05,.13,.08],t=[0,1.1,2.3,4.2,6.1,9.4],r=X.Rf(S.W)*.7;w.forEach((f,i)=>q(wait+t[i],x+(i?Math.cos(i*2.4)*r:0),z+(i?Math.sin(i*2.4)*r:0),S.W*f,S.h))}
   else q(wait,x,z,S.W,S.h);S.queue.sort((a,b)=>a.t-b.t)}
 function pump(){while(S.queue.length&&S.queue[0].t<=S.t+1e-6){const q=S.queue.shift();drop(q.x,q.z,q.W,q.h,q.X)}}
 // the clock for rain, ash, grass and sparkle: real time, but it stops with the pause button and slows down with slow motion
 let clk=0;
-function speedNow(){if(S.speed!=='auto')return+S.speed;const D=S.dets[0];if(!D)return 1;if(S.bomb)return 1.5e-8+S.t*.85;if(S.cam!=='orbit'&&OB.need>0)return 1;if(late())return clamp(26+(eT()-LATE)/22,26,3000);const k=Math.sqrt(D.Rf/300),t=S.cam==='orbit'?S.dets[S.dets.length-1].t:Math.max(OB.after,0)+2;return clamp(.35+t/(5.5*Math.max(k,.5)**.6),.35,26*Math.max(k,.35))}
+function speedNow(){if(S.speed!=='auto')return+S.speed;const D=S.dets[0];if(!D)return INC.length?Math.max(1,(INC[0].T||3.4)/6):1;if(S.bomb)return 1.5e-8+S.t*.85;if(S.cam!=='orbit'&&OB.need>0)return 1;if(late())return clamp(26+(eT()-LATE)/22,26,3000);const k=Math.sqrt(D.Rf/300),t=S.cam==='orbit'?S.dets[S.dets.length-1].t:Math.max(OB.after,0)+2;return clamp(.35+t/(5.5*Math.max(k,.5)**.6),.35,26*Math.max(k,.35))}
 // no mushroom cloud outgrows this in its first ten minutes. Without a limit the box and the faint dust in it could feed each other
 const boxMax=()=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,W=0;for(const D of S.dets){if(D.t>LATE*1.5)continue;x0=Math.min(x0,D.x);x1=Math.max(x1,D.x);z0=Math.min(z0,D.z);z1=Math.max(z1,D.z);W=Math.max(W,D.W)}return 68e3*(Math.max(W,.001)/1000)**.27+Math.max(x1-x0,z1-z0,0)*1.2+Math.max(0,...S.dets.map(D=>D.h>2e4?D.h+6*D.Rf:0))};
 function domStep(dt){
   Object.assign(dom,{ox:dom.gx??dom.x,oz:dom.gz??dom.z,oy:dom.gy??dom.y,oL:dom.gL??dom.L});
-  if(lastRed){const b=lastRed,w=Math.max(b.x1-b.x0,b.z1-b.z0),low=S.dets.some(D=>D.type>1),ahead=umax*dt*8,need=Math.max((b.y1-dom.y+ahead)*1.14,(w+2*ahead)*(low?1.34:1.22));
+  if(lastRed){const b=lastRed,w=Math.max(b.x1-b.x0,b.z1-b.z0),low=S.dets.some(D=>D.type>1||D.Rf>2e4),ahead=umax*dt*8,need=Math.max((b.y1-dom.y+ahead)*1.14,(w+2*ahead)*(low?1.34:1.22));
     if(need>dom.L)dom.L=Math.max(dom.L,Math.min(dom.L*(1+clamp((need/dom.L-1)*.3,0,.05)),boxMax()));
     const k=.04,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2;dom.x+=clamp((cx-dom.x)*k,-dom.L*.004,dom.L*.004);dom.z+=clamp((cz-dom.z)*k,-dom.L*.004,dom.L*.004);
     if(dom.y>0){const ny=Math.max(0,b.y0-dom.L*.12);if(b.y0-dom.y>dom.L*.2)dom.y+=Math.min((ny-dom.y)*.03,dom.L*.004)}}
@@ -386,12 +390,12 @@ function writeU(dt,to=G.U){
   set(14,s.d,s.E);set(15,s.c0,s.night?1:0);set(16,s.c1,skyNow()[4]);set(17,s.am,[.35,.18,.08,.8,.1][S.env]);
   const h=dom.L/N;set(18,[dom.x-dom.L/2,dom.y,dom.z-dom.L/2],h);set(19,[dom.ox-dom.oL/2,dom.oy,dom.oz-dom.oL/2],dom.oL/N);
   u.set([dt,S.t,N,S.dets.length, S.env,Math.max(S.rh,S.cloud==='rain'?.85:0,FO.rain*.85),...wind2()],80);
-  const wA=1-Math.abs(2*phi-1);let W=0;S.dets.forEach(D=>W=Math.max(W,D.W));const cool=.15/(6.5*Math.max(W,.005)**.4);
+  const wA=1-Math.abs(2*phi-1);let W=0;S.dets.forEach(D=>W=Math.max(W,D.W));const cool=.15/(6.5*clamp(W,.005,1e7)**.4);
   u.set([fA,wA,rA,fB, 1-wA,rB,cool,window.__N2??.35e-5],88);
   {const q=!S.dets.length&&INC.length?incHead(INC[0]):null;q?set(24,q.p,q.I):set(24,fire.p,fire.I)}
   const mR=S.dets.reduce((m,D)=>Math.max(m,D.Rf),1),vm=S.dets.reduce((m,D)=>Math.max(m,4.5*Math.sqrt(9.8*D.Rf)+20,D.type>1?D.V*1.8:0),20);
   let ref=0;S.dets.forEach(D=>{const dp=tabAt(D.T,frontR(D.T,D.t),1);ref=Math.max(ref,clamp(dp*3,0,1)*(D.type<2?1:.5)*(D.chem?.5:1))});
-  const K=window.__K??150;u.set([S.ev-(S.bomb&&S.dets.length?2.6*sstep(.03,.005,S.t):0),last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, 11500,(S.dets.some(D=>D.type>1)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR),S.rings?1:0, (S.dets.length&&S.dets.every(D=>D.type===2)?0:window.__MO??1e-4)*clamp((Math.max(S.dets.reduce((m,D)=>Math.max(m,D.W),0),.01)/25)**-.83,.012,1.1)*Math.exp(-((eT()/330)**2)),fire.r,farK(),0, ...OB.w,OB.t, OB.dp,OB.qr,OB.q,OB.dust, near()?1:0,OB.shim,OB.conc,OB.dtP, OB.rs,groundY(c.p[0],c.p[2]),Math.exp(-(last.dtR||.016)/6.5),S.cam==='orbit'?0:1],100);
+  const K=window.__K??150;u.set([S.ev-(S.bomb&&S.dets.length?2.6*sstep(.03,.005,S.t):0),last.dtR??.016,ref,vm, dom.L*.02,5.5*Math.min(Math.max(1,dom.L/(7.5*mR))**1.8,14),QUAL[S.q].st,K, 11500,(S.dets.some(D=>D.type>1||D.Rf>2e4)?-9:9)*dom.L/K,1.6*Math.sqrt(9.8/mR),S.rings?1:0, (S.dets.length&&S.dets.every(D=>D.type===2)?0:window.__MO??1e-4)*clamp((Math.max(S.dets.reduce((m,D)=>Math.max(m,D.W),0),.01)/25)**-.83,.012,1.1)*Math.exp(-((eT()/330)**2)),fire.r,farK(),0, ...OB.w,OB.t, OB.dp,OB.qr,OB.q,OB.dust, near()?1:0,OB.shim,OB.conc,OB.dtP, OB.rs,groundY(c.p[0],c.p[2]),Math.exp(-(last.dtR||.016)/6.5),S.cam==='orbit'?0:1],100);
   for(let i=0;i<MAXD;i++){const D=S.dets[i],o=132+i*DF;if(!D){u.fill(0,o,o+DF);u[o+3]=-1;continue}
     const tau=D.t/D.tmax,t2=tau*tau,P=D.type<2&&tau<60?D.Pmax*(2*t2/(1+t2*t2)+.5*Math.exp(-((tau/.04)**2)))*Math.exp(-Math.max(0,tau-1.2)/2.6):0,f=ballF(D),Rs=frontR(D.T,D.t),dp=tabAt(D.T,Rs,1);
     const wl=D.type===2?0:D.h<20000?clamp((S.rh-.30)/.5,0,1)*sstep(.75,.35,dp)*sstep(.085,.17,dp):0;
@@ -447,7 +451,7 @@ function recenter(){if(S.cam==='orbit'){cam.gzoom=1;cam.gpan=[0,0,0];S.follow=tr
 function camera(dt){
   const D=S.dets[0],b=lastRed,ez=r=>1-Math.exp(-dt*r),k=ez(1.2),e=ez(14);
   if(S.follow||!D){
-    let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);if(S.cam==='orbit'&&D&&b&&late())want=Math.min(want+Math.hypot(...ltC())*1.9,480e3);
+    let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);if(S.cam==='orbit'&&D&&b&&late())want=Math.min(want+Math.hypot(...ltC())*1.9,Math.max(480e3,want));
     cam.scale+=(want-cam.scale)*k;
     const ty=D?Math.max(b?b.y1*.46:0,Math.max(D.h,0)*.8):Math.max(S.h,0)*.6+S.dist*35;cam.ty+=(ty-cam.ty)*k;
     if(b&&late()){const c=ltC(),q=.5*Math.exp(-((LT.age/25000)**6));cam.tx+=(dom.x+c[0]*q-cam.tx)*k;cam.tz+=(dom.z+c[1]*q-cam.tz)*k}else if(b){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}}
@@ -472,7 +476,7 @@ function camera(dt){
     const base=walk?5:(25+Math.max(cam.p[1]-groundY(cam.p[0],cam.p[2]),0)*.8)*S.fly;
     let m=V.add(V.mul(fl,az),V.mul(r,ax));if(!walk)m[1]+=ay;const n=V.len(m);m=n>1?V.mul(m,1/n):m;
     const gv=V.mul(m,base*fast),a=ez(n?7:10);cam.vel=cam.vel.map((x,i)=>x+(gv[i]-x)*a);
-    if(walk){cam.gp[0]+=cam.vel[0]*dt;cam.gp[1]+=cam.vel[2]*dt;const q=n&&bump(cam.gp[0],1,cam.gp[1],.45);if(q)cam.gp=q;if(n){S.dist=clamp(Math.hypot(...cam.gp)/1000,.03,300);$('#dist').value=Math.log10(S.dist);$('#o-dist').textContent=fD(S.dist*1000)}p=[cam.gp[0],groundY(...cam.gp)+eyeH()+(n>.1?Math.abs(Math.sin(performance.now()/190))*.05:0),cam.gp[1]]}
+    if(walk){cam.gp[0]+=cam.vel[0]*dt;cam.gp[1]+=cam.vel[2]*dt;const q=n&&bump(cam.gp[0],1,cam.gp[1],.45);if(q)cam.gp=q;if(n){S.dist=clamp(Math.hypot(...cam.gp)/1000,.01,1e6);$('#dist').value=Math.log10(S.dist);$('#o-dist').textContent=fD(S.dist*1000)}p=[cam.gp[0],groundY(...cam.gp)+eyeH()+(n>.1?Math.abs(Math.sin(performance.now()/190))*.05:0),cam.gp[1]]}
     else{p=V.add(cam.p,V.mul(cam.vel,dt));const q=V.len(cam.vel)<120&&V.len(cam.vel)>.01&&bump(p[0],p[1],p[2],1.2);if(q){p[0]=q[0];p[2]=q[1]}p[1]=clamp(p[1],groundY(p[0],p[2])+2,4e5)}
     if(cam.aim){const g=V.norm(V.sub([cam.tx,Math.max(D?cam.ty:Math.max(S.h,0)*.8,eyeH()+S.dist*55),cam.tz],p));cam.gfy=cam.fy+wrap(Math.atan2(g[0],g[2])-cam.fy);cam.gfp=Math.asin(clamp(g[1],-1,1))+.02}
     const q=cam.aim?ez(5):ez(26);cam.fy+=(cam.gfy-cam.fy)*q;cam.fp+=(cam.gfp-cam.fp)*q;f=dirOf(cam.fy,cam.fp)}
@@ -512,7 +516,7 @@ function render(dtR){
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&S.env===4){d(P.tree0,NB,660,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
   if(nr&&S.env===1){d(P.prop,NB,216,2000);d(P.car,NB,1656,480)}
-  if(!S.dets.length||S.ep===0&&S.dets[0].t<(S.dets[0].chem?S.dets[0].ts*.5:8e-3)){const k=bombKind(),q=bombAt(k);if(S.num<2&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<4000)d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
+  if(!S.dets.length||S.ep===0&&S.dets[0].t<(S.dets[0].chem?S.dets[0].ts*.5:8e-3)){const k=bombKind(),q=bombAt(k);if(S.num<2&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<Math.max(4000,bombBox(k).v*9))d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);
   if(S.fleet&&S.env===2)d(P.ship,{0:U,10:G.skyT,11:G.sC,13:G.lt},360,26);
   if(S.env===1)for(const t of fallen(inView())){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2]),B={...NB,5:G.insB};if(D-t.r<620)d(P.rub0,B,600,t.n,0,0,t.i);if(D-t.r<260)d(P.rub1,B,720,t.n,0,0,t.i);if(D+t.r>620)d(P.rub2,B,54,t.n,0,0,t.i)}

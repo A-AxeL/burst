@@ -6,7 +6,7 @@ const R_EX=/*wgsl*/`
 @group(0) @binding(7) var vd:texture_2d<f32>;
 fn corner(k:u32)->vec2f{return array<vec2f,6>(vec2f(0,0),vec2f(1,0),vec2f(0,1),vec2f(0,1),vec2f(1,0),vec2f(1,1))[k];}
 // what the smoke in front leaves of it
-fn veil(q:vec4f,dist:f32)->f32{let i=vec2i(q.xy/U.res.xy*U.res.zw);let m=textureLoad(vd,i,0).x*100.;return mix(1.,textureLoad(vo,i,0).w,smoothstep(.75,1.05,dist/max(m,1.)));}
+fn veil(q:vec4f,dist:f32)->f32{let i=vec2i(q.xy/U.res.xy*U.res.zw);let m=textureLoad(vd,i,0).x*DSC();return mix(1.,textureLoad(vo,i,0).w,smoothstep(.75,1.05,dist/max(m,1.)));}
 `;
 W_N.spark=R_EX+/*wgsl*/`
 struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpolate(flat) c:vec3f,@location(2) @interpolate(flat) d:f32};
@@ -44,14 +44,19 @@ fn at(T:I,s:f32)->vec4f{let toGo=max(T.a.w-U.sim.y,0.)*T.d.w;let q=s*s*min(T.d.w
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let T=inc[ii];let k=corner(vi%6u);let go=U.sim.y<T.a.w;
  if(vi>=960u){ // the head
-  if(!go){return O;}let A=at(T,0.);if(A.y>1.1e5){return O;}let dist=distance(A.xyz,U.cam.xyz);let px=U.cr.w*2./U.res.x*dist;let hot=smoothstep(1.05e5,5e4,A.y);let r=max(T.s.x*7.,px*26.)*(.5+hot);let u=k*2.-1.;
-  O.q=U.vp*vec4f(A.xyz+(U.cr.xyz/length(U.cr.xyz)*u.x+U.cu.xyz/length(U.cu.xyz)*u.y)*r,1);O.u=u;O.c=vec4f(vec3f(1.,.86,.66)*hot,max(T.s.x*.9,px*1.6)/r);O.p=vec4f(A.xyz,dist);O.k=1.;return O;}
+  if(!go){return O;}let A=at(T,0.);let big=T.s.x>250.;if(A.y>1.1e5&&!big){return O;}let dist=distance(A.xyz,U.cam.xyz);let px=U.cr.w*2./U.res.x*dist;let hot=smoothstep(1.05e5,5e4,A.y-T.s.x*.5);let r=select(max(T.s.x*7.,px*26.)*(.5+hot),max(T.s.x*.5,px*2.)*1.5,big);let u=k*2.-1.;
+  O.q=U.vp*vec4f(A.xyz+(U.cr.xyz/length(U.cr.xyz)*u.x+U.cu.xyz/length(U.cu.xyz)*u.y)*r,1);O.u=u;O.c=vec4f(vec3f(1.,.86,.66)*hot,max(T.s.x*.9,px*1.6)/r);O.p=vec4f(A.xyz,dist);O.k=1.;if(big){O.k=2.;O.c=vec4f(dot(T.d.xyz,U.cr.xyz)/length(U.cr.xyz),dot(T.d.xyz,U.cu.xyz)/length(U.cu.xyz),-dot(T.d.xyz,U.cf.xyz),hot);}return O;}
  let s=(f32(vi/6u)+k.x)/NS;let A=at(T,s);let B=at(T,s+.5/NS);let g=sqrt(T.s.x/19.);let age=A.w;
  let v=A.xyz-U.cam.xyz;let dist=length(v);let dr=v/dist;let ax=B.xyz-A.xyz;let Y=normalize(cross(dr,ax));
  let r=max(T.s.x*1.2+g*(30.*pow(age,.62)+10.)*min(T.s.z+.1,1.),U.cr.w*2./U.res.x*dist*1.2);
  let thick=smoothstep(8.5e4,4.5e4,A.y)*step(0.,A.y)*smoothstep(1.,.75,s);let P=A.xyz+Y*(k.y*2.-1.)*r;
  O.q=U.vp*vec4f(P,1);O.u=vec2f(s*s*38.,k.y*2.-1.);O.c=vec4f(thick*exp(-age/240.)*T.s.z,exp(-age*2.2/(g+.15)),age,T.s.y);O.p=vec4f(P,dist);O.k=0.;return O;}
 @fragment fn fs(i:V)->@location(0) vec4f{if(i.q.z<textureLoad(dep,vec2i(i.q.xy),0)){discard;}let w=veil(i.q,i.p.w);
+ // a mountain of rock: lit by the sun, glowing where it meets the air
+ if(i.k>1.5){let u=i.u*1.5;let n0=textureSampleLevel(nz,smpR,vec3f(u*.23,.3),0.);let l=length(u)/(.93+.16*n0.z);let z=sqrt(max(1.-l*l,0.));let X=U.cr.xyz/length(U.cr.xyz);let Y=U.cu.xyz/length(U.cu.xyz);
+  let g=textureSampleLevel(nz,smpR,vec3f(u*.42,.6),0.).xyz-.5;let n=normalize(X*u.x+Y*u.y-U.cf.xyz*z+(X*g.x+Y*g.y)*1.1);let face=sat(dot(vec3f(u,z),i.c.xyz)*1.2+.15);
+  let rock=vec3f(.17,.155,.14)*(.6+.8*n0.x)/PI*(U.sunC1.xyz*sat(dot(n,U.sunD.xyz))+U.amb.xyz*.6);let glow=i.c.w*(pow(face,2.)*vec3f(1.,.55,.22)*60.+vec3f(1.,.72,.42)*25.*exp(-max(l-1.,0.)*9.)*smoothstep(.9,1.02,l)*sat(dot(vec3f(u,0.),i.c.xyz)+.5));
+  let a=smoothstep(1.01,.98,l);return vec4f((rock*a+glow*smoothstep(1.5,1.2,length(u)))*w,a*w);}
  if(i.k>.5){let l=length(i.u);if(l>1.){discard;}let core=smoothstep(i.c.w*1.15,i.c.w*.6,l);let halo=pow(1.-l,3.)*.030/(l*l*9.+.05);return vec4f(i.c.xyz*(core*4000.+halo*60.)*w,0.);}
  let y=abs(i.u.y);let n=textureSampleLevel(nz,smpR,vec3f(i.u.x*.16,i.u.y*.22,i.c.z*.012+.3),0.);let m=n.x*.6+textureSampleLevel(nz,smpR,vec3f(i.u.x*.53,i.u.y*.6,.7),0.).x*.4;
  // the trail splits into two rolls as it ages

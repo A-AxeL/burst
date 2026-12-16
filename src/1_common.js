@@ -20,6 +20,8 @@ struct Uni{
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
+// depths are kept in half precision: one unit is at least 100 m, more when the picture spans continents
+fn DSC()->f32{return max(100.,U.dom.w*U.sim.z*4e-4);}
 fn sat(x:f32)->f32{return clamp(x,0.,1.);}
 fn h11(p0:f32)->f32{var p=fract(p0*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 fn h13(p:vec3f)->f32{var q=fract(p*.1031);q+=dot(q,q.zyx+31.32);return fract((q.x+q.y)*q.z);}
@@ -155,7 +157,7 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
     let dir=normalize(rv+vec3f(.001));
     let n=vn3(dir*3.+D.c.w)*.35+vn3(dir*7.+D.c.w*2.)*.35+vn3(dir*15.+D.c.w*3.)*.30;
     let R=max(D.d.x*select(.96+.08*n,.66+.60*n,D.e.x<4.5),min(1.,h));let dd=length(rv*vec3f(1.,D.g.y,1.));let m=smoothstep(R+h,R-h,dd);
-    s.x=mix(s.x,max(s.x,.94-.1*n),m);s.w=max(s.w,m*D.e.x*(1.+.31*n));
+    s.x=mix(s.x,max(s.x,.94-.1*n),m);s.w=max(s.w,m*D.e.x*(1.+.31*n)*mix(1.,.52,smoothstep(.15,.9,t/D.c.z)*step(2e4,D.a.y))); // a ball this size takes minutes to swell and cools as it does
     let gnd=D.b.z;
     s.y=max(s.y,m*(D.e.z+gnd*1.1*smoothstep(.75,.1,p.y/(R+1.))));
     // the reflected shock sets the ball rolling: up through the middle, out over the top, down the sides (Hill's vortex),

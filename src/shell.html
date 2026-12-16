@@ -29,7 +29,12 @@ input[type=range]::-moz-range-thumb{width:12px;height:20px;border:0;border-radiu
 .seg{display:flex;flex-wrap:wrap;gap:3px}.seg button{flex:1 1 auto;padding:0 5px}
 select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);border:0;border-radius:3px;height:38px;width:100%;padding:0 8px}option{background:var(--steel)}
 .well{background:#2c3834;border-radius:4px;padding:10px 12px 12px;margin-top:14px}.well h3{margin:0 0 6px}.well button{background:#1f2825}.well button[aria-pressed=true]{background:var(--ink)}
-.kind{display:grid;grid-template-columns:repeat(3,1fr)}.kind button{min-height:44px;line-height:1.1}.eq .big{display:block}.eq>span{color:var(--dim)}.eq .rd{margin-top:8px}[data-p]>label:first-child{margin-top:14px}
+.kind{display:grid;grid-template-columns:repeat(3,1fr)}.kind button{min-height:42px}
+h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
+.wt{display:grid;grid-template-columns:42px .85fr 1.3fr 42px;gap:3px}.wt button{padding:0}.wt input{font:inherit;font-size:20px;font-weight:700;color:#1f2825;background:var(--ink);border:0;border-radius:3px;padding:0 8px;height:40px;width:100%;font-variant-numeric:tabular-nums}.wt select,.wt button{height:40px}.wt select{padding:0 4px}
+.eq{position:sticky;bottom:-16px;z-index:2;background:var(--ink);color:#1f2825;margin:18px -16px -16px;padding:11px 16px 13px;box-shadow:0 -8px 14px #26302ccc}.eq p{margin:3px 0 0}.eq .note{color:#4b574f}.eq .big{display:block;font-size:28px;margin-top:7px}@media(max-height:700px){.eq #o-eq2{display:none}}
+.sum{display:grid;grid-template-columns:auto auto 1fr;gap:0 12px;align-items:center;padding-bottom:9px;border-bottom:1px solid #1f282533}.sum b{display:block;font-size:20px;line-height:1.1}.sum small{font-size:13px;color:#4b574f}.sum i{font-style:normal;font-size:22px}
+.do{margin-top:0}details{margin-top:18px}summary{cursor:pointer;font-weight:600;min-height:32px;line-height:32px}
 .note{color:var(--dim);font-size:14px;line-height:1.35;margin:8px 0 0}.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14px}.keys dt{font-weight:600}.keys dd{margin:0;color:var(--dim)}
 #pre h3:first-child{margin-top:0}#pre button{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;width:100%;text-align:left;margin-bottom:2px;background:none}#pre button:hover{background:var(--well)}#pre button span{color:var(--dim);font-variant-numeric:tabular-nums}#pre button[aria-pressed=true]{background:var(--ink)}#pre button[aria-pressed=true] span{color:inherit}#pre .note{margin:2px 10px 10px}
 .big{font-size:34px;font-weight:700;line-height:1}
@@ -65,38 +70,38 @@ select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);bord
 <div id="draw" class="pl" hidden>
 <section id="s-pre"><h2>Scenes</h2><div id="pre"></div></section>
 <section id="s-wep"><h2>Build an explosion</h2>
-<div class="seg kind"><button data-k="kind" data-v="fis">Fission</button><button data-k="kind" data-v="hyd">Hydrogen</button><button data-k="kind" data-v="anti">Antimatter</button><button data-k="kind" data-v="he">Conventional</button><button data-k="kind" data-v="fae">Fuel-air</button><button data-k="kind" data-v="gas">Gas tank</button><button data-k="kind" data-v="sto">Stockpile</button><button data-k="kind" data-v="ast">Asteroid</button><button data-k="kind" data-v="rod">Orbital rod</button></div>
+<div class="seg kind"><button data-k="kind" data-v="fis">Atomic</button><button data-k="kind" data-v="hyd">Hydrogen</button><button data-k="kind" data-v="anti">Antimatter</button><button data-k="kind" data-v="he">Explosives</button><button data-k="kind" data-v="fae">Fuel-air</button><button data-k="kind" data-v="gas">Gas tank</button><button data-k="kind" data-v="sto">Warehouse</button><button data-k="kind" data-v="ast">Asteroid</button><button data-k="kind" data-v="rod">Space rod</button></div>
 <p class="note" id="k-n"></p>
-<div class="well eq"><b id="o-eq" class="big"></b><span id="o-eq2"></span>
-<dl class="rd"><dt>Fireball</dt><dd id="r-f"></dd><dt>Houses collapse</dt><dd id="r-5"></dd><dt>Windows break</dt><dd id="r-1"></dd><dt>Bad burns</dt><dd id="r-b"></dd><dt>Crater</dt><dd id="r-c"></dd></dl></div>
-<div data-p="fis hyd">
-<h3>Design</h3><div data-p="fis"><div class="seg"><button data-k="des" data-v="plain">Plain</button><button data-k="des" data-v="boost">Boosted</button></div></div><div data-p="hyd"><div class="seg"><button data-k="des" data-v="full">Standard</button><button data-k="des" data-v="clean">Clean</button><button data-k="des" data-v="neutron">Neutron</button><button data-k="des" data-v="salted">Salted</button></div></div>
-<p class="note" id="des-n"></p>
-<label>Yield<output id="o-W"></output><input type="range" id="W" min="-2" max="6" step="0.01"></label>
+<h3 class="st">How heavy?</h3>
+<div class="wt"><button id="kg-d" aria-label="Ten times lighter">÷10</button><input id="kg-v" type="text" inputmode="decimal" autocomplete="off" aria-label="Weight"><select id="kg-u" aria-label="Unit"></select><button id="kg-x" aria-label="Ten times heavier">×10</button></div>
+<input type="range" id="kg" step=".01" aria-label="Weight">
+<p class="note" id="kg-n" style="margin-top:0"></p>
+<div data-p="fis hyd"><h3 class="st">How good is the design?</h3><div class="seg"><button data-k="lvl" data-v="first">First ones</button><button data-k="lvl" data-v="fifties">1950s</button><button data-k="lvl" data-v="best">Best ever</button></div><p class="note" id="lvl-n"></p></div>
+<div data-p="hyd"><h3 class="st">What type?</h3><div class="seg"><button data-k="des" data-v="full">Standard</button><button data-k="des" data-v="clean">Clean</button><button data-k="des" data-v="neutron">Neutron</button><button data-k="des" data-v="salted">Salted</button></div><p class="note" id="des-n"></p></div>
+<div data-p="fis"><h3 class="st">What type?</h3><div class="seg"><button data-k="des" data-v="plain">Plain</button><button data-k="des" data-v="boost">Boosted</button></div><p class="note" id="des-n2"></p></div>
+<div data-p="he"><h3 class="st">Which explosive?</h3><div class="seg"><button data-k="heT" data-v="tnt">TNT</button><button data-k="heT" data-v="high">Military</button><button data-k="heT" data-v="blast">Mining</button><button data-k="heT" data-v="black">Black powder</button><button data-k="heT" data-v="alu">With aluminium</button></div><p class="note" id="heT-n"></p><h3 class="st">Steel case?</h3><div class="seg"><button data-k="heC" data-v="bare">No</button><button data-k="heC" data-v="steel">Yes</button></div><p class="note" id="heC-n"></p></div>
+<div data-p="fae"><h3 class="st">How far does the mist spread?</h3><div class="seg"><button data-k="faS" data-v="tight">A little</button><button data-k="faS" data-v="norm">Normal</button><button data-k="faS" data-v="wide">Far</button></div><p class="note" id="faS-n"></p></div>
+<div data-p="gas"><h3 class="st">Which fuel?</h3><div class="seg"><button data-k="gaT" data-v="propane">Propane</button><button data-k="gaT" data-v="lng">Natural gas</button><button data-k="gaT" data-v="petrol">Petrol</button><button data-k="gaT" data-v="hydrogen">Hydrogen</button></div><p class="note" id="gaT-n"></p></div>
+<div data-p="sto"><h3 class="st">What is inside?</h3><div class="seg"><button data-k="stT" data-v="nitrate">Fertiliser</button><button data-k="stT" data-v="ammo">Ammunition</button><button data-k="stT" data-v="works">Fireworks</button><button data-k="stT" data-v="dust">Grain dust</button></div><p class="note" id="stT-n"></p></div>
+<div data-p="ast"><h3 class="st">Made of?</h3><div class="seg"><button data-k="asM" data-v="ice">Ice</button><button data-k="asM" data-v="stone">Stone</button><button data-k="asM" data-v="iron">Iron</button></div><label>Speed<output id="o-asV"></output><input type="range" id="asV" min="11" max="72" step="0.5"></label><label>Angle<output id="o-asA"></output><input type="range" id="asA" min="10" max="90" step="1"></label><p class="note" id="as-n"></p></div>
+<div data-p="rod"><label>Speed<output id="o-roV"></output><input type="range" id="roV" min="2" max="11" step="0.1"></label></div>
+<h3 class="st">What it would do</h3>
+<dl class="rd do"><dt>Ball of fire</dt><dd id="r-f"></dd><dt>Flattens houses</dt><dd id="r-5"></dd><dt>Breaks windows</dt><dd id="r-1"></dd><dt>Burns skin badly</dt><dd id="r-b"></dd><dt>Digs a crater</dt><dd id="r-c"></dd></dl>
+<button id="see" style="width:100%;margin:12px 0 0"></button>
+<div data-p="fis hyd anti he fae"><h3 class="st">Where does it go off?</h3>
+<div class="seg"><button data-hob="sub" id="hob-sub">Buried</button><button data-hob="surf">On the ground</button><button data-hob="air">In the air</button><button data-hob="high" data-p="fis hyd anti">Near space</button></div>
+<label>Height<output id="o-h"></output><input type="range" id="h" min="-1" max="1" step=".005"></label></div>
+<details><summary>More settings</summary>
+<div data-p="hyd"><label>Share from fusion<output id="o-fu"></output><input type="range" id="fu" min="0.05" max="0.98" step="0.01"></label><h3>Outer jacket<output id="o-jk" hidden></output></h3><div class="seg"><button data-k="jk" data-v="lead">Lead</button><button data-k="jk" data-v="uranium">Uranium</button><button data-k="jk" data-v="open">None</button><button data-k="jk" data-v="sodium">Sodium</button><button data-k="jk" data-v="gold">Gold</button><button data-k="jk" data-v="tantalum">Tantalum</button><button data-k="jk" data-v="cobalt">Cobalt</button></div><p class="note" id="m-n"></p>
 <div class="bar" aria-hidden="true"><i id="b-fi" style="--c:#e9a63c"></i><i id="b-fu" style="--c:#8fc3d9"></i><i id="b-ja" style="--c:#dd6a4c"></i></div>
-<dl class="mk"><i style="--c:#e9a63c"></i><dt>Fission core</dt><dd id="m-fi"></dd><i style="--c:#8fc3d9"></i><dt>Fusion fuel</dt><dd id="m-fu"></dd><i style="--c:#dd6a4c"></i><dt>Jacket</dt><dd id="m-ja"></dd></dl>
-<div data-p="hyd"><label>Fusion share<output id="o-fu"></output><input type="range" id="fu" min="0.05" max="0.98" step="0.01"></label>
-<h3>Jacket<output id="o-jk" hidden></output></h3>
-<div class="seg"><button data-k="jk" data-v="lead">Lead</button><button data-k="jk" data-v="uranium">Uranium</button><button data-k="jk" data-v="open">None</button><button data-k="jk" data-v="sodium">Sodium</button><button data-k="jk" data-v="gold">Gold</button><button data-k="jk" data-v="tantalum">Tantalum</button><button data-k="jk" data-v="cobalt">Cobalt</button></div>
-<p class="note" id="m-n"></p></div></div>
-<div data-p="anti"><label>Antimatter<output id="o-anM"></output><input type="range" id="anM" min="-3" max="4" step="0.01"></label></div>
-<div data-p="he"><label>Weight<output id="o-heW"></output><input type="range" id="heW" min="-1" max="4" step="0.01"></label><h3>Filling</h3><div class="seg"><button data-k="heT" data-v="tnt">TNT</button><button data-k="heT" data-v="high">High power</button><button data-k="heT" data-v="blast">Blasting agent</button><button data-k="heT" data-v="black">Black powder</button><button data-k="heT" data-v="alu">With aluminium</button></div><p class="note" id="heT-n"></p><h3>Case</h3><div class="seg"><button data-k="heC" data-v="bare">Bare</button><button data-k="heC" data-v="steel">Steel</button></div><p class="note" id="heC-n"></p></div>
-<div data-p="fae"><label>Fuel<output id="o-faW"></output><input type="range" id="faW" min="-1" max="3" step="0.01"></label><h3>Mist</h3><div class="seg"><button data-k="faS" data-v="tight">Tight</button><button data-k="faS" data-v="norm">Normal</button><button data-k="faS" data-v="wide">Wide</button></div><p class="note" id="faS-n"></p></div>
-<div data-p="gas"><label>Contents<output id="o-gaW"></output><input type="range" id="gaW" min="0" max="3.7" step="0.01"></label><div class="seg"><button data-k="gaT" data-v="propane">Propane</button><button data-k="gaT" data-v="lng">Natural gas</button><button data-k="gaT" data-v="petrol">Petrol</button><button data-k="gaT" data-v="hydrogen">Hydrogen</button></div><p class="note" id="gaT-n"></p></div>
-<div data-p="sto"><label>Weight<output id="o-stW"></output><input type="range" id="stW" min="1" max="4.7" step="0.01"></label><div class="seg"><button data-k="stT" data-v="nitrate">Ammonium nitrate</button><button data-k="stT" data-v="ammo">Munitions</button><button data-k="stT" data-v="works">Fireworks</button><button data-k="stT" data-v="dust">Grain silo</button></div><p class="note" id="stT-n"></p></div>
-<div data-p="ast"><label>Width<output id="o-asD"></output><input type="range" id="asD" min="0.3" max="2.4" step="0.005"></label><div class="seg"><button data-k="asM" data-v="ice">Ice</button><button data-k="asM" data-v="stone">Stone</button><button data-k="asM" data-v="iron">Iron</button></div><label>Speed<output id="o-asV"></output><input type="range" id="asV" min="11" max="72" step="0.5"></label><label>Angle of entry<output id="o-asA"></output><input type="range" id="asA" min="10" max="90" step="1"></label><p class="note" id="as-n"></p></div>
-<div data-p="rod"><label>Weight<output id="o-roW"></output><input type="range" id="roW" min="0" max="2" step="0.01"></label><label>Speed<output id="o-roV"></output><input type="range" id="roV" min="2" max="11" step="0.1"></label></div>
-<button id="see" style="width:100%;margin:14px 0 0"></button>
-<div data-p="fis hyd anti he fae">
-<h3>Where it goes off</h3>
-<div class="seg"><button data-hob="sub" id="hob-sub">Buried</button><button data-hob="surf">Surface</button><button data-hob="air">Airburst</button><button data-hob="high" data-p="fis hyd anti">High</button></div>
-<label>Height<output id="o-h"></output><input type="range" id="h" min="-1" max="1" step=".005"></label>
-<div class="well"><h3>Best height calculator</h3>
-<label style="margin:0 0 4px">Reach furthest with<output></output></label>
+<dl class="mk"><i style="--c:#e9a63c"></i><dt>From fission</dt><dd id="m-fi"></dd><i style="--c:#8fc3d9"></i><dt>From fusion</dt><dd id="m-fu"></dd><i style="--c:#dd6a4c"></i><dt>From the jacket</dt><dd id="m-ja"></dd></dl></div>
+<div data-p="fis hyd anti he fae"><h3>Best height for the widest blast</h3>
 <div class="seg"><button data-k="psi" data-v="1">1 psi</button><button data-k="psi" data-v="3">3</button><button data-k="psi" data-v="5">5</button><button data-k="psi" data-v="10">10</button><button data-k="psi" data-v="20">20</button></div>
-<p class="note" id="hc-n"></p><button id="hc-go" style="width:100%;margin-top:8px"></button><p class="note" id="hc-f"></p></div></div>
-<label>How many<output id="o-num"></output><input type="range" id="num" min="1" max="6" step="1"></label>
-<label id="l-spread">Spread<output id="o-spread"></output><input type="range" id="spread" min="1" max="4.3" step=".01"></label></section>
+<p class="note" id="hc-n"></p><button id="hc-go" style="width:100%;margin-top:8px"></button><p class="note" id="hc-f"></p></div>
+<label>How many at once<output id="o-num"></output><input type="range" id="num" min="1" max="6" step="1"></label>
+<label id="l-spread">How far apart<output id="o-spread"></output><input type="range" id="spread" min="1" max="4.3" step=".01"></label></details>
+<div class="eq"><div class="sum"><span><b id="q-a"></b><small id="q-a2"></small></span><i>×</i><span><b id="q-b"></b><small>times as strong as TNT</small></span></div>
+<b id="o-eq" class="big"></b><p id="o-eq2"></p><p id="o-eq3" class="note"></p></div></section>
 <section id="s-plc"><h2>Place</h2>
 <div class="seg"><button data-k="env" data-v="0">Desert</button><button data-k="env" data-v="1">City</button><button data-k="env" data-v="2">Ocean</button><button data-k="env" data-v="3">Snow</button><button data-k="env" data-v="4">Forest</button></div>
 <label>Time of day<output id="o-tod"></output><input type="range" id="tod" min="0" max="24" step=".05"></label>
@@ -119,7 +124,7 @@ select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);bord
 <section id="s-view"><h2>View</h2>
 <div class="seg"><button data-k="cam" data-v="orbit">Orbit</button><button data-k="cam" data-v="ground">Ground</button><button data-k="cam" data-v="fly">Fly</button><button id="bomb2">Bomb</button></div>
 <p class="note" id="help"></p>
-<label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-1.5" max="3" step=".01"></label>
+<label>Distance<output id="o-dist"></output><input type="range" id="dist" min="-2" max="3" step=".01"></label>
 <label>Field of view<output id="o-fov"></output><input type="range" id="fov" min="4" max="100" step="1"></label>
 <label>Exposure<output id="o-ev"></output><input type="range" id="ev" min="-4" max="4" step=".1"></label>
 <h3>Quality</h3>
