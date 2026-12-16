@@ -187,14 +187,17 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
   let D=U.det[i];let t=D.p.w;if(t<0.){continue;}
   let rv=p-D.p.xyz;let rr=length(rv.xz);let Rf=D.a.y;
   if(D.g.y<0.){ // an eruption: a vent that keeps going. Ash, hot gas and steam shoot out, and whether they rise or fall back is up to the fluid
-   let st=-D.g.y;let r0=D.a.y;let on=smoothstep(0.,5.,t)*smoothstep(D.c.z,D.c.z*.8,t);let an=normalize(rv.xz+.01);let y0=U.vo.x;
+   let st=floor(-D.g.y+.5);let fall=sat((-D.g.y-st)*2.5);let r0=D.a.y;let on=smoothstep(0.,5.,t)*smoothstep(D.c.z,D.c.z*.8,t);let an=normalize(rv.xz+.01);let y0=U.vo.x;
    if(on>0.){let pul=.70+.6*vn2(vec2f(t*.21,D.c.w));let rim=r0*(.80+.40*vn3(vec3f(an*2.3,t*.13+D.c.w)));let side=select(0.,smoothstep(75.,55.,t),st>1.5&&st<2.5);
     var m=on*smoothstep(1.1,.75,rr/rim)*smoothstep(y0-1.5*h,y0-.5*h,p.y)*smoothstep(y0+max(3.5*h,r0*.9),y0+max(1.5*h,r0*.4),p.y);
     let hot=select(1.15,.75,st>2.5);let jit=vec3f(vn3(p/r0*3.+t*.2),vn3(p/r0*3.+9.+t*.2),vn3(p/r0*3.+17.-t*.2))-.5;
     if(m>0.&&side<1.){v=mix(v,(vec3f(an.x*.18,1.,an.y*.18)+jit*.6)*U.vo.w*pul,m*.9*(1.-side));s.x=max(s.x,m*.78*(1.-side));}
     // a flank gives way: for a minute it all goes one way, too heavy to rise, and runs along the ground
-    if(side>0.){let f=vec2f(.8,.6);let q=rv.xz-f*r0*1.6;m=on*side*smoothstep(1.5,.9,length(q)/r0)*smoothstep(y0*.8+r0*1.2,y0*.5+r0*.5,p.y);v=mix(v,vec3f(f.x,.10,f.y)*U.vo.w*1.1+jit*U.vo.w*.5,m*.9);s.x=mix(s.x,-.10,m*.9);}
-    s.y=max(s.y,m*1.7);s.w=max(s.w,m*hot*(.7+.6*vn3(p/r0*4.+t*.3)));qx=max(qx,m*select(25.,130.,st>2.5));}
+    if(side>0.){let f=vec2f(.8,.6);let q=rv.xz-f*r0*1.7;m=on*side*smoothstep(1.5,.9,length(q)/r0)*smoothstep(y0*.55+r0*.7,y0*.45+r0*.3,p.y);v=mix(v,vec3f(f.x,-.10,f.y)*U.vo.w*1.7+jit*U.vo.w*.5,m*.9);s.x=mix(s.x,-.35,m*.9);}
+    // past a few billion kilos a second the column is too wide to draw in enough air. Most of it falls back round the vent and rushes off along the ground
+    if(fall>0.){let q=rr/r0;let g=fall*on*smoothstep(1.,1.25,q)*smoothstep(2.4,1.9,q)*smoothstep(r0*.75,r0*.35,p.y)*smoothstep(.22,.5,vn3(vec3f(an*2.6,t*.02+D.c.w)));
+     v=mix(v,vec3f(an.x,-.08,an.y)*U.vo.w*1.1+jit*U.vo.w*.5,g*.9);s.x=mix(s.x,-.30,g*.9);s.y=max(s.y,g*2.4);s.w=max(s.w,g*.95);}
+    s.y=max(s.y,m*select(1.7,2.6,side>.3));s.w=max(s.w,m*hot*(.7+.6*vn3(p/r0*4.+t*.3)));qx=max(qx,m*select(select(9.,1.,side>.3),130.,st>2.5));}
   }else if(D.b.y<1.5){
    if(t<D.c.z+dt){
     let dir=normalize(rv+vec3f(.001));

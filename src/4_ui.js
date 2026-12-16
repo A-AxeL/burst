@@ -127,7 +127,7 @@ const fClk=t=>!t?'0 s':t<1e-6?(t*1e9).toFixed(0)+' ns':t<1e-3?(t*1e6).toFixed(t<
 $('#pre').onclick=e=>{const b=e.target.closest('button');if(b)preset(+b.dataset.i)};
 function preset(i){const p=PRE[i];{const q=SPOT[p.n]||HOME[p.env];S.lat=q[0];S.lon=q[1];S.placed=!!SPOT[p.n];EARTH.hand=false}Object.assign(S,{W:p.W??1,h:p.h??2,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin',wdir:p.wdir??37,m:p.m??null,fleet:!!p.fleet,hm:null,line:0,pair:0,kind:p.kind||(p.fu?'hyd':'fis'),eff:p.W&&p.kg?p.W*1e6/p.kg:0,lvl:'fifties'},p.p);S.des=Object.keys(DESIGN).find(k=>isNuke()&&DESIGN[k].fu===S.fu&&DESIGN[k].jk===S.jk)||'own';S.kg=p.kg??p.W*1e6/KIND[S.kind].rate();kgU=bestU(S.kg);derive();S.bomb=false;const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:S.h>0?S.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;cam.iss=0;if(p.cam==='iss')cam.aim=true;Object.assign(FOV,{orbit:46,ground:68,fly:60,iss:52});curPre=i;reset();sync();
   // keep the light falling on each scene from the side it was composed for
-  if(p.cam==='orbit'){const a=(p.tod-12)/12*Math.PI*.9+.9,s=sunState(),n=Math.atan2(s.d[0],s.d[2]),o=s.night?2.2:a;cam.yaw=cam.gyaw=.6+n-o}}
+  if(p.cam==='orbit'){const a=(p.tod-12)/12*Math.PI*.9+.9,s=sunState(),n=Math.atan2(s.d[0],s.d[2]),o=s.night?2.2:a;cam.yaw=cam.gyaw=p.yaw??.6+n-o}}
 // one drawer at a time, beside the rail. Setting up is over once it goes off, so those drawers get out of the way
 let open=null;
 function show(s){open=s;document.body.classList.toggle('open',!!s);$('#draw').hidden=!s;document.querySelectorAll('#draw section').forEach(e=>e.classList.toggle('show',e.id==='s-'+s));document.querySelectorAll('#rail button').forEach(b=>b.setAttribute('aria-expanded',b.dataset.s===s));if(s){$('#draw').scrollTop=0;foT1=0}}
@@ -176,13 +176,13 @@ function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#hud').hidden=!has||S.bomb;$('
   if(!has)return;
   const c=last.c?.p||[0,0,0];let dp=0,arr=1e9;for(const D of S.dets){const d=Math.hypot(c[0]-D.x,c[1]-D.h,c[2]-D.z);dp=Math.max(dp,tabAt(D.T,d,1));arr=Math.min(arr,tabAt(D.T,d,0)-D.t)}
   const q=OB.q,psi=dp*14.7,r=FO.rate,d=FO.prompt+FO.dose,w=Math.round(OB.wind*2.237),vis=(k,on)=>{$('#h-'+k).hidden=$('#h-'+k+'0').hidden=!on};
-  val('#h-a',arr>0?'in '+arr.toFixed(arr<10?1:0)+' s':'has passed');val('#h-p',psi.toFixed(dp<.07?2:1)+' psi',wreck(psi));
+  val('#h-a',inSpace()?'none, no air':arr>0?'in '+arr.toFixed(arr<10?1:0)+' s':'has passed');val('#h-p',psi.toFixed(dp<.07?2:1)+' psi',wreck(psi));
   val('#h-q',(q<10?q.toFixed(1):Math.round(q))+' cal/cm²',q>=8?'3rd degree burns':q>=5?'2nd degree burns':q>=2?'1st degree burns':'');
   vis('w',w>0);val('#h-w',w+' mph');vis('n',FO.prompt>=1);val('#h-n',fR(FO.prompt)+' R');
   vis('g',s);val('#h-g',r<.001?'none':fR(r)+' R/h',FO.arr?'came at '+fClock(FO.arr):'');vis('d',s||d>1);val('#h-d',fR(d)+' R',d>=50?harm(d):'');
   {const m=Math.max(...S.dets.map(quake)),k=1-held(D.W,D.h);vis('m',m>=3.5);val('#h-m','magnitude '+m.toFixed(1),m>=7?'like a major earthquake':m>=6?'like a strong earthquake':'');vis('k',k>.04);val('#h-k',Math.round(k*100)+'% of blast','')}
   vis('v',S.cam==='fly');val('#h-v',fD(V.len(cam.vel))+'/s');
-  val('#h-top',!late()?top?fD(top):'–':LT.gone?'gone':fD(top)+', drifting');val('#h-r',fD(frontR(D.T,D.t)));
+  val('#h-top',inSpace()?'none, no air':!late()?top?fD(top):'–':LT.gone?'gone':fD(top)+', drifting');val('#h-r',inSpace()?'–':fD(frontR(D.T,D.t)));
   if(s&&FO.stat){const n=x=>x<10?x.toFixed(1):Math.round(x).toLocaleString('en');$('#f-a').textContent=n(FO.stat.a)+' km²';$('#f-r').textContent=FO.stat.far?fD(FO.stat.far):'none';let g=0;for(let i=0;i<FO.n;i++)g+=1-FO.on[i];$('#f-g').textContent=Math.round(g/FN*100)+'%'}}
 $('#map').onclick=e=>{const r=e.target.getBoundingClientRect();if(!FO.mc)return;const x=FO.mc[0]+((e.clientX-r.left)/r.width-.5)*mapW,z=FO.mc[1]+((e.clientY-r.top)/r.height-.5)*mapW;S.dist=clamp(Math.hypot(x,z)/1000,.01,1e6);setCam('ground');cam.gp=[x,z];sync()};
 function fail(m){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.textContent=m}
