@@ -85,8 +85,5 @@ function riseOf(){const L=S.dets.filter(D=>D.t<=S.t-S.ep+1),D=L[0];if(!D||D.type
 const capH=(D,r,t)=>{const a=D.h+D.Rf;return a+Math.max(r.H-a,0)*(1-(1-Math.min(t/r.T,1))**2.4)};
 // while it climbs it widens by a quarter of the climb, as every rising bubble does. Then it runs into air as light as itself and spreads
 const capR=(D,r,t)=>{const A=D.Rf*1.05+.25*(capH(D,r,t)-D.h-D.Rf),k=clamp((t-.35*r.T)/Math.max(600-.35*r.T,60),0,1)**.85;return mix(A,Math.max(r.R,A*.8),k)+r.sp*.6};
-// the stem is the one part the grid is too coarse to grow by itself: dust sucked up by the wind behind the ball. Its width and dust come from photographs
-function steer(){const D=S.dets[0],r=D&&!late()?riseOf():null,z={s:0,d:0};if(!r||!CP[3]||D.t<D.ts*1.4)return z;const w=Math.max(CP[4],D.Rf);
-  z.s=Math.max(Math.min(r.q*w,r.q*r.R*1.15),D.Rf*.22);z.d=Math.min(D.dust*1.5,1.15)*sstep(D.ts*1.4,D.ts*4,D.t);return z}
 // the air over a place: where the weather layer ends, and how warm it is at the sea, by latitude
 const tropY=()=>8800+7700*Math.cos(S.lat*RAD)**2.5,surfT=()=>301-45*Math.sin(S.lat*RAD)**2;
