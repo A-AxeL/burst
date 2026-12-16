@@ -18,21 +18,21 @@ function boxE(a,b){const lo=[1e30,1e30,1e30],hi=[-1e30,-1e30,-1e30],n=b[0]-a[0]>
 const EARTH={ok:false};
 async function loadEarth(){
   const pic=async k=>{const b=atob(EMAP[k]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return createImageBitmap(new Blob([u],{type:'image/webp'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'})};
-  const[gr,he,wa,li,cl]=await Promise.all(['ground','height','water','lights','clouds'].map(pic)),A=GPUTextureUsage,W=4096,H=2048;
+  const[gr,he,wa,li,cl]=await Promise.all(['ground','height','water','lights','clouds'].map(pic)),A=GPUTextureUsage,W=gr.width,H=gr.height;
   const tex=(i,f,w,h,m=1)=>dev.createTexture({size:[w,h],format:f,mipLevelCount:m,usage:A.TEXTURE_BINDING|A.RENDER_ATTACHMENT|A.COPY_DST}),put=(b,f,m)=>{const t=tex(0,f,b.width,b.height,m);dev.queue.copyExternalImageToTexture({source:b},{texture:t},[b.width,b.height]);return t};
-  G.eaA=put(gr,'rgba8unorm-srgb',13);G.eaB=tex(0,'rgba8unorm',W,H,13);const sm=dev.createSampler({magFilter:'linear',minFilter:'linear'}),four=[he,wa,li,cl].map(b=>put(b,'rgba8unorm',1));
+  G.eaA=put(gr,'rgba8unorm-srgb',14);G.eaB=tex(0,'rgba8unorm',W,H,14);const sm=dev.createSampler({magFilter:'linear',minFilter:'linear'}),four=[he,wa,li,cl].map(b=>put(b,'rgba8unorm',1));
   G.sE=dev.createSampler({magFilter:'linear',minFilter:'linear',mipmapFilter:'linear',addressModeU:'repeat',addressModeV:'clamp-to-edge'});
   const pipe=(code,format)=>{const m=dev.createShaderModule({code});return dev.createRenderPipelineAsync({layout:'auto',vertex:{module:m,entryPoint:'vs'},fragment:{module:m,entryPoint:'fs',targets:[{format}]}})};
   const[pk,mA,mB]=await Promise.all([pipe(W_PACK,'rgba8unorm'),pipe(W_MIP,'rgba8unorm-srgb'),pipe(W_MIP,'rgba8unorm')]),e=dev.createCommandEncoder(),lv=(t,i)=>t.createView({baseMipLevel:i,mipLevelCount:1});
   const go=(p,out,ent)=>{const r=e.beginRenderPass({colorAttachments:[{view:out,loadOp:'clear',storeOp:'store'}]});r.setPipeline(p);r.setBindGroup(0,dev.createBindGroup({layout:p.getBindGroupLayout(0),entries:ent.map((x,i)=>({binding:i,resource:x}))}));r.draw(3);r.end()};
-  go(pk,lv(G.eaB,0),[four[0].createView(),sm,...four.slice(1).map(t=>t.createView())]);for(const[t,p]of[[G.eaA,mA],[G.eaB,mB]])for(let i=1;i<13;i++)go(p,lv(t,i),[lv(t,i-1),sm]);
+  go(pk,lv(G.eaB,0),[four[0].createView(),sm,...four.slice(1).map(t=>t.createView())]);for(const[t,p]of[[G.eaA,mA],[G.eaB,mB]])for(let i=1;i<14;i++)go(p,lv(t,i),[lv(t,i-1),sm]);
   dev.queue.submit([e.finish()]);four.forEach(t=>dev.queue.onSubmittedWorkDone().then(()=>t.destroy()));G.eaA=G.eaA.createView();G.eaB=G.eaB.createView();
   // small copies for the program itself, to know what kind of ground a click has hit
   const read=b=>{const c=document.createElement('canvas');c.width=2048;c.height=1024;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0,2048,1024);return x.getImageData(0,0,2048,1024).data};EARTH.g=read(gr);EARTH.w=read(wa);EARTH.h=read(he);EARTH.ok=true;[gr,he,wa,li,cl].forEach(b=>b.close())}
 // a map value between its pixels
 const mapAt=(m,la,lo)=>{const x=(lo+180)/360*2048-.5,y=clamp((90-la)/180*1024-.5,0,1022.99),i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,v=(a,b)=>m[(b*2048+((a%2048)+2048)%2048)*4];return mix(mix(v(i,j),v(i+1,j),f),mix(v(i,j+1),v(i+1,j+1),f),g)};
 // how high the hills on the horizon are: as high as the real ones within a hundred kilometres
-const HILL={};function hillA(){if(!EARTH.ok||S.env===2)return[2300,1300,0,2900,900][S.env];const k=S.lat+','+S.lon;if(HILL.k===k)return HILL.v;let a=1e9,b=0;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const h=(mapAt(EARTH.h,S.lat+i*.3,S.lon+j*.3/Math.max(Math.cos(S.lat*RAD),.2))/255)**2*8500;a=Math.min(a,h);b=Math.max(b,h)}HILL.k=k;return HILL.v=clamp((b-a)*1.25,60,4500)}
+const HILL={};function hillA(){if(!EARTH.ok||S.env===2)return[2300,1300,0,2900,900][S.env];const k=S.lat+','+S.lon;if(HILL.k===k)return HILL.v;let a=1e9,b=0;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const h=(mapAt(EARTH.h,S.lat+i*.3,S.lon+j*.3/Math.max(Math.cos(S.lat*RAD),.2))/255)**2*6400;a=Math.min(a,h);b=Math.max(b,h)}HILL.k=k;return HILL.v=clamp((b-a)*1.25,60,4500)}
 /* volcanoes: the mountain stands there before it goes off */
 const volc=()=>S.kind!=='vol'?[0,1]:S.voS==='sea'?[170,2600]:[1900,8800];
 // a burst in space: the shell of the magnetic field it lies on. Field lines stay on one shell, r = L cos^2(latitude)

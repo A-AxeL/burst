@@ -207,7 +207,9 @@ function buildInst(){
   // a house: walls and a pitched roof, marked by a negative seed
   const house=(x,z,w,d,h)=>{if(Math.abs(riverD(x,z))<106||boulD(x,z)<24)return;solid(x,z,w,d,h*.7);a.push(x,0,z,-(tr2()*100+.01),w,h,d,h)};
   const box=(x,z,w,d,h)=>{const q=Math.max(w,d)*.6;if(Math.abs(riverD(x,z))<100+q||boulD(x,z)<19+q*.9)return;solid(x,z,w,d,h);const big=h>34,nx=big&&!low?2:1,ny=Math.max(1,Math.min(big?9:2,Math.round(h/(big?17:7))));
-    for(let i=0;i<nx;i++)for(let k=0;k<nx;k++)for(let j=0;j<ny;j++)a.push(x+(i-(nx-1)/2)*w/nx,j*h/ny,z+(k-(nx-1)/2)*d/nx,r()*100+.01,w/nx,h/ny,d/nx,h)};
+    for(let i=0;i<nx;i++)for(let k=0;k<nx;k++)for(let j=0;j<ny;j++)a.push(x+(i-(nx-1)/2)*w/nx,j*h/ny,z+(k-(nx-1)/2)*d/nx,r()*100+.01,w/nx,h/ny,d/nx,h);
+    // lift housing, plant rooms, water tanks
+    if(h>13&&!low)for(let q=h>34?3:1+(tr2()<.5);q--;){const a1=.14+.22*tr2(),b1=.14+.22*tr2();a.push(x+(tr2()-.5)*w*(.9-a1),h,z+(tr2()-.5)*d*(.9-b1),tr2()*100+.01,w*a1,2.4+tr2()*3.2,d*b1,h)}};
   if(S.env===1){const p=110,m=80;
     for(let i=-m;i<=m;i++)for(let k=-m;k<=m;k++){const x=i*p+55-55+0,z=k*p,R0=Math.hypot(x,z);if(!builtC(i,k)||r()<.05)continue;
       const c=Math.exp(-((R0/950)**2))+.45*Math.exp(-((Math.hypot(x-2600,z+1500)/520)**2)),cx=x+55,cz=z+55,sb=subC(i,k);
@@ -215,6 +217,7 @@ function buildInst(){
       if(R0>1300&&!sb&&tr2()<.9)for(let q=(low?2:3)+tr2()*(low?2:5)|0;q--;){const e=tr2()<.6;tree(cx+(e?(tr2()-.5)*84:(tr2()<.5?-1:1)*41),cz+(e?(tr2()<.5?-1:1)*(tr2()<.5?41:2):(tr2()-.5)*84),6+tr2()*7)}
       if(sb){ // two rows of houses back to back, gardens between
         for(const s of[-1,1])for(let q=0;q<4;q++){if(tr2()<(low?.55:.10))continue;const w=9+tr2()*4.5,d=7.5+tr2()*2,two=tr2()<.62;house(cx-31.5+q*21+(tr2()-.5)*2,cz+s*(27.5+tr2()*2),w,d,(two?5.5:3)+.36*Math.min(w,d))}
+        if(!low)for(const s of[-1,1])for(let q=0;q<5;q++){if(tr2()<.35)continue;tree(cx-40+q*20+(tr2()-.5)*7,cz+s*(39.6+tr2()),7+tr2()*8)} // along the street
         for(let q=(low?1:4)+tr2()*(low?2:5)|0;q--;){const e=tr2()<.5;tree(cx+(tr2()-.5)*84,e?cz+(tr2()<.5?-1:1)*(39+tr2()*2):cz+(tr2()-.5)*30,5+tr2()*8)}continue}
       if(c>.16){const w=42+r()*34,d=42+r()*34,h=18+c*(60+r()**2.2*230);box(cx,cz,w,d,h);if(h>95&&r()<.6)box(cx,cz,w*.55,d*.55,h*(1.1+.25*r()));}
       else{const n=c>.03||r()<.3?2:3,s=84/n;for(let u=0;u<n;u++)for(let v=0;v<n;v++){if(r()<.18)continue;const h=n===2?9+r()**2*26:5+r()*5;box(cx-42+s*(u+.5),cz-42+s*(v+.5),s*(.55+.3*r()),s*(.55+.3*r()),h)}}}
@@ -542,7 +545,7 @@ function render(dtR){
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
   const wreck=broken(),SM={16:G.smT,17:G.smS};let f0=true;if(G.nIns&&!wreck)for(const t of seen(inView())){if(f0){f0=false;d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i)}else r.drawIndexed(36,thin(t),0,0,t.i)}
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
-  if(nr&&S.env===4){d(P.tree0,NB,660,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
+  if(nr&&S.env===4){d(P.tree0,NB,900,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
   if(nr&&S.env===1){d(P.prop,NB,216,2000);d(P.car,NB,1656,480)}
   if(!S.dets.length||S.ep===0&&S.dets[0].t<(S.dets[0].chem?S.dets[0].ts*.5:8e-3)){const k=bombKind(),q=bombAt(k);if(S.num<2&&S.kind!=='vol'&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<Math.max(4000,bombBox(k).v*9))d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);

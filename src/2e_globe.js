@@ -8,7 +8,7 @@ struct F{@location(0) c:vec4f,@builtin(frag_depth) z:f32};
  let n=vec2f(f.x/U.res.x*2.-1.,1.-f.y/U.res.y*2.);let rd=U.cf.xyz+U.cr.xyz*n.x+U.cu.xyz*n.y;let rl=length(rd);let d=rd/rl;
  let s=sph(0.,d);if(s.y<=0.||s.x<=0.||s.x>5e8||U.gy.y>0.){discard;}
  let dE=g2e(d);let P=U.ce.xyz+dE*s.x;let p=unb(P);if(distance(p.xz,meshC())<7.2e5){discard;}
- var O:F;O.z=U.cf.w*rl/s.x;let g=veilG(globe(vec3f(p.x,0.,p.z),P,d,dE,s.x),p,P);O.c=vec4f(min(aerial(g.xyz,d,s.x,4e4*g.w),vec3f(3e4)),1.);return O;}`;
+ var O:F;O.z=U.cf.w*rl/s.x;let g=veilG(globe(vec3f(p.x,0.,p.z),P,d,dE,s.x),p,P);O.c=vec4f(min(aerial(g.xyz,d,s.x,4e4*g.w+gTop),vec3f(3e4)),1.);return O;}`;
 /* the planet in pieces: a shell of rock cut into 2400 plates, which move as about ninety large fragments. Each keeps its own patch of the map on top and glows inside.
    It starts where the burst was and goes round to the far side */
 W_R.shard=R_SKY+R_SHK+R_GLOBE+/*wgsl*/`
@@ -39,7 +39,7 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
  let v=i.p-U.ce.xyz;let dist=length(v);let dE=v/dist;let n0=normalize(i.o);let x=i.o;let N0=normalize(cross(dpdx(i.p),dpdy(i.p)));let N=select(N0,-N0,dot(N0,dE)>0.);
  let n=nzw(x/1.6e6).x*.5+nzw(x.zxy/5e5).x*.3+nzw(x.yzx/1.5e5).x*.2;let S=U.sunT.xyz;let px=dist*U.cr.w*2./U.res.x;var c=vec3f(0);var T=0.;
  let age=exp(-U.gy.x/2.2e4);
- if(i.dp<.0005){let q=ecef(n0);let uv=euv(q);let l=log2(max(px,1.)/9783.);var alb=textureSampleLevel(eaA,smpE,uv,max(l,0.)).xyz;// the wave runs out from the burst: white light at its edge, behind it burned ground and a web of glowing cracks
+ if(i.dp<.0005){let q=ecef(n0);let uv=euv(q);let l=log2(max(px,1.)/4892.);var alb=textureSampleLevel(eaA,smpE,uv,max(l,0.)).xyz;// the wave runs out from the burst: white light at its edge, behind it burned ground and a web of glowing cracks
   let fr=acos(clamp(n0.y,-1.,1.))/PI;let tf=U.gy.x-fr*1200./pow(max(U.gy.y,1.),.35);let wv=smoothstep(-40.,160.,tf+(n-.5)*260.);
   alb=mix(alb,vec3f(.050,.042,.037)*(.4+1.2*n),wv*.93);let w=(nzw(x/3.1e6).xyz-.5)*5e5;let a1=abs(nzw((x+w)/4.4e6).z-.5);let a2=abs(nzw((x.zxy+w)/1.7e6+.3).z-.5);
   let ck=max(smoothstep(.030,.004,a1),smoothstep(.040,.006,a2)*.85);c=alb/PI*(U.sunT.w*sat(dot(n0,S))*.5+U.sunT.w*sat(dot(N,S))*.5+vec3f(.2))+vec3f(1.,.42,.12)*5.*exp(-tf*tf/4e3)*(.4+n);T=2.5*ck*wv*(.6+.5*age)*(.8+.4*n);}
@@ -95,4 +95,4 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f};
 @fragment fn fs(i:V)->@location(0) vec4f{return textureSampleLevel(a,s,i.u,0.);}`;
 const W_PACK=/*wgsl*/`@group(0) @binding(0) var a:texture_2d<f32>;@group(0) @binding(1) var s:sampler;@group(0) @binding(2) var b:texture_2d<f32>;@group(0) @binding(3) var c:texture_2d<f32>;@group(0) @binding(4) var d:texture_2d<f32>;
 @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32((i&1)*4)-1.,f32((i&2)*2)-1.,0.,1.);}
-@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let u=q.xy/vec2f(4096.,2048.);return vec4f(textureSampleLevel(a,s,u,0.).x,textureSampleLevel(b,s,u,0.).x,textureSampleLevel(c,s,u,0.).x,textureSampleLevel(d,s,u,0.).x);}`;
+@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let u=q.xy/vec2f(textureDimensions(b));return vec4f(textureSampleLevel(a,s,u,0.).x,textureSampleLevel(b,s,u,0.).x,textureSampleLevel(c,s,u,0.).x,textureSampleLevel(d,s,u,0.).x);}`;

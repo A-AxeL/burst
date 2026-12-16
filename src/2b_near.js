@@ -30,7 +30,7 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@l
  if(LOD==0){
   if(vi<60u){let s=vi/30u;let q=(vi%30u)/6u;let k=corner(vi%6u);let a=(f32(q)+k.x)*PI*.4;let y=(f32(s)+k.y)*.5;let r=H*.0125*(1.06-y)+.012;
    L=vec3f(cos(a)*r,y*H*.93-.4*(1.-y),sin(a)*r);n=vec3f(cos(a),0.,sin(a));uv=vec2f(a*.6,y*H);}
-  else{kind=1.;let w=vi-60u;let j=w/30u;let q=(w%30u)/6u;let k=corner(w%6u);let f=f32(j)/19.;let a=(f32(q)+.5*f32(j&1u)+.25*h11(sd+f32(j)*3.1))*PI*.4;
+  else{kind=1.;let w=vi-60u;let j=w/30u;let q=(w%30u)/6u;let k=corner(w%6u);let f=f32(j)/27.;let a=(f32(q)+.5*f32(j&1u)+.25*h11(sd+f32(j)*3.1))*PI*.4;
    let rr=R*(1.04-f*.93)*(.8+.4*h11(sd+f32(w/6u)*1.7));let y=H*(.12+.865*f);let dir=vec3f(cos(a),0.,sin(a));let sde=vec3f(-dir.z,0.,dir.x);let u=k.x;let vv=k.y*2.-1.;
    L=vec3f(0,y,0)+dir*rr*u+sde*vv*rr*.52*(.35+.65*u)+vec3f(0,-rr*.38*u*u-abs(vv)*rr*.14*u+rr*.10,0);n=normalize(vec3f(0,1,0)+dir*.75+sde*vv*.35);uv=vec2f(u,vv);}
  }else{kind=2.;let q=vi/6u;let k=corner(vi%6u);let a=f32(q)*PI/3.+sd;let x=(k.x*2.-1.);let dir=vec3f(cos(a),0.,sin(a));L=dir*x*R*1.05+vec3f(0,k.y*H,0);n=normalize(vec3f(0,.7,0)+dir*x+vec3f(-dir.z,0,dir.x)*.3);uv=vec2f(x,k.y);}
@@ -58,11 +58,11 @@ fn nt(p:vec2f)->f32{return vn2(p);}
  if(i.u.z<.5){let bk=vn2(vec2f(i.u.x*9.,i.u.y*2.3));alb*=.5+.9*bk;}
  else if(i.u.z<1.5){leaf=1.;let u=i.u.x;let w=abs(i.u.y);
   // twig, side shoots, then individual needles that merge with distance
-  let spine=.030*(1.-u);let c0=u*15.-w*4.2+.5*vn2(vec2f(u*7.+i.m.x*30.,i.u.y*2.));let nd=abs(fract(c0)-.5)*2.;let len=(1.-u*.72)*(.70+.30*h11(floor(c0)*3.1+sign(i.u.y)+i.m.x*57.));
-  let nz2=abs(fract(w*34.+c0*1.5)-.5)*2.;let ln2=.62+.38*h11(floor(w*34.+c0*1.5)*1.7+floor(c0));let far=sat(px*14.);let rib=step(nd,.10+.10*far);let ndl=smoothstep(.86,.52,nz2)*step(nd,.94*ln2)*(1.-far)+far*.60*step(nd,.92);
+  let spine=.030*(1.-u);let c0=u*19.-w*5.2+.6*vn2(vec2f(u*7.+i.m.x*30.,i.u.y*2.));let nd=abs(fract(c0)-.5)*2.;let len=(1.-u*.72)*(.70+.30*h11(floor(c0)*3.1+sign(i.u.y)+i.m.x*57.));
+  let nz2=abs(fract(w*34.+c0*1.5)-.5)*2.;let ln2=.62+.38*h11(floor(w*34.+c0*1.5)*1.7+floor(c0));let far=sat(px*14.);let rib=step(nd,.16+.14*far);let ndl=smoothstep(.95,.66,nz2)*step(nd,.99*ln2+.06)*(1.-far)+far*.80*step(nd,.97);
   var a=step(w,spine)+step(w,len)*max(rib,ndl);
   al=sat(a);al*=step(i.m.z*1.15,hash+.35*(1.-u));
-  alb=mix(vec3f(.016,.029,.013),vec3f(.043,.060,.026),u*.75+.35*vn2(i.p.xz*1.7))*(.75+.5*i.m.x);}
+  alb=mix(vec3f(.016,.029,.013),vec3f(.043,.060,.026),u*.75+.35*vn2(i.p.xz*1.7))*(.75+.5*i.m.x)*mix(.42,1.12,smoothstep(0.,.75,u));}
  else{leaf=1.;let x=abs(i.u.x);let y=i.u.y;let lay=fract(y*11.+i.m.x);let w=(1.05-y)*(.55+.45*(1.-lay))*(.85+.3*vn2(vec2f(y*31.,i.u.x*9.+i.m.x*50.)));
   al=step(x,w)*step(.07,y)+step(x,.035)*step(y,.2);al*=step(i.m.z*1.1,fract(hash+floor(i.u.x*4.)*.31+floor(y*13.)*.17)+.25);alb=mix(vec3f(.013,.024,.011),vec3f(.036,.052,.022),(1.-lay)*.7+.2*i.m.x);}
  if(al<.05){discard;}
