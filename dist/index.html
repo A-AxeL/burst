@@ -1430,7 +1430,9 @@ fn cnr(k:u32)->vec2f{return array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),
 fn lit(p:vec3f)->vec3f{return U.sunC0.xyz*.45*sat(U.sunD.y+.25)+U.amb.xyz*PI*.8+fireAt(p,vec3f(0,1,0),1.5)*.8;}
 fn clipE(p:vec3f)->vec4f{return U.vp*vec4f(p,1);}
 `;
-W_N.psprite=R_PV+/*wgsl*/`
+W_N.psprite=R_PV+R_SHAD+/*wgsl*/`
+// how much sun gets through the dust and clouds to this piece
+fn litS(p:vec3f,s:f32)->vec3f{return U.sunC0.xyz*.45*sat(U.sunD.y+.25)*s+U.amb.xyz*PI*.8*(.55+.45*s)+fireAt(p,vec3f(0,1,0),1.5)*.8;}
 struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpolate(flat) c:vec4f,@location(2) @interpolate(flat) t:vec4f,@location(3) vz:f32};
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let q=P[ii+NCH];let ty=q.a.x;if(q.a.w<.5){return O;}let rel=q.p.xyz-U.cam.xyz;let z=dot(rel,U.cf.xyz);if(z<.25){return O;}let dist=length(rel);
@@ -1439,7 +1441,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
  if(ty==0.){sz=.0025+.003*r;al=mix(.02,.40,sat(U.obs1.w*40.))*smoothstep(.4,1.5,z);alb=select(vec3f(.36,.30,.235),vec3f(.6),env==3||env==2);ln=vl*.014;}
  else if(ty==1.){ // scraps: paper, card and cloth in a city, leaves in a forest, dry scrub elsewhere
   if(env==2||z<1.6){return O;}let pa=env==1;let pick=fract(r*53.);let rest=q.v.w<.5;
-  if(pa){if(pick>select(.060,.004,q.p.w<=0.)){return O;}sz=.035+.075*fract(r*191.);let m=fract(r*7.3);alb=select(select(vec3f(.30,.24,.17),vec3f(.15,.15,.16),m>.75),vec3f(.50,.48,.43)*(.55+.45*fract(r*71.)),m>.45);alb=mix(alb,vec3f(.05),smoothstep(10.,22.,U.obs1.z)*fract(r*311.)*.9);}
+  if(pa){if(pick>select(.060,.004,q.p.w<=0.)){return O;}sz=.035+.075*fract(r*191.);let m=fract(r*7.3);alb=select(select(vec3f(.30,.24,.17),vec3f(.15,.15,.16),m>.75),vec3f(.40,.38,.34)*(.45+.55*fract(r*71.)),m>.55);alb=mix(alb,vec3f(.05),smoothstep(10.,22.,U.obs1.z)*fract(r*311.)*.9);}
   else if(env==4){if(pick>.6){return O;}sz=.010+.020*r;alb=mix(vec3f(.10,.075,.03),vec3f(.07,.10,.03),fract(r*9.));}
   else{if(pick>.10){return O;}sz=.010+.018*r;alb=vec3f(.20,.16,.095)*(.6+.6*fract(r*9.));if(env==3){alb=vec3f(.6);}}
   let a=q.a.z;let ax=normalize(vec3f(sin(r*40.),cos(r*23.)+.2,sin(r*57.)));if(rest){A=vec3f(cos(a),0,sin(a));B=vec3f(-sin(a),0,cos(a));}else{A=normalize(cross(ax,vec3f(sin(a),cos(a),.3)));B=cross(A,ax);}
@@ -1455,7 +1457,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
  // never thinner than a pixel: trade width for opacity
  let pxw=z*U.cr.w*2./U.res.x;let w=max(sz,pxw*.6);al*=min(sz/w,1.)*select(1.,w/max(w,.0001),true);if(ln>w){B=vp/max(vl,1e-4);A=normalize(cross(B,U.cf.xyz));}else{ln=0.;}
  let pos=q.p.xyz+A*k.x*w+B*k.y*(w+ln*.5);al*=smoothstep(BX,BX*.8,length(rel.xz))*exp(-U.obs1.w*dist*.7);al*=mix(1.,.55,sat(ln/(w*30.)));
- if(al<.004){return O;}O.q=clipE(pos);O.u=k;var Lt=lit(q.p.xyz)*lf;if(ty==5.){let a0=U.sunC0.xyz*.35+U.amb.xyz*PI*.7;Lt=a0+(Lt-a0)*.22;}O.c=vec4f(alb/PI*Lt+em,al);O.t=vec4f(ty,r,0,0);O.vz=z;return O;}
+ if(al<.004){return O;}O.q=clipE(pos);O.u=k;let su=sunMap(q.p.xyz+vec3f(0,.3,0))*shadow(q.p.xyz);if(ty==2.){em*=su;}var Lt=litS(q.p.xyz,su)*lf;if(ty==5.){let a0=U.sunC0.xyz*.35*su+U.amb.xyz*PI*.7*(.55+.45*su);Lt=a0+(Lt-a0)*.22;}O.c=vec4f(alb/PI*Lt+em,al);O.t=vec4f(ty,r,0,0);O.vz=z;return O;}
 @fragment fn fs(i:V)->@location(0) vec4f{
  let zd=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<zd){discard;}var a=i.c.w;let r2=dot(i.u,i.u);
  if(i.t.x==5.){let n=vn2(i.u*1.9+i.t.y*50.)*.5+vn2(i.u*4.3+i.t.y*90.)*.32+vn2(i.u*9.7+i.t.y*70.)*.18;a*=sat((1.-sqrt(r2))*1.6)*smoothstep(.36,.72,n);a*=sat((U.cf.w/max(zd,1e-9)-i.vz)/.7);}
@@ -2304,7 +2306,7 @@ function render(dtR){
     r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});
     {const FB={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,12:G.shk};if(S.env===4)d(P.flame0,FB,24,72*72);
      if(S.env===1&&S.dets.length)for(const t of seen(inView()).filter(t=>t.k<460).reverse())d(P.flame1,FB,30,t.n,0,0,t.i)}
-    d(P.psprite,{0:U,1:G.prt,2:R.dep},6,np-5000);if(FO.rain>.01||FO.ash>.01)d(P.fall,{0:U,2:R.dep,10:G.skyT,11:G.sC},6,11000);r.end()}
+    d(P.psprite,{0:U,1:G.prt,2:R.dep,11:G.sC,13:G.lt,16:G.smT,17:G.smS},6,np-5000);if(FO.rain>.01||FO.ash>.01)d(P.fall,{0:U,2:R.dep,10:G.skyT,11:G.sC},6,11000);r.end()}
   c=e.beginComputePass();run(c,P.expo,{0:U,1:R.hdr,2:G.exp},1);c.end();
   let s=R.hdr;for(const b of R.bl){fs(P.down,b,{0:U,1:s,2:G.sC});s=b}
   for(let i=R.bl.length-2;i>=0;i--)fs(P.up,R.bl[i],{0:U,1:R.bl[i+1],2:G.sC},'load');

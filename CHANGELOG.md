@@ -7,6 +7,7 @@
 - Pale outlines and speckles round trees, lamp posts, cars and debris are gone. Haze in front of a leaf was being blended over time with haze in front of the sky behind it.
 - Flames sit on walls, roofs, rubble heaps and along fallen trunks, with separate tongues, instead of cones over open ground.
 - Litter is sparse and almost absent before the blast. Glass glints only when a splinter mirrors the sun. Leaves are leaf shaped. Dust specks and ash no longer look like snow.
+- Scraps, leaves and glass are shaded by the dust and clouds above them instead of glowing in the murk.
 - Rain, ash and swaying grass stop on pause and slow down with slow motion.
 
 ## 0.9.2 - 2026-12-15

@@ -517,7 +517,7 @@ function render(dtR){
     r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});
     {const FB={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,12:G.shk};if(S.env===4)d(P.flame0,FB,24,72*72);
      if(S.env===1&&S.dets.length)for(const t of seen(inView()).filter(t=>t.k<460).reverse())d(P.flame1,FB,30,t.n,0,0,t.i)}
-    d(P.psprite,{0:U,1:G.prt,2:R.dep},6,np-5000);if(FO.rain>.01||FO.ash>.01)d(P.fall,{0:U,2:R.dep,10:G.skyT,11:G.sC},6,11000);r.end()}
+    d(P.psprite,{0:U,1:G.prt,2:R.dep,11:G.sC,13:G.lt,16:G.smT,17:G.smS},6,np-5000);if(FO.rain>.01||FO.ash>.01)d(P.fall,{0:U,2:R.dep,10:G.skyT,11:G.sC},6,11000);r.end()}
   c=e.beginComputePass();run(c,P.expo,{0:U,1:R.hdr,2:G.exp},1);c.end();
   let s=R.hdr;for(const b of R.bl){fs(P.down,b,{0:U,1:s,2:G.sC});s=b}
   for(let i=R.bl.length-2;i>=0;i--)fs(P.up,R.bl[i],{0:U,1:R.bl[i+1],2:G.sC},'load');
