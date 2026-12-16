@@ -114,7 +114,7 @@ select{font:inherit;font-weight:600;color:var(--ink);background:var(--well);bord
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
 <dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 2 3 4</dt><dd>Orbit, ground, fly, bomb</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
-<p class="note">Burst v0.9.0, <span id="h-f"></span></p></section>
+<p class="note">Burst v0.9.1, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
 <dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-m0">Ground shake</dt><dd id="h-m"></dd><dt id="h-k0">Lost to space</dt><dd id="h-k"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
@@ -255,11 +255,18 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
   if(all(u2>vec3f(m))&&all(u2<vec3f(1.-m))&&all(u1>vec3f(m*.4))&&all(u1<vec3f(1.-m))){let a=U.fo.w*capw;let w2=wide(tv,u2,m).xyz-wnd;let r2=vec3f(w2.x*ct+w2.z*sn,w2.y,w2.z*ct-w2.x*sn)+wnd;v+=a*(r2-wide(tv,u1,m).xyz);let ds=wide(ts,u2,m)-wide(ts,u1,m);s=max(s+a*.8*ds*smoothstep(.0,.2,s.y+s.z+s.w+abs(s.x)),vec4f(-1.,0.,0.,0.));}}
  // eddies too small for the grid mix the cap through. Without them the rolling ring keeps all its spin and opens into a hoop
  if(U.cap.w>1.){let u1=(p-U.domO.xyz)/LO;let rc=length(p.xz-U.cap.xy)/U.cap.w;let w=smoothstep(U.cap.z-1.8*U.cap.w,U.cap.z-1.*U.cap.w,p.y)*smoothstep(1.9,1.3,rc);
-  if(w>0.&&all(u1>vec3f(.06))&&all(u1<vec3f(.94))){let k=w*U.rb1.w;let a=wide(ts,u1,.045);v+=k*.7*(wide(tv,u1,.045).xyz-textureSampleLevel(tv,smp,u1,0.).xyz);s=max(s+k*(a-textureSampleLevel(ts,smp,u1,0.)),vec4f(-1.,0.,0.,0.));}}
+  if(w>0.&&all(u1>vec3f(.06))&&all(u1<vec3f(.94))){let k=w*U.rb1.w;let a=wide(ts,u1,.045);let kv=1.-pow(1.-k,.7+3.*exp(-rc*rc*9.));v+=kv*(wide(tv,u1,.045).xyz-textureSampleLevel(tv,smp,u1,0.).xyz);
+   // and the middle may not shoot far ahead of the ring around it, or a second cloud grows out of the top of the first
+   let R6=.6*U.cap.w/LO;let cc=(vec3f(U.cap.x,p.y,U.cap.y)-U.domO.xyz)/LO;var vr=0.;for(var i=0;i<4;i++){let a=f32(i)*1.5708+.4;vr+=.25*max(textureSampleLevel(tv,smp,cc+vec3f(cos(a),0.,sin(a))*R6,0.).y,0.);}
+   let ta=sqrt(U.det[0].a.y/9.8);let lim=vr*1.3+.05*sqrt(9.8*U.det[0].a.y)+3.*sqrt(9.8*U.det[0].a.y)*smoothstep(13.,5.,U.det[0].p.w/ta);if(v.y>lim){v.y=mix(v.y,lim,min(k*2.5,1.)*smoothstep(U.cap.z-1.3*U.cap.w,U.cap.z-.7*U.cap.w,p.y));}s=max(s+k*(a-textureSampleLevel(ts,smp,u1,0.)),vec4f(-1.,0.,0.,0.));}}
+ // the draught that follows the cap up: it holds the stem together under a cloud that leans with the wind
+ if(U.rb0.x>0.&&U.lt.x<.5){let D=U.det[0];let f=p.y/max(U.cap.z-.75*U.cap.w,1.);if(f<1.15){let ax=mix(D.p.xz,U.cap.xy,f*sqrt(f));let q=length(p.xz-ax)/(U.cap.w*mix(.34,.22,sat(f)));
+  let k=exp(-q*q)*smoothstep(.95,.6,f)*min(D.c.y*1.2,1.)*(1.-exp(-dt*.5*sqrt(9.8/D.a.y)));v.y=mix(v.y,max(v.y,U.rb0.x),k);s.y=max(s.y,k*.55*smoothstep(0.,.3,s.y)*smoothstep(.6,.0,f));}}
  let moist=smoothstep(.02,.22,(s.y+s.z)*min(U.m0.y,3.))*smoothstep(1.1,.6,s.w);
  // rising cloud is heated by condensation, so inside it the lower air acts unstable up to the tropopause
  let tr=smoothstep(U.m1.x-1500.,U.m1.x+2500.,p.y);
- s.x-=v.y*dt*mix(N2g(p.y),mix(-U.sim2.x*(.75+.7*U.env.y)*select(1.,mix(.2,1.,smoothstep(U.cap.z-2.5*U.cap.w,U.cap.z-1.2*U.cap.w,p.y)),U.cap.w>1.),4.2e-5,tr),moist);
+ let vh=select(v.y,min(v.y,max(U.rb0.y,0.)*1.15+2.),U.rb0.y!=0.); // the heat goes with the climb of the whole cloud, or one lucky plume would feed itself and grow a tower
+ s.x-=dt*mix(v.y*N2g(p.y),mix(-vh*U.sim2.x*(.75+.7*U.env.y)*select(1.,mix(.2,1.,smoothstep(U.cap.z-2.5*U.cap.w,U.cap.z-1.2*U.cap.w,p.y)),U.cap.w>1.),v.y*4.2e-5,tr),moist);
  s.w=s.w/pow(1.+3.*U.nB.z*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*U.nB.z*.35);
  let rh=U.env.y;
  let lcl=mix(4200.,500.,rh);
@@ -308,7 +315,7 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
   for(var i=0;i<nD;i++){let D=U.det[i];if(D.p.w<2.||D.b.y>1.5){continue;}
    let g=max(h*2.,90.);let c=floor(p.xz/g);let r=length(p.xz-D.p.xz);
    let on=step(.72,h12(c+D.c.w))*smoothstep(min(D.d.z,4.*D.a.y),min(D.d.z,4.*D.a.y)*.4,r)*smoothstep(4.,30.,D.p.w)*step(length(vec2f(r,D.p.y)),D.a.z-900.)*smoothstep(1500.,500.,D.p.w);
-   let ly=smoothstep(3.*h,h,p.y);s.x=max(s.x,on*.05*ly);s.y=max(s.y,on*.28*ly);}
+   let ly=smoothstep(3.*h,h,p.y);s.x=max(s.x,on*.018*ly);s.y=max(s.y,on*.28*ly);}
  }
  var load=0.;for(var i=0;i<nD;i++){let D=U.det[i];if(D.b.y>1.5&&D.b.y<2.5&&D.p.w>0.){load=.50*smoothstep(3.,14.,D.p.w)*exp(-max(D.p.w-20.,0.)/60.);}}
  if(load>0.){v.y-=9.8*dt*load*smoothstep(.05,.9,s.z);s.z*=exp(-dt*.006*smoothstep(60.,180.,U.det[0].p.w));}
@@ -509,7 +516,8 @@ fn extT(dist:f32,ya:f32,yb:f32)->vec3f{
  let r=8000.*(exp(-max(a,0.)/8000.)-exp(-max(b,0.)/8000.))/dy;let m=1300.*(exp(-max(a,0.)/1300.)-exp(-max(b,0.)/1300.))/dy;
  return exp(-dist*(BR*vec3f(1.,.92,.70)*r+vec3f(5.5e-6)*hz*m));}
 // light scattered in along the way: blue sky, or grey under a closed deck
-fn airL(d:vec3f)->vec3f{return mix(skyL(d),U.amb.xyz*.95,U.cl.w);}
+// haze over the ground. At sunrise it is lit by the whole sky, not only by the yellow strip along the horizon, which alone would turn it olive
+fn airL(d:vec3f)->vec3f{let s=skyL(d);let a=U.amb.xyz;let lu=vec3f(.25,.6,.15);let g=a*dot(s,lu)/max(dot(a,lu),1e-6);return mix(mix(s,g*vec3f(1.12,.96,1.),.62*smoothstep(.26,.03,U.sunD.y)*step(U.sunC0.w,.5)),a*.95,U.cl.w);}
 fn aerial(c:vec3f,d:vec3f,dist:f32,y:f32)->vec3f{
  let T=extT(dist,U.cam.y,y);let hd=normalize(vec3f(d.x,max(d.y,.012)+.01,d.z));// haze is whiter than pure scattering says: dust and moisture mix in
  let w=1.-T;let lo=c*T+airL(hd)*mix(vec3f(dot(w,vec3f(.35,.45,.20))),w,mix(.45,1.,smoothstep(.35,.95,w.y)));let A=smoothstep(3e3,16e3,U.cam.y);if(A<=0.){return lo;}
@@ -628,7 +636,9 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f};
 @vertex fn vs(@builtin(vertex_index) vi:u32)->V{
  let S=512u;let ri=vi/S;let a=f32(vi%S)/f32(S)*2.*PI;
  var r=0.;if(ri>0u){let k=f32(ri-1u);r=4.*pow(1.0365,min(k,292.))*pow(1.17,max(k-292.,0.));} // fine rings out to 140 km, then wide ones to the horizon
- let p=vec2f(cos(a),sin(a))*r;let h=terH(p);let e=max(r*.012,3.);
+ // someone standing far out gets the fine part of the mesh under their own feet
+ let own=U.obs3.w>.5&&dot(U.cam.xz,U.cam.xz)>1.6e8&&U.cam.y<6e3;
+ let p=vec2f(cos(a),sin(a))*r+select(vec2f(0.),floor(U.cam.xz/16.)*16.,own);let h=terH(p);let e=max(r*.012,3.);
  var y=h;if(U.env.x==2.){y=max(h,0.);}
  var O:V;O.n=normalize(vec3f(h-terH(p+vec2f(e,0)),e,h-terH(p+vec2f(0,e))));
  O.p=vec3f(p.x,y,p.y);O.q=U.vp*vec4f(p.x,y,p.y,1);return O;}
@@ -1017,7 +1027,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
       let nox=sat(s.x*9.)*.55+hot*.3;var dc=mix(dustCol(),vec3f(.52,.385,.29),nox);
       alb=mix(dc,vec3f(.985),s.z/(m+1e-3));alb=pow(alb,vec3f(mix(1.,1.35,sat(1.-n.x))));
       let Te=s.w*(.40+1.02*smoothstep(.15,.78,n.x))*mix(.70,1.20,smoothstep(.36,.64,n.z));var ec=bb(Te);let hi=smoothstep(45e3,62e3,p.y);ec=mix(ec,vec3f(.35,1.1,.55),hi*.7);
-      em=ec*min(emis(Te),6e3)*(1.-.0*dd);
+      em=ec*min(emis(Te),6e3);if(late){em*=exp(-U.lt.w*22.);}
      }}}
   }
   if(late&&!ind&&t>=d0&&t<d1){st=h*3.;}
@@ -2093,7 +2103,7 @@ function writeU(dt,to=G.U){
     u.set([k[0],k[1],k[2],gloom(), k[3],FO.rain,FO.ash,Math.min(FO.black,FO.rain>0?1:0), cp[0],cp[1],cp[2],cp[3]*lz>60?cp[3]*lz:0, FO.n||FO.dirty?1:0,S.paint?1:0,foLeft(),roundK(dt), ...FE,Math.random()*6.2832],o);
     const on=late()&&lastRed;if(on){const b=lastRed,h=LT.age/3600,sp=1+.9*Math.min(h,3)**.8,p=[1e9,1e9],q=[-1e9,-1e9],x0=dom.x,z0=dom.z,sv=FO.wv;FO.wv=[LT.x,LT.z];for(let i=0;i<=16;i++){const w=windY(b.y1*i/16);p[0]=Math.min(p[0],x0+(b.x0-x0)*sp+w[0]);q[0]=Math.max(q[0],x0+(b.x1-x0)*sp+w[0]);p[1]=Math.min(p[1],z0+(b.z0-z0)*sp+w[1]);q[1]=Math.max(q[1],z0+(b.z1-z0)*sp+w[1])}FO.wv=sv;
       const c=dt>1e-6?[(LT.x-LT.px)/dt,(LT.z-LT.pz)/dt]:[0,0];LT.px=LT.x;LT.pz=LT.z;
-      u.set([1,sp,Math.exp(-((LT.age/7500)**1.6)),Math.min(LT.age/10000,1), LT.x,LT.z,...c, p[0],Math.max(b.y0-dom.L/N*8,0),p[1],Math.max(eT()-LATE-LT.age,0), q[0],b.y1+dom.L/N*8,q[1],0],o+20)}else u.set([0,1,1,0, 0,0,0,0, 0,0,0,0, 0,0,0,eddyK(dt)],o+20)}
+      u.set([1,sp,Math.exp(-((LT.age/7500)**1.6)),Math.min(LT.age/10000,1), LT.x,LT.z,...c, p[0],Math.max(b.y0-dom.L/N*8,0),p[1],Math.max(eT()-LATE-LT.age,0), q[0],b.y1+dom.L/N*8,q[1],0],o+20)}else u.set([0,1,1,0, 0,0,0,0, S.dets.length===1&&D&&D.type<2&&D.t>D.ts*1.5?Math.min(Math.max(CV[2],0)*.78,1.1*Math.sqrt(9.8*D.Rf)*Math.exp(-D.t/(12*Math.sqrt(D.Rf/9.8)))):0,CV[2],0,0, 0,0,0,eddyK(dt)],o+20)}
   {const k=bombKind(),B=BOMB[k],q=bombAt(k),D=S.dets[0],R_=D&&D.type<2?D.Rf*ballF(D):0,o=132+MAXD*20+88,sp=D&&k===0?sstep(2e-5,8e-5,D.t)*sstep(6e-3,2.5e-3,D.t):0,g=sp?R_*2.2:0;
     u.set([k,Math.abs(S.h),0,R_, g?Math.min(B.b[0],0):B.b[0],Math.max(B.b[1],g),Math.max(B.b[2],g),Math.max(B.b[3],g), ...q,D?1+(sp?.5+.5*sp:0):0],o)}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*20+51]=late()?0:Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}

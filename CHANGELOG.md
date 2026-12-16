@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1 - 2026-12-15
+- The stem stays joined to the cap: a draught follows the cloud up and leans with the wind. Trinity no longer comes apart.
+- Caps no longer grow a second cloud out of the top. The middle of a cap cannot outrun the ring around it, and the heat of condensation follows the climb of the whole cloud.
+- Sunrise haze over the ground is grey-mauve instead of olive.
+- Standing far out (over about 13 km) no longer puts the viewer under coarse terrain: the fine part of the ground follows the viewer.
+- Very large clouds stop glowing once the sim hands over to drifting.
+
 ## 0.9.0 - 2026-12-15
 - Yields up to 1 gigaton, with a preset for Gnomon, the 1 Gt bomb proposed in 1954 and never built.
 - What changes at that size: the part of the blast that bursts out of the top of the air no longer counts towards damage below, heat is limited by the curve of the earth and carries further over the haze, the upper air glows red as the shock passes through, dust walls stop growing with the blast, and daylight dims afterwards.

@@ -12,7 +12,8 @@ fn extT(dist:f32,ya:f32,yb:f32)->vec3f{
  let r=8000.*(exp(-max(a,0.)/8000.)-exp(-max(b,0.)/8000.))/dy;let m=1300.*(exp(-max(a,0.)/1300.)-exp(-max(b,0.)/1300.))/dy;
  return exp(-dist*(BR*vec3f(1.,.92,.70)*r+vec3f(5.5e-6)*hz*m));}
 // light scattered in along the way: blue sky, or grey under a closed deck
-fn airL(d:vec3f)->vec3f{return mix(skyL(d),U.amb.xyz*.95,U.cl.w);}
+// haze over the ground. At sunrise it is lit by the whole sky, not only by the yellow strip along the horizon, which alone would turn it olive
+fn airL(d:vec3f)->vec3f{let s=skyL(d);let a=U.amb.xyz;let lu=vec3f(.25,.6,.15);let g=a*dot(s,lu)/max(dot(a,lu),1e-6);return mix(mix(s,g*vec3f(1.12,.96,1.),.62*smoothstep(.26,.03,U.sunD.y)*step(U.sunC0.w,.5)),a*.95,U.cl.w);}
 fn aerial(c:vec3f,d:vec3f,dist:f32,y:f32)->vec3f{
  let T=extT(dist,U.cam.y,y);let hd=normalize(vec3f(d.x,max(d.y,.012)+.01,d.z));// haze is whiter than pure scattering says: dust and moisture mix in
  let w=1.-T;let lo=c*T+airL(hd)*mix(vec3f(dot(w,vec3f(.35,.45,.20))),w,mix(.45,1.,smoothstep(.35,.95,w.y)));let A=smoothstep(3e3,16e3,U.cam.y);if(A<=0.){return lo;}
@@ -131,7 +132,9 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f};
 @vertex fn vs(@builtin(vertex_index) vi:u32)->V{
  let S=512u;let ri=vi/S;let a=f32(vi%S)/f32(S)*2.*PI;
  var r=0.;if(ri>0u){let k=f32(ri-1u);r=4.*pow(1.0365,min(k,292.))*pow(1.17,max(k-292.,0.));} // fine rings out to 140 km, then wide ones to the horizon
- let p=vec2f(cos(a),sin(a))*r;let h=terH(p);let e=max(r*.012,3.);
+ // someone standing far out gets the fine part of the mesh under their own feet
+ let own=U.obs3.w>.5&&dot(U.cam.xz,U.cam.xz)>1.6e8&&U.cam.y<6e3;
+ let p=vec2f(cos(a),sin(a))*r+select(vec2f(0.),floor(U.cam.xz/16.)*16.,own);let h=terH(p);let e=max(r*.012,3.);
  var y=h;if(U.env.x==2.){y=max(h,0.);}
  var O:V;O.n=normalize(vec3f(h-terH(p+vec2f(e,0)),e,h-terH(p+vec2f(0,e))));
  O.p=vec3f(p.x,y,p.y);O.q=U.vp*vec4f(p.x,y,p.y,1);return O;}
@@ -520,7 +523,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
       let nox=sat(s.x*9.)*.55+hot*.3;var dc=mix(dustCol(),vec3f(.52,.385,.29),nox);
       alb=mix(dc,vec3f(.985),s.z/(m+1e-3));alb=pow(alb,vec3f(mix(1.,1.35,sat(1.-n.x))));
       let Te=s.w*(.40+1.02*smoothstep(.15,.78,n.x))*mix(.70,1.20,smoothstep(.36,.64,n.z));var ec=bb(Te);let hi=smoothstep(45e3,62e3,p.y);ec=mix(ec,vec3f(.35,1.1,.55),hi*.7);
-      em=ec*min(emis(Te),6e3)*(1.-.0*dd);
+      em=ec*min(emis(Te),6e3);if(late){em*=exp(-U.lt.w*22.);}
      }}}
   }
   if(late&&!ind&&t>=d0&&t<d1){st=h*3.;}

@@ -125,11 +125,18 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
   if(all(u2>vec3f(m))&&all(u2<vec3f(1.-m))&&all(u1>vec3f(m*.4))&&all(u1<vec3f(1.-m))){let a=U.fo.w*capw;let w2=wide(tv,u2,m).xyz-wnd;let r2=vec3f(w2.x*ct+w2.z*sn,w2.y,w2.z*ct-w2.x*sn)+wnd;v+=a*(r2-wide(tv,u1,m).xyz);let ds=wide(ts,u2,m)-wide(ts,u1,m);s=max(s+a*.8*ds*smoothstep(.0,.2,s.y+s.z+s.w+abs(s.x)),vec4f(-1.,0.,0.,0.));}}
  // eddies too small for the grid mix the cap through. Without them the rolling ring keeps all its spin and opens into a hoop
  if(U.cap.w>1.){let u1=(p-U.domO.xyz)/LO;let rc=length(p.xz-U.cap.xy)/U.cap.w;let w=smoothstep(U.cap.z-1.8*U.cap.w,U.cap.z-1.*U.cap.w,p.y)*smoothstep(1.9,1.3,rc);
-  if(w>0.&&all(u1>vec3f(.06))&&all(u1<vec3f(.94))){let k=w*U.rb1.w;let a=wide(ts,u1,.045);v+=k*.7*(wide(tv,u1,.045).xyz-textureSampleLevel(tv,smp,u1,0.).xyz);s=max(s+k*(a-textureSampleLevel(ts,smp,u1,0.)),vec4f(-1.,0.,0.,0.));}}
+  if(w>0.&&all(u1>vec3f(.06))&&all(u1<vec3f(.94))){let k=w*U.rb1.w;let a=wide(ts,u1,.045);let kv=1.-pow(1.-k,.7+3.*exp(-rc*rc*9.));v+=kv*(wide(tv,u1,.045).xyz-textureSampleLevel(tv,smp,u1,0.).xyz);
+   // and the middle may not shoot far ahead of the ring around it, or a second cloud grows out of the top of the first
+   let R6=.6*U.cap.w/LO;let cc=(vec3f(U.cap.x,p.y,U.cap.y)-U.domO.xyz)/LO;var vr=0.;for(var i=0;i<4;i++){let a=f32(i)*1.5708+.4;vr+=.25*max(textureSampleLevel(tv,smp,cc+vec3f(cos(a),0.,sin(a))*R6,0.).y,0.);}
+   let ta=sqrt(U.det[0].a.y/9.8);let lim=vr*1.3+.05*sqrt(9.8*U.det[0].a.y)+3.*sqrt(9.8*U.det[0].a.y)*smoothstep(13.,5.,U.det[0].p.w/ta);if(v.y>lim){v.y=mix(v.y,lim,min(k*2.5,1.)*smoothstep(U.cap.z-1.3*U.cap.w,U.cap.z-.7*U.cap.w,p.y));}s=max(s+k*(a-textureSampleLevel(ts,smp,u1,0.)),vec4f(-1.,0.,0.,0.));}}
+ // the draught that follows the cap up: it holds the stem together under a cloud that leans with the wind
+ if(U.rb0.x>0.&&U.lt.x<.5){let D=U.det[0];let f=p.y/max(U.cap.z-.75*U.cap.w,1.);if(f<1.15){let ax=mix(D.p.xz,U.cap.xy,f*sqrt(f));let q=length(p.xz-ax)/(U.cap.w*mix(.34,.22,sat(f)));
+  let k=exp(-q*q)*smoothstep(.95,.6,f)*min(D.c.y*1.2,1.)*(1.-exp(-dt*.5*sqrt(9.8/D.a.y)));v.y=mix(v.y,max(v.y,U.rb0.x),k);s.y=max(s.y,k*.55*smoothstep(0.,.3,s.y)*smoothstep(.6,.0,f));}}
  let moist=smoothstep(.02,.22,(s.y+s.z)*min(U.m0.y,3.))*smoothstep(1.1,.6,s.w);
  // rising cloud is heated by condensation, so inside it the lower air acts unstable up to the tropopause
  let tr=smoothstep(U.m1.x-1500.,U.m1.x+2500.,p.y);
- s.x-=v.y*dt*mix(N2g(p.y),mix(-U.sim2.x*(.75+.7*U.env.y)*select(1.,mix(.2,1.,smoothstep(U.cap.z-2.5*U.cap.w,U.cap.z-1.2*U.cap.w,p.y)),U.cap.w>1.),4.2e-5,tr),moist);
+ let vh=select(v.y,min(v.y,max(U.rb0.y,0.)*1.15+2.),U.rb0.y!=0.); // the heat goes with the climb of the whole cloud, or one lucky plume would feed itself and grow a tower
+ s.x-=dt*mix(v.y*N2g(p.y),mix(-vh*U.sim2.x*(.75+.7*U.env.y)*select(1.,mix(.2,1.,smoothstep(U.cap.z-2.5*U.cap.w,U.cap.z-1.2*U.cap.w,p.y)),U.cap.w>1.),v.y*4.2e-5,tr),moist);
  s.w=s.w/pow(1.+3.*U.nB.z*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*U.nB.z*.35);
  let rh=U.env.y;
  let lcl=mix(4200.,500.,rh);
@@ -178,7 +185,7 @@ fn N2g(y:f32)->f32{return mix(U.nB.w,4.2e-5,smoothstep(U.m1.x-1500.,U.m1.x+2500.
   for(var i=0;i<nD;i++){let D=U.det[i];if(D.p.w<2.||D.b.y>1.5){continue;}
    let g=max(h*2.,90.);let c=floor(p.xz/g);let r=length(p.xz-D.p.xz);
    let on=step(.72,h12(c+D.c.w))*smoothstep(min(D.d.z,4.*D.a.y),min(D.d.z,4.*D.a.y)*.4,r)*smoothstep(4.,30.,D.p.w)*step(length(vec2f(r,D.p.y)),D.a.z-900.)*smoothstep(1500.,500.,D.p.w);
-   let ly=smoothstep(3.*h,h,p.y);s.x=max(s.x,on*.05*ly);s.y=max(s.y,on*.28*ly);}
+   let ly=smoothstep(3.*h,h,p.y);s.x=max(s.x,on*.018*ly);s.y=max(s.y,on*.28*ly);}
  }
  var load=0.;for(var i=0;i<nD;i++){let D=U.det[i];if(D.b.y>1.5&&D.b.y<2.5&&D.p.w>0.){load=.50*smoothstep(3.,14.,D.p.w)*exp(-max(D.p.w-20.,0.)/60.);}}
  if(load>0.){v.y-=9.8*dt*load*smoothstep(.05,.9,s.z);s.z*=exp(-dt*.006*smoothstep(60.,180.,U.det[0].p.w));}
