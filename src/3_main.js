@@ -83,7 +83,7 @@ const bombKind=()=>S.m??kindModel()??(S.h<-.5?S.env===2?10:11:S.W<1?9:S.h<12?S.e
 const bombAt=k=>k===10||k===11||k===14||k>15&&k<20||k===22?[0,0,0]:k===20?[0,Math.max(S.h,modelS(k)*.75),0]:k===21?[0,5*modelS(k),0]:[0,S.h,0];
 // the newer models come in any size
 const bombBox=k=>{const B=BOMB[k],s=modelS(k);return s===1?B:{b:B.b.map(x=>x*s),v:B.v*s,up:(B.up||0)*s}};
-const QUAL={Low:{N:96,v:.4,st:150},Medium:{N:128,v:.5,st:210},High:{N:160,v:.5,st:290},Ultra:{N:224,v:.66,st:400}};
+const QUAL={Low:{N:96,v:.4,st:150},Medium:{N:128,v:.5,st:210},High:{N:160,v:.7,st:320},Ultra:{N:224,v:.85,st:440}};
 const S={W:21,h:30,env:0,lat:33.677,lon:-106.475,tod:7.6,rh:.35,wind:6,num:1,spread:3000,speed:'auto',paused:false,follow:true,fly:1,cam:'orbit',dist:9,rings:false,sound:true,q:'High',rs:1,ev:0,
  dets:[],queue:[],t:0,cirrus:.35};
 const FOV={orbit:46,ground:68,fly:60,planet:38,iss:52};

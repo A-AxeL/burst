@@ -494,7 +494,8 @@ fn nse(p:vec3f,u:vec3f,f:f32)->vec4f{
  let a=(p-textureSampleLevel(tdA,smpL,u,0.).xyz)*U.nA.x;let b=(p-textureSampleLevel(tdB,smpL,u,0.).xyz)*U.nA.w+.37;
  var A=textureSampleLevel(nz,smpR,a,0.);var B=textureSampleLevel(nz,smpR,b,0.);
  if(f>.01){let a2=vec3f(a.x*.8+a.z*.6,a.y,a.z*.8-a.x*.6)*3.3+.19;let b2=vec3f(b.x*.8+b.z*.6,b.y,b.z*.8-b.x*.6)*3.3+.19;
-  A.x=mix(A.x,A.x*.60+.40*textureSampleLevel(nz,smpR,a2,0.).x,f);B.x=mix(B.x,B.x*.60+.40*textureSampleLevel(nz,smpR,b2,0.).x,f);}
+  A.x=mix(A.x,A.x*.60+.40*textureSampleLevel(nz,smpR,a2,0.).x,f);B.x=mix(B.x,B.x*.60+.40*textureSampleLevel(nz,smpR,b2,0.).x,f);
+  if(f>.9){let a3=vec3f(a2.z*.6-a2.y*.8,a2.x,a2.y*.6+a2.z*.8)*2.9+.41;let b3=vec3f(b2.z*.6-b2.y*.8,b2.x,b2.y*.6+b2.z*.8)*2.9+.41;A.x+=.20*(textureSampleLevel(nz,smpR,a3,0.).x-.5);B.x+=.20*(textureSampleLevel(nz,smpR,b3,0.).x-.5);}}
  let w=U.nA.y;let r=mix(B,A,w);return (r-.5)/sqrt(w*w+(1.-w)*(1.-w))+.5;}
 fn bsp(u:vec3f,n:f32)->vec4f{let x=u*n-.5;let i=floor(x);let f=x-i;let f2=f*f;let f3=f2*f;
  let w0=(1.-f)*(1.-f)*(1.-f)/6.;let w1=(4.-6.*f2+3.*f3)/6.;let w3=f3/6.;let g0=w0+w1;let g1=1.-g0;
@@ -503,7 +504,7 @@ fn bsp(u:vec3f,n:f32)->vec4f{let x=u*n-.5;let i=floor(x);let f=x-i;let f2=f*f;le
  let z1=mix(mix(textureSampleLevel(lt,smpL,vec3f(b.x,b.y,b.z),0.),textureSampleLevel(lt,smpL,vec3f(a.x,b.y,b.z),0.),g0.x),mix(textureSampleLevel(lt,smpL,vec3f(b.x,a.y,b.z),0.),textureSampleLevel(lt,smpL,vec3f(a.x,a.y,b.z),0.),g0.x),g0.y);
  return mix(z1,z0,g0.z);}
 fn erB(b:f32,n:f32,m:f32)->f32{ // b: widened occupancy 0..1, carved by billow noise
- let k=.08+(1.-sat((n-.24)/.46))*.84;return sat((b-k)*13.)*max(min(m,1.7),.22)*smoothstep(0.,.04,b);}
+ let k=.08+(1.-sat((n-.24)/.46))*.84;return sat((b-k)*21.)*max(min(m,1.7),.22)*smoothstep(0.,.04,b);}
 fn erode(b:f32,n:f32)->f32{
  let x=smoothstep(0.,.42,b);let k=(1.-sat((n-.22)/.52))*.86;let e=sat((x-k)/(1.-k));return sat(e*3.2)*max(min(b,1.6),.18)*smoothstep(0.,.05,b);}
 fn hg(m:f32,g:f32)->f32{return (1.-g*g)/(4.*PI*pow(1.+g*g-2.*g*m,1.5));}
@@ -649,10 +650,17 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
      if(dd>.0004){dn=dd;
       od1=l.x;sv=l.y;gw=textureSampleLevel(gl,smpL,u,0.).xyz*lh*lh;
       let q=pw+U.sunD.xyz*h*1.5;let uq=(q-U.dom.xyz)/L;let l2=textureSampleLevel(lt,smpL,uq,0.).z;
-      let cre=smoothstep(.22,.60,n.x);sv*=.30+.70*cre;
+      let cre=smoothstep(.22,.60,n.x);sv*=.20+.80*cre;
       let n2=nse(q,uq,.6);od1=od1*.8+erB(l2,n2.x,m)*h*K*2.6+(1.-cre)*.9;
-      let nox=sat(s.x*9.)*.55+hot*.3;var dc=mix(dustCol(),vec3f(.52,.385,.29),nox);{let Z=U.det[0];dc=mix(dc,Z.f.xyz,Z.f.w*mix(.45,1.,smoothstep(.2,1.5,p.y/max(Z.a.y,1.))));}
-      alb=mix(dc,vec3f(.985),s.z/(m+1e-3));alb=pow(alb,vec3f(mix(1.,1.35,sat(1.-n.x))));
+      // What colour it is follows from what is in it. ka: how much is swallowed for every bit that is scattered, added up over soil, bomb vapour, soot, water and brown nitrogen dioxide
+      let Z=U.det[0];let y1=sat(p.y/max(U.cap.z,Z.a.y*2.));let air=(1.-Z.b.z)*(1.-Z.f.w);
+      let own=sat(s.x*5.)*.6+.4*hot+.35*smoothstep(.45,.75,y1); // share of the gas that has been through the fireball
+      var dc=mix(dustCol(),vec3f(.60,.52,.45),sat(own*1.3)*air);dc=mix(dc,Z.f.xyz,Z.f.w*mix(.45,1.,smoothstep(.2,1.5,p.y/max(Z.a.y,1.))));
+      // no two handfuls are alike: streaks of darker soil and soot, drawn out by the flow because they are carried along with it
+      let mot=smoothstep(.34,.66,n.z*.62+n.y*.38);let cr=1.-cre;
+      let sy=s.y+.012;var ka=sy*(1.-dc)/dc*(.70+1.55*mot+1.2*cr)+s.z*.010;
+      if(Z.f.w<.01){ka+=sy*vec3f(.05,.30,.95)*min(own,1.)*(.7+.6*n.y);} // 5000 tons of nitrogen oxides for every megaton, which take out blue
+      alb=1./(1.+ka/(m+.012));
       let Te=s.w*(.40+1.02*smoothstep(.15,.78,n.x))*mix(.70,1.20,smoothstep(.36,.64,n.z));var ec=bb(Te);let hi=smoothstep(45e3,62e3,p.y);ec=mix(ec,vec3f(.35,1.1,.55),hi*.7);
       em=ec*min(emis(Te),6e3);
      }}}

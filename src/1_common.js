@@ -181,7 +181,10 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  // lifted through layers that grow warmer, for the same pressure, a cloud loses its lift a little with every metre. Only water condensing in it gives some back
  s.x-=dt*v.y*N2g(p.y)*(1.-max(s.x,0.));
  // it cools by shining, and by spreading out as it climbs into thinner air. For clouds that leave the lower air the second matters most
- let ck=U.det[0].e.y;s.w=s.w/pow(1.+3.*ck*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*(ck*.35+max(v.y,0.)*3.7e-5));
+ // hot gas loses its heat as light, but only where that light can get away. Gas buried in gas just as hot gets back nearly all it gives off, so the skin goes dark first and the heart of the ring glows on
+ var ck=U.det[0].e.y;if(s.w>.25){let g1=(p-U.domO.xyz)/LO;let g=2.6/N;let X=vec3f(g,0.,0.);let w4=vec4f(textureSampleLevel(ts,smp,g1+X,0.).w,textureSampleLevel(ts,smp,g1-X,0.).w,textureSampleLevel(ts,smp,g1+X.zyx,0.).w,textureSampleLevel(ts,smp,g1-X.zyx,0.).w);let y2=vec2f(textureSampleLevel(ts,smp,g1+X.yxy,0.).w,textureSampleLevel(ts,smp,g1-X.yxy,0.).w);
+  let q4=(dot(w4*w4,w4*w4)+dot(y2*y2,y2*y2))/6.;ck*=clamp(1.5*(1.-.92*q4/(s.w*s.w*s.w*s.w)),.10,1.9);}
+ s.w=s.w/pow(1.+3.*ck*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*(ck*.35+max(v.y,0.)*3.7e-5));
  {let W=wet(s.x,max(qx+qair(p.y),0.),s.z,p.y);s.x=W.x;qx=W.y-qair(p.y);s.z=W.z;s.z-=min(dt*1.2e-3*max(s.z-1.,0.),s.z);} // droplets beyond a gram in every kilo gather into rain and drop out
  let nD=i32(U.sim.w);
  for(var i=0;i<nD;i++){
