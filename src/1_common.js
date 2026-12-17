@@ -26,7 +26,9 @@ struct Uni{
  // gy.z: how fast the shock off the ground throws the fireball up. gz: the old cloud: eddy mixing sideways and up, width of its box in heights before this step and after it
  gz:vec4f,
  // vo: a volcano: height and half width of the mountain, how much lightning, speed of the vent. au: a burst in space: which shell of the magnetic field it is on, its longitude, seconds since, strength
- vo:vec4f,au:vec4f
+ vo:vec4f,au:vec4f,
+ // the room the viewer is in. rm: where, cosine and sine of its turn. rn: half width and depth, height of its floor (below zero: it takes up the whole plot), on (2: dug in)
+ rm:vec4f,rn:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
@@ -59,6 +61,10 @@ fn vn3(p:vec3f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);
  mix(mix(h13(i+vec3f(0,0,1)),h13(i+vec3f(1,0,1)),f.x),mix(h13(i+vec3f(0,1,1)),h13(i+vec3f(1,1,1)),f.x),f.y),f.z);}
 fn vn2(p:vec2f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h12(i),h12(i+vec2f(1,0)),f.x),mix(h12(i+vec2f(0,1)),h12(i+vec2f(1,1)),f.x),f.y);}
+// does something at p, q wide, stand where the room is? What does is left out
+fn roomAt(p:vec2f,q:vec2f)->bool{if(U.rn.w<.5){return false;}let c=abs(U.rm.z);let s=abs(U.rm.w);return all(abs(p-U.rm.xy)<q+vec2f(c*U.rn.x+s*U.rn.y,s*U.rn.x+c*U.rn.y));}
+fn roomBox(p:vec2f,q:vec2f,y0:f32,y1:f32)->bool{return roomAt(p,q)&&(U.rn.z<0.||(y0<U.rn.z+3.6&&y1>U.rn.z-.6));}
+fn inRoom(p:vec3f)->bool{return roomAt(p.xz,vec2f(.1))&&p.y>U.rn.z-.8&&p.y<max(U.rn.z,0.)+3.6;}
 // the city plan, shared by everything that draws the city (3_main.js has the same three functions for the CPU)
 fn riverD(p:vec2f)->f32{let s=p.x*.42+p.y*.907;return p.x*.907-p.y*.42-1750.-420.*sin(s/1900.+.6)-170.*sin(s/730.);}
 fn parkAt(p:vec2f)->f32{let g=floor(floor(p/110.)/vec2f(4.,3.));return step(h12(g+vec2f(61.,17.)),.075)*step(700.,length((g*vec2f(4.,3.)+vec2f(2.,1.5))*110.));}

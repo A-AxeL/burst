@@ -21,7 +21,7 @@ function makeup(W=S.W,X=S.fx){if(X?.mk)return X.mk;const j=JACKET[S.jk],base=W/(
 const FN=4500,FG=256,FE=[16e3,128e3,1024e3]; // parcels, cells across a grid, half widths in metres
 let LATE=600; // seconds until a cloud has spent its own lift: ten minutes, longer for the giants
 const R1=5200;                                        // R/h one hour after the burst from 1 kt of fission spread over 1 km2
-const SHEL={out:['Outside',1],car:['Car',1.5],house:['House',3],base:['Basement',20],bunk:['Shelter',1000]};
+const SHEL={out:['Outside',1],car:['Car',1.5],house:['House',3],office:['Office',8],base:['Basement',20],bunk:['Bunker',1000]};
 const FO={n:0,batch:0,t:0,sun:0,dose:0,prompt:0,rate:0,arr:0,flux:0,ash:0,rain:0,black:0,dirty:false,up:0,
   x:new Float32Array(FN),y:new Float32Array(FN),z:new Float32Array(FN),s:new Float32Array(FN),w:new Float32Array(FN),a:new Float32Array(FN),on:new Uint8Array(FN),
   mk:null,fk:0,sk:0,tot:0};

@@ -16,7 +16,7 @@ fn corner(k:u32)->vec2f{return array<vec2f,6>(vec2f(0,0),vec2f(1,0),vec2f(0,1),v
 const R_TREE=/*wgsl*/`
 struct TR{p:vec2f,H:f32,r:f32,ok:bool};
 fn treeAt(c:vec2f)->TR{var T:TR;T.r=h12(c+.37);let j=vec2f(h12(c*1.31+7.),h12(c*1.73+3.));T.p=(c+.12+.76*j)*7.;
- let cl=vn2(T.p/95.+11.);T.ok=abs(T.p.x)>6.5+2.*j.y&&T.r>.10+.75*smoothstep(.62,.78,cl)&&length(T.p)>25.;T.H=(11.+17.*h12(c*2.1+9.)*(.6+.4*j.x))*(1.-.3*smoothstep(.5,.62,cl));return T;}
+ let cl=vn2(T.p/95.+11.);T.ok=!roomAt(T.p,vec2f(2.5))&&abs(T.p.x)>6.5+2.*j.y&&T.r>.10+.75*smoothstep(.62,.78,cl)&&length(T.p)>25.;T.H=(11.+17.*h12(c*2.1+9.)*(.6+.4*j.x))*(1.-.3*smoothstep(.5,.62,cl));return T;}
 `;
 const W_N={};
 W_N.tree=R_SKY+R_FIRE+R_SHK+R_SHAD+R_TER+R_BLAST+R_TREE+/*wgsl*/`
@@ -119,7 +119,7 @@ W_N.grass=R_SKY+R_FIRE+R_SHK+R_SHAD+R_TER+R_BLAST+/*wgsl*/`
 struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) u:vec2f,@location(2) @interpolate(flat) m:vec4f};
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let G=128u;let c=floor(U.cam.xz/.8)+vec2f(f32(ii%G),f32(ii/G))-f32(G)*.5;let r=h12(c+.7);let j=vec2f(h12(c*1.7+1.),h12(c*2.3+5.));let p=(c+j)*.8;
- let dc=distance(p,U.cam.xz);let cover=vn2(p/6.)*.6+vn2(p/31.)*.5;if(dc>50.||r<.25||cover<.34||abs(p.x)<3.1+1.2*j.x){return O;}
+ let dc=distance(p,U.cam.xz);let cover=vn2(p/6.)*.6+vn2(p/31.)*.5;if(dc>50.||r<.25||cover<.34||abs(p.x)<3.1+1.2*j.x||roomAt(p,vec2f(.4))){return O;}
  let k=corner(vi%6u);let a=f32(vi/6u)*PI/3.+r*6.;let x=k.x*2.-1.;let h=(.16+.42*h12(c*3.1)*cover)*smoothstep(50.,38.,dc);let fern=step(.72,h12(c*5.3));
  let b=blast(vec3f(p.x,.2,p.y));let w=b.w.xz*.055+U.env.zw*.02*(1.+sin(U.cam.w*2.1+p.x*.6+p.y*.4));let fl=sat(b.dp*5.)*sat(b.t*4.);
  var P=vec3f(p.x+cos(a)*x*.33,k.y*h*(1.-.65*fl),p.y+sin(a)*x*.33);let bd=w/(1.+length(w))*k.y*h*1.1+b.o*fl*k.y*h*.8;P.x+=bd.x;P.z+=bd.y;P.y+=terH(p)-.02;
@@ -336,7 +336,7 @@ W_N.psprite=R_PV+R_SHAD+/*wgsl*/`
 fn litS(p:vec3f,s:f32)->vec3f{return U.sunC0.xyz*.45*sat(U.sunD.y+.25)*s+U.amb.xyz*PI*.8*(.55+.45*s)+fireAt(p,vec3f(0,1,0),1.5)*.8;}
 struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpolate(flat) c:vec4f,@location(2) @interpolate(flat) t:vec4f,@location(3) vz:f32};
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
- var O:V;O.q=vec4f(0,0,-1,0);let q=P[ii+NCH];let ty=q.a.x;if(q.a.w<.5){return O;}let rel=q.p.xyz-U.cam.xyz;let z=dot(rel,U.cf.xyz);if(z<.25){return O;}let dist=length(rel);
+ var O:V;O.q=vec4f(0,0,-1,0);let q=P[ii+NCH];let ty=q.a.x;if(q.a.w<.5||inRoom(q.p.xyz)){return O;}let rel=q.p.xyz-U.cam.xyz;let z=dot(rel,U.cf.xyz);if(z<.25){return O;}let dist=length(rel);
  let X=normalize(U.cr.xyz);let Y=normalize(U.cu.xyz);let k=cnr(vi);let env=i32(U.env.x);let r=q.a.y;var sz=.006;var al=1.;var alb=vec3f(.5);var em=vec3f(0);var A=X;var B=Y;var ln=0.;
  let sp=length(q.v.xyz);let vs=q.v.xyz;let dr=rel/dist;let vp=vs-dr*dot(vs,dr);let vl=length(vp);var lf=1.; // what the eye sees of its motion: across the line of sight to this piece
  if(ty==0.){sz=.0025+.003*r;al=mix(.02,.40,sat(U.obs1.w*40.))*smoothstep(.4,1.5,z);alb=select(vec3f(.36,.30,.235),vec3f(.6),env==3||env==2);ln=vl*.014;}
@@ -374,7 +374,7 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@l
 fn rx(v:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return vec3f(v.x,v.y*c-v.z*s,v.y*s+v.z*c);}
 fn ry(v:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return vec3f(v.x*c+v.z*s,v.y,v.z*c-v.x*s);}
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
- var O:V;O.q=vec4f(0,0,-1,0);let q=P[ii];let far=length(q.p.xz-U.cam.xz);if(q.a.w<.5||q.p.w<=0.||far>BX){return O;}let r=q.a.y;let env=i32(U.env.x);
+ var O:V;O.q=vec4f(0,0,-1,0);let q=P[ii];let far=length(q.p.xz-U.cam.xz);if(q.a.w<.5||q.p.w<=0.||far>BX||inRoom(q.p.xyz)){return O;}let r=q.a.y;let env=i32(U.env.x);
  let f=vi/6u;let k=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[vi%6u];let a3=f/2u;let sg=f32(f&1u)*2.-1.;var c=vec3f(sg,k.y,-k.x*sg);var n=vec3f(sg,0,0);if(a3==1u){n=vec3f(0,sg,0);c=vec3f(k.x*sg,sg,-k.y);}else if(a3==2u){n=vec3f(0,0,sg);c=vec3f(k.x*sg,k.y,sg);}
  // crumbs by the hundred, a few whole bricks and slabs
  let g=fract(r*13.7);let g2=fract(r*31.3);let big=pow(fract(r*57.1),5.);var s=vec3f(.030+.045*g,.022+.03*g2,.03+.05*fract(r*91.))*(.45+3.2*big);var kind=0.;var jag=.45;
@@ -409,7 +409,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
   // standing: one tall flame and smaller ones round it. Thrown down: low fires strung out along the trunk
   var o=vec2f(cos(a*6.28),sin(a*6.28))*j*.55;h=T.H*(.26+.34*fract(r*9.))*select(1.,.30+.45*e,j>0.);if(dn){o=b.o*T.H*(.08+.62*a)+vec2f(b.o.y,-b.o.x)*(e-.5)*1.6;h=.7+2.1*e*e+.6*a;}
   let g=T.p+o;p=vec3f(g.x,terH(g)-.1,g.y);r=fract(r*7.+j*.37);}
- else{let J=ins[ii];if(J.s.w<0.){return O;}let sd=abs(J.p.w);let ce=vec3f(J.p.x,J.p.y+J.s.y*.5,J.p.z);if(distance(ce.xz,U.cam.xz)>460.||h11(sd*3.17)>.62){return O;}
+ else{let J=ins[ii];if(J.s.w<0.||roomBox(J.p.xz,J.s.xz*.5,J.p.y,J.p.y+J.s.y)){return O;}let sd=abs(J.p.w);let ce=vec3f(J.p.x,J.p.y+J.s.y*.5,J.p.z);if(distance(ce.xz,U.cam.xz)>460.||h11(sd*3.17)>.62){return O;}
   let j=f32(vi/6u);let a=h11(sd*1.31+j*7.7);let c=h11(sd*2.71+j*3.3+2.);let e=h11(sd*5.13+j*5.9+4.);r=fract(a*7.+c*3.+e);let H=abs(J.s.w);
   b=blast(vec3f(ce.x,min(H*.4,12.),ce.z));if(b.q<8.+9.*h11(sd*9.1)||b.dp>3.5||burnF(ce.xz)<.12){return O;}
   let res=(.16+.28*h11(floor(J.p.x/55.)*7.1+floor(J.p.z/55.)*3.7)+.0012*H)*select(1.,.72,J.p.w<0.);let am=select(0.,smoothstep(.40,1.02,b.dp/res),b.t>0.);
@@ -447,7 +447,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let j=vi/6u;let k=corner(vi%6u)*2.-1.;var ct=vec3f(0);var sz=vec3f(1);var sd=0.;var H=10.;var tree=false;
  if(MODE==1){let c=floor(U.cam.xz/7.)+vec2f(f32(ii%190u),f32(ii/190u))-95.;let T=treeAt(c);if(!T.ok||distance(T.p,U.cam.xz)>640.){return O;}H=T.H;sd=T.r*97.;ct=vec3f(T.p.x,terH(T.p)+H*.52,T.p.y);sz=vec3f(H*.36,H*.75,H*.36);tree=true;}
- else{let J=ins[ii];ct=vec3f(J.p.x,J.p.y+J.s.y*.5,J.p.z);sz=J.s.xyz;sd=J.p.w;H=abs(J.s.w);tree=J.s.w<0.;if(tree&&J.p.y<H*.3&&U.env.x!=1.){return O;}if(MODE==2&&U.obs2.x>.5&&distance(ct.xz,U.cam.xz)<640.){return O;}}
+ else{let J=ins[ii];if(roomBox(J.p.xz,J.s.xz*.5,J.p.y,J.p.y+J.s.y)){return O;}ct=vec3f(J.p.x,J.p.y+J.s.y*.5,J.p.z);sz=J.s.xyz;sd=J.p.w;H=abs(J.s.w);tree=J.s.w<0.;if(tree&&J.p.y<H*.3&&U.env.x!=1.){return O;}if(MODE==2&&U.obs2.x>.5&&distance(ct.xz,U.cam.xz)<640.){return O;}}
  let b=blast(ct);let h1=h11(sd*3.71+f32(j)*7.3);let h2=h11(sd*5.13+f32(j)*3.9+2.);let h3=h11(sd*1.97+f32(j)*9.1+4.);
  var P=ct;var r=1.;var al=0.;var g=0.;var kind=0.;var alb=vec3f(.5);let o=vec3f(b.o.x,0.,b.o.y);let side=vec3f(-o.z,0.,o.x);
  if(b.t<=0.){ // scorched faces smoke until the shock arrives
@@ -552,7 +552,7 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@l
 fn heap(u:vec2f,w:vec2f,Hm:f32)->f32{let e=max(1.-pow(abs(u.x),2.6),0.)*max(1.-pow(abs(u.y),2.6),0.);let a=vn2(w/7.3);let b=vn2(w/2.9+5.);let c=vn2(w/1.1+9.);
  return Hm*e*(.30+.75*a+.32*(b-.4))+e*(.75*(b-.35)+.50*(c-.4))-.10;}
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
- var O:V;O.q=vec4f(0,0,-1,0);let J=ins[ii];if(J.s.w<0.||J.p.y>.1){return O;}let H=J.s.w;let ce=vec3f(J.p.x,0.,J.p.z);let dc=distance(ce.xz,U.cam.xz);if((MODE==1&&dc>260.)||(MODE==0&&dc>620.)||(MODE==2&&dc<=620.)){return O;}
+ var O:V;O.q=vec4f(0,0,-1,0);let J=ins[ii];if(J.s.w<0.||J.p.y>.1||roomBox(J.p.xz,J.s.xz*.5,0.,J.s.y)){return O;}let H=J.s.w;let ce=vec3f(J.p.x,0.,J.p.z);let dc=distance(ce.xz,U.cam.xz);if((MODE==1&&dc>260.)||(MODE==0&&dc>620.)||(MODE==2&&dc<=620.)){return O;}
  let b=blast(ce+vec3f(0,min(H*.4,12.),0));if(b.t<=0.){return O;}let res=.16+.28*h11(floor(J.p.x/55.)*7.1+floor(J.p.z/55.)*3.7)+.0012*H;let ov=b.dp/res;let am=smoothstep(.40,1.02,ov);if(am<.03||b.dp>7.){return O;}
  let gr=am*smoothstep(.25,3.2,b.t)*smoothstep(7.,4.,b.dp);let hs=J.s.xz*.5*(1.12+.14*am);let Hm=min(1.1+H*.145,13.)*gr;let br=h11(floor(J.p.x/19.)*3.3+floor(J.p.z/19.)*8.9);
  if(MODE!=1){let G=select(10u,3u,MODE==2);if(vi>=G*G*6u){return O;}let c=vi/6u;let g=(vec2f(f32(c%G),f32(c/G))+corner(vi%6u))/f32(G)*2.-1.;let w=ce.xz+g*hs;let y=heap(g,w,Hm);
@@ -589,7 +589,7 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
  var O:V;O.q=vec4f(0,0,-1,0);let wet=ii<7000u;let f=f32(ii);let am=select(U.cl2.z*.9,U.cl2.y,wet);let r=vec4f(h11(f*.137+1.3),h11(f*.071+7.7),h11(f*.193+3.1),h11(f*.317+9.7));if(r.w>am){return O;}
  let B=select(vec3f(15.,11.,15.),vec3f(26.,20.,26.),wet);let t=U.cam.w;let sp=select(.9+.8*r.x,8.+2.5*r.x,wet);let wd=U.env.zw*.35;
  var P=vec3f(r.x*B.x+wd.x*t,r.y*B.y-sp*t,r.z*B.z+wd.y*t);if(!wet){P+=vec3f(sin(t*1.7+r.w*40.),0.,cos(t*1.3+r.w*50.))*.35;}
- P=U.cam.xyz+(fract((P-U.cam.xyz)/B)-.5)*B;let v=P-U.cam.xyz;let dist=length(v);if(dist<.5||dot(v,U.cf.xyz)<.2||P.y<U.obs3.y){return O;}
+ P=U.cam.xyz+(fract((P-U.cam.xyz)/B)-.5)*B;let v=P-U.cam.xyz;let dist=length(v);if(dist<.5||dot(v,U.cf.xyz)<.2||P.y<U.obs3.y||inRoom(P)){return O;}
  let k=corner6(vi)*2.-1.;let px=dist*U.cr.w*2./U.res.x;var Q=P;var al=1.;
  if(wet){let a=normalize(vec3f(wd.x,-sp,wd.y));let b=normalize(cross(a,v));let w=max(.0016,px*.55);al=min(.0016/w,1.)*.75;Q+=a*k.y*.22+b*k.x*w;}
  else{let s=.006+.011*r.z*r.z;let w=max(s,px*.8);al=min(s*s/(w*w)*1.4,1.);let c=cos(t*2.+r.w*30.);let X=normalize(U.cr.xyz);let Y=normalize(U.cu.xyz);Q+=X*k.x*w+Y*k.y*w*(.45+.55*abs(c));}

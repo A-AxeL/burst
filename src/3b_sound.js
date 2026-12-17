@@ -10,7 +10,7 @@ const pick=a=>a[Math.random()*a.length|0],GLASS=[1,2,3,4,5,6,7,8,9,10].map(i=>'g
 // one recording, placed in the world: r pitch, at delay, pan -1..1, d metres away (quieter, duller, later), hp low cut
 function clip(k,v,o={}){window.__clip?.(k);const b=CL[k];if(!b||!ac)return null;const t=ac.currentTime+.01+(o.at||0)+(o.late===0?0:(o.d||0)/340),s=ac.createBufferSource(),g=A.g(0),p=ac.createStereoPanner(),d=o.d||0,r=o.r||1;
   s.buffer=b;s.playbackRate.value=r;p.pan.value=clamp(o.pan??Math.random()*1.6-.8,-1,1);const n=[s,A.bq('lowpass',clamp((o.lp||20000)/(1+d/160),180,20000),.4)];if(o.hp)n.push(A.bq('highpass',o.hp,.4));
-  const off=(o.off||0)*b.duration,len=Math.min((b.duration-off)/r,o.len||99),q=v/(1+d/45);A.chain(...n,g,p,A.loc);
+  const off=(o.off||0)*b.duration,len=Math.min((b.duration-off)/r,o.len||99),q=v/(1+d/45);A.chain(...n,g,p,o.ins?A.ins:A.loc);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(q,t+(o.in||.004));g.gain.setValueAtTime(q,t+Math.max(len*.7,o.in||.004));g.gain.linearRampToValueAtTime(0,t+len);s.start(t,off);s.stop(t+len+.02);return keep(s,g)}
 // sounds already under way or still to come. A reset silences them all, and the echo of them
 function keep(s,g){const e=[s,g];A.live.add(e);s.onended=()=>A?.live.delete(e);return s}
@@ -31,20 +31,52 @@ function audioInit(){
   const g=v=>{const x=ac.createGain();x.gain.value=v;return x},bq=(type,f,q=.7)=>{const x=ac.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x};
   const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[0]};
   const lim=ac.createDynamicsCompressor();lim.threshold.value=-9;lim.knee.value=6;lim.ratio.value=14;lim.attack.value=.002;lim.release.value=.25;
-  const vol=g(.95),muffle=bq('lowpass',20000,.3),bus=g(1);chain(bus,muffle,lim,vol,ac.destination);
+  const vol=g(.95),muffle=bq('lowpass',20000,.3),bus=g(1),wall=bq('lowpass',20000,.5),res=bq('peaking',60,1.1),wallG=g(1),ins=g(1);res.gain.value=0;chain(bus,wall,res,wallG,muffle,lim,vol,ac.destination);ins.connect(muffle);
   const vs=g(.34),room=()=>{const c=ac.createConvolver(),o=g(1);c.buffer=ir;chain(vs,c,o,bus);return[c,o]};
   const sh=ac.createWaveShaper(),cv2=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/512-1;cv2[i]=Math.tanh(x*2.4)}sh.curve=cv2;sh.oversample='2x';const drive=g(1);chain(drive,sh,bus);sh.connect(vs);
   const loop=(b,...n)=>{const s=ac.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.1;s.start(0,Math.random()*3);const o=n[n.length-1];chain(s,...n,bus);return o};
   // everything that happens down on the ground goes through here. Its level follows how high up the viewer is, also for what is already playing
   const loc=g(1);loc.connect(bus);loc.connect(vs);
-  A={loc,live:new Set(),room,wet:room(),bus,verb:vs,drive,muffle,vol,white,brown,g,bq,chain,next:0,late:0,step:0};
+  // a small hard room, and a dead one full of cloth
+  const rir=(sec,k)=>buf(sec,(d,n)=>{let l=0;for(let i=0;i<n;i++){const t=i/n;l+=(Math.random()*2-1-l)*k;d[i]=l*Math.exp(-t*6)*(i<90?i/90:1)}});const rv=ac.createConvolver(),rvg=g(0);chain(ins,rv,rvg,muffle);
+  A={wall,res,wallG,ins,rv,rvg,rirs:{bunk:rir(1.5,.5),base:rir(.8,.4),house:rir(.4,.28),office:rir(.6,.35),car:rir(.12,.25)},loc,live:new Set(),room,wet:room(),bus,verb:vs,drive,muffle,vol,white,brown,g,bq,chain,next:0,late:0,step:0};
   A.windF=bq('lowpass',400,.4);A.wind=loop(brown,A.windF,g(0));A.howlF=bq('bandpass',420,3.2);A.howl=loop(white,A.howlF,g(0));A.hissF=bq('highpass',1800,.4);A.hiss=loop(white,A.hissF,g(0));
   A.sizz=loop(white,bq('highpass',4200,.5),g(0));A.fire=loop(brown,bq('bandpass',190,.5),g(0));
   A.seis=loop(brown,bq('lowpass',48,.9),g(0));A.leaf=loop(white,bq('bandpass',3400,.5),g(0));
   const r1=ac.createOscillator(),r2=ac.createOscillator();r1.frequency.value=5200;r2.frequency.value=5233;A.ring=g(0);r1.connect(A.ring);r2.connect(A.ring);A.ring.connect(vol);r1.start();r2.start();
-  const far=bq('lowpass',1300,.4);far.connect(bus);far.connect(vs);const far2=bq('lowpass',700,.4),dl=ac.createDelay(2);dl.delayTime.value=.9;chain(far2,dl,bus);dl.connect(vs);A.lp={};for(const k in LOOPS)A.lp[k]=runs(k,k==='siren'?far:bus);A.lp.siren2=runs('siren',far2);
+  const far=bq('lowpass',1300,.4);far.connect(bus);far.connect(vs);const far2=bq('lowpass',700,.4),dl=ac.createDelay(2);dl.delayTime.value=.9;chain(far2,dl,bus);dl.connect(vs);A.lp={};for(const k in LOOPS)A.lp[k]=runs(k,k==='siren'?far:/^step/.test(k)?A.feet=A.feet||g(1):bus);A.lp.siren2=runs('siren',far2);
+  A.feet.connect(bus);A.feetIn=g(0);A.feet.connect(A.feetIn);A.feetIn.connect(ins);
+  // made, not recorded: the hum of mains and lamps, a fan, an engine ticking over, and things rattling on a shelf
+  {const m=g(0);for(const[f,v]of[[100,.5],[200,.22],[300,.09],[50,.4]]){const o=ac.createOscillator(),q=g(v);o.frequency.value=f;chain(o,q,m);o.start()}m.connect(ins);A.hum=m;
+   const lp2=(b,...n)=>{const s=ac.createBufferSource();s.buffer=b;s.loop=true;const o=n[n.length-1];chain(s,...n,ins);s.start(0,Math.random());return o};A.fan=lp2(brown,bq('bandpass',210,.7),g(0));A.air=lp2(white,bq('lowpass',900,.4),g(0));
+   A.eng=lp2(buf(1.5,(d,n)=>{const z=n/40;let l=0;for(let k=0;k<40;k++){const a=.8+.25*((k*7)%4)/4;for(let i=0;i<z*1.6;i++){const j=(k*z+i|0)%n;d[j]+=a*Math.exp(-i/(z*.22))*Math.sin(i/n*1.5*6.283*(62+(k%4)*5))}}for(let i=0;i<n;i++){l+=(d[i]+(Math.random()-.5)*.10-l)*.10;d[i]=l}},1),bq('lowpass',420,.6),g(0));
+   A.rat=lp2(buf(3,(d,n)=>{let i=0;while(i<n){const f=1500+3500*Math.random(),a=Math.random()**2,q=Math.min(n-i,900);for(let k=0;k<q;k++)d[i+k]+=a*Math.sin(k*f*6.283/sr)*Math.exp(-k/130);i+=sr*(.018+.05*Math.random())|0}}),g(0))}
   loadClips();
 }
+// cutoff and loudness of what comes through the closed walls, and the note the room itself booms at
+const WALLS={car:[950,.50,92,.9],house:[620,.46,62,.5],office:[820,.48,48,.7],base:[260,.50,44,1],bunk:[130,.58,36,1.2]};
+function roomTone(t,set,dt){const on=inRoom()&&RM.b,k=RM.k,w=on&&WALLS[k],o=on?RM.open*(k==='base'?.35:k==='bunk'?.12:1):1,H=RM.hitT>=0;
+  if(on){if(A.rvK!==k){A.rvK=k;A.rv.buffer=A.rirs[k]}set(A.wall.frequency,w[0]*Math.pow(14000/w[0],o),.04);set(A.wallG.gain,mix(w[1],.95,o),.04);A.res.frequency.value=w[2];set(A.res.gain,9*(1-o*.7),.05)}else{set(A.wall.frequency,20000,.1);set(A.wallG.gain,1,.1);set(A.res.gain,0,.1)}
+  set(A.rvg.gain,on?w[3]:0,.1);set(A.ins.gain,on?1:0,.1);set(A.feet.gain,1);set(A.feetIn.gain,on?.9:0,.1);
+  const pw=on?RM.pw:0,v={car:[0,0,.004,.34],house:[.004,.006,.002,0],office:[.010,.05,.020,0],base:[.010,.05,.003,0],bunk:[.022,.16,.012,0]}[on?k:'']||[0,0,0,0];
+  set(A.hum.gain,v[0]*pw,.1);set(A.fan.gain,v[1]*pw,.35);set(A.air.gain,v[2]*pw+(on?RM.fires.length*.02:0),.3);set(A.eng.gain,v[3]*(H&&RM.dp>.3?0:1),.1);
+  set(A.rat.gain,on&&!RM.down?Math.min(OB.seis*(k==='bunk'?.35:.9)+RM.jolt*.25,.5):0,.05);
+  // a clock ticks on while nobody has knocked it off the wall
+  if(on&&RM.b.clock&&RM.b.dyn.some(d=>d.clock&&!d.on)&&t>(A.tick||0)){A.tick=Math.max(t,A.tick||0)+1;const s=ac.createBufferSource(),g=A.g(.10);s.buffer=A.white;A.chain(s,A.bq('bandpass',(A.tk=!A.tk)?2600:2100,9),g,A.ins);g.gain.setValueAtTime(.16,t+.02);g.gain.exponentialRampToValueAtTime(.0005,t+.045);s.start(t+.02,Math.random()*2,.04)}
+  // the television says it over and over
+  if(on&&k==='house'&&!S.dets.length&&pw>.5&&t>(A.beep||0)){A.beep=t+5;for(let i=0;i<3;i++){const o=ac.createOscillator(),g=A.g(0),q=t+.05+i*.42;o.frequency.value=i%2?740:622;g.gain.setValueAtTime(0,q);g.gain.linearRampToValueAtTime(.018,q+.02);g.gain.setValueAtTime(.018,q+.26);g.gain.linearRampToValueAtTime(0,q+.32);A.chain(o,g,A.ins);o.start(q);o.stop(q+.35)}}}
+// something in the room hits something. p: where in the room
+const RSND={cup:[GLASS,1.5,.35],pot:[GLASS,.62,.6],glass:[GLASS,1.25,.5],frame:[GLASS,1.0,.6],lamp:[GLASS,.85,.6],screen:[GLASS,.7,.7],book:[['tree1'],1.5,.35],tile:[['tree1'],1.15,.45],chair:[['metal1'],.8,.5],can:[['metal1'],1.9,.28],metal:[['metal1','metal2'],.9,.5],drum:[['metal1'],.42,.9],door:[['tree1','metal1'],.6,1],thud:[['tree1'],.75,.7],crash:[['tree2','tree1'],.35,1.6]};
+function roomSound(k,v,p){if(!ac||!A||!S.sound||!inRoom())return;const t=ac.currentTime;A.rq=(A.rq||[]).filter(x=>x>t-.12);if(A.rq.length>6)return;A.rq.push(t);const[c,r,g]=RSND[k]||RSND.thud,e=RM.eyeR||[0,0,0],d=Math.hypot(p[0]-e[0],p[1]-e[1],p[2]-e[2]),q=last.c?V.dot(toWd(V.sub(p,e)),V.norm(last.c.r))/Math.max(d,.5):0;
+  clip(pick(c),g*v*1.5/(1+d*.22),{ins:1,r:r*(.85+Math.random()*.3),pan:clamp(q*.8,-.8,.8),d:0,late:0,lp:9000,len:1.6});if(g>.5&&v>.4)clip('tree1',g*v*.5,{ins:1,r:.55,pan:q*.5,d:0,late:0,lp:1200})}
+// the moment the shock takes the room
+function roomShock(dp,br,n){if(!ac||!A||!S.sound)return;const R=Math.random,b=RM.b,k=RM.k,I=(c,v,o)=>clip(c,v,{ins:1,d:0,late:0,...o}),v=clamp(.35+dp*4,.4,1.5);
+  if(n)for(let i=0;i<clamp(6+br*5,6,18);i++)I(pick(GLASS),v*(i<4?1.1:.6),{at:i<4?.005+i*.02:.05+R()**1.6*1.8,r:(k==='car'?1.35:.8)+R()*.4,pan:R()*1.6-.8,hp:200});
+  else if(dp>.02)I(pick(GLASS),.25*v,{r:1.4,len:.5});
+  if(!b.hard)for(let i=0;i<clamp(dp*24,1,7);i++)I(pick(['creak1','tree1',...SNAP]),v*.7,{at:.05+i*.14*R()+.02,r:.45+R()*.35,lp:5000});else for(let i=0;i<3;i++)I('metal2',.5*v,{at:.04+i*.3*R(),r:.4+R()*.2,lp:2500,len:2});
+  if(!b.car){I('stepDirt',clamp(dp*6,.15,.9),{at:.12,r:1.35,in:.2,len:4.2,off:R()*.3,hp:700});if(RM.down)for(let i=0;i<5;i++)I(pick(['tree1','tree2','metal1']),1.3,{at:.15+i*.28+R()*.2,r:.32+R()*.2,lp:3500})}
+  else{I('metal1',v,{r:.5,lp:4000});I('metal2',v*.7,{at:.1,r:.6,len:1.5})}}
+
 // continuous layers follow what the viewer is feeling
 function soundFrame(dt){
   if(!ac||!A)return;const t=ac.currentTime,on=S.sound&&!S.paused?1:0,set=(p,v,k=.12)=>p.setTargetAtTime(v,t,k);
@@ -52,6 +84,7 @@ function soundFrame(dt){
   // a pause stops the clock of everything that is queued up, so it carries on from the same place
   if(!on){if(!A.still){A.still=1;setTimeout(()=>{if(A.still)ac.suspend()},250)}return}if(A.still){A.still=0;ac.resume()}
   const gr=S.cam!=='orbit',hi=last.c?clamp(1-(last.c.p[1]-60)/1500,.06,1):1,lv=!S.dets.length,w=OB.wind,H=last.c?Math.max(last.c.p[1]-groundY(last.c.p[0],last.c.p[2])-12,0):0,lo=Math.exp(-H/130),gust=.6+.4*Math.sin(t*.43)*Math.sin(t*.19+1);
+  roomTone(t,set,dt);blastReady();
   A.lo=lo;set(A.loc.gain,lo<.004?0:lo,.2);
   const a=clamp(w/75,0,1.6);
   set(A.wind.gain,(.02+S.wind*.006*gust)*hi+a**1.15*1.9,.06);set(A.windF.frequency,180+S.wind*14+w*26,.08);
@@ -75,7 +108,7 @@ function soundFrame(dt){
   [['siren',1,0,.75],['siren2',.955,2.1,.45]].forEach(([k,m,ph,v],i)=>{const q=(A.mot??=[0,0]),tg=pw?.86+.14*Math.sin(t*.62-ph):0;q[i]+=(tg-q[i])*(1-Math.exp(-dt/(tg>q[i]?2.4:hitNow?.25:3.6)));
     L[k].set(q[i]<.06?0:v*q[i]**2*Math.exp(-H/900),Math.max(q[i]*m,.06),.08)});
   // the viewer: footsteps at walking pace
-  const v=S.cam==='ground'&&cam.vel?Math.hypot(cam.vel[0],cam.vel[2]):0,w1=v>.6&&OB.kd<=0?clamp(v/5,.3,1.2):0,st=['stepDirt','stepRoad','','stepSnow','stepWood'][S.env];
+  const v=S.cam==='ground'&&cam.vel?Math.hypot(cam.vel[0],cam.vel[2])*(inRoom()?2.4:1):0,w1=v>.6&&OB.kd<=0?clamp(v/5,.3,1.2):0,st=inRoom()?{house:'stepWood',office:'stepDirt',base:'stepRoad',bunk:'stepRoad'}[RM.k]||'':['stepDirt','stepRoad','','stepSnow','stepWood'][S.env];
   for(const k of ['stepDirt','stepRoad','stepSnow','stepWood'])L[k].set(k===st?w1*.6:0,clamp(.75+v*.05,.8,1.5),.06);
   if(gr&&lo>.05&&lv&&!night&&wood&&t>(A.song||0)){A.song=t+.6+Math.random()**2*4;clip(pick(['birds1','birds2','birds2']),.5+Math.random()*.6,{d:15+Math.random()*120,r:.82+Math.random()*.45,off:Math.random()*.75,len:.5+Math.random()*1.3,in:.06})}
   if(gr&&lo>.05&&t>A.next){A.next=t+3+Math.random()*7;const q=Math.random();
@@ -101,16 +134,40 @@ function crumble(v,d,at=0){clip('tree1',v*1.2,{d,at,r:.34+Math.random()*.12,lp:5
 function crackle_(v,d,at,n,p=Math.random()*1.6-.8){let x=at;for(let i=0;i<n;i++){const r=.24+Math.random()*.3;clip(pick(SNAP),v*(.5+.5*Math.random()),{d,at:x,r,pan:p+Math.random()*.2-.1,late:at?0:1,lp:9000});x+=.04+Math.random()**2*.45}return x}
 // a tree: the trunk cracks, the crown tears down through its neighbours, it lands
 function fell(v,d,at=0){const p=Math.random()*1.6-.8,x=crackle_(v*1.1,d,at+.01,5,p);clip('leaves',v*1.5,{d,at:at+.35,r:.8+Math.random()*.25,in:.5,len:2.4,off:Math.random()*.4,pan:p,late:0});clip('tree1',v*1.2,{d,at:Math.max(x,at+1.5)+Math.random()*.5,r:.42+Math.random()*.18,pan:p,lp:7000,late:0});crackle_(v*.7,d,at+2.1,3,p)}
+/* the sound of a blast wave passing over, as a pressure over time. The front: a jump, sharp from close by and worn round by kilometres of air. Behind it the wind,
+   which roars the higher and louder the faster it blows, and tears: short spikes, as from a rocket. Then the suck back. Last the echoes, from the buildings that stand
+   round the viewer, each as late as its detour is long, or from the trunks of a wood. Runs in small portions so that no frame has to wait for it */
+function echoes(p,D){const l=[];if(!p||!D)return l;const q=[D.x,Math.max(D.h,1),D.z],d0=V.len(V.sub(q,p)),g=groundY(p[0],p[2]);
+  const up=V.len([q[0]-p[0],q[1]+p[1]-2*g,q[2]-p[2]])-d0;if(D.type<2&&up/340>.008)l.push([up/340,.75,0,6000]); // up in the air the bounce off the ground comes as a second bang
+  const c=last.c?.r?V.norm(last.c.r):[1,0,0];
+  if(S.env===1){const L=[];for(let i=-3;i<=3;i++)for(let k=-3;k<=3;k++)for(const b of foot.get(Math.floor(p[0]/110)+i+','+(Math.floor(p[2]/110)+k))||[]){const v=[b[0]-p[0],0,b[1]-p[2]],r=Math.hypot(v[0],v[2]);if(r<9||r>330)continue;const e=(Math.hypot(q[0]-b[0],q[1]-b[4]*.5,q[2]-b[1])+r-d0)/340;if(e<.02||e>2.4)continue;L.push([e,Math.min(Math.sqrt(b[4]*(b[2]+b[3]))/(r+14)*.42,.42),V.dot(v,c)/r,900+5200*Math.exp(-r/120)])}L.sort((a,b)=>b[1]-a[1]);l.push(...L.slice(0,18))}
+  else if(S.env===4)for(let i=0;i<26;i++){const e=.02+.9*Math.random()**1.6;l.push([e,.20*Math.exp(-e*2.6),Math.random()*2-1,700+900*Math.random()])}
+  else if(S.env!==2)for(const[e,v]of[[2.1,.10],[3.4,.08],[5.2,.06]])l.push([e*(.8+.4*Math.random()),v,Math.random()*2-1,220]);
+  return l}
+function blastWave(dp,d,W,D){const gen=(function*(){
+  const sr=32000,len=clamp(5+W**.22*2.6,5,15),n=sr*len|0,td=.45*Math.cbrt(Math.max(W,1e-6))*(dp+.01)**-.2,rise=clamp(d/5e5,.0004,.06),U=243*dp/Math.sqrt(1+.857*dp),wn=clamp((U/55)**.75,.06,1.5),fa=clamp(2.2e7/Math.max(d,1),120,14000),ch=[new Float32Array(n),new Float32Array(n)],nr=1/(1+d/2500),K=f=>1-Math.exp(-2*Math.PI*f/sr),ka=K(fa),kb=K(75),kc=K(260),kh=K(27),pk=clamp(.45+dp*1.6,.45,1.1);
+  const es=echoes(last.c?.p,D);let k=0;
+  for(let c=0;c<2;c++){const o=ch[c];let a1=0,a2=0,b1=0,b2=0,c1=0,c2=0,h1=0,h2=0,br=0,r1=0,r2=0,g1=0,g2=0,sp=0,f1=0,f2=0,gu=1,gt=1,su=0;const kd=Math.exp(-1/(sr*.0007));
+    for(let i=0;i<n;i++){const t=i/sr,x=t/td,pr=t<rise?t/rise:x<1?(1-x)*Math.exp(-.8*x):x<4.5?-.24*Math.sin(Math.PI*(x-1)/3.5):0,q=Math.abs(pr),w=Math.random()*2-1;
+      if((i&1023)===0)gt=.55+.9*Math.random();gu+=(gt-gu)*.0012; // gusts
+      const kf=Math.min(.9,2*Math.PI*(70+U*q*48)/sr);a1+=(w-a1)*kf;a2+=(a1-a2)*kf;            // the roar of the wind
+      if(Math.random()<90/sr*q*wn)sp+=(.5+Math.random())*q;sp*=kd;                                  // tearing
+      br+=(w*.02-br*.0012);r1+=(br-r1)*.010;r2+=(r1-r2)*.010;                                       // the ground and the sky rolling on
+      b1+=(w-b1)*kb;b2+=(b1-b2)*kb;                                                                  // the push itself, which a chest feels and a loudspeaker can only hint at
+      c1+=(w-c1)*kc;c2+=(c1-c2)*kc;let v=pr*.10+b2*13*gu*Math.sqrt(q)*pk+c2*3.4*gu*Math.sqrt(q)*pk+a2*gu*wn*Math.pow(q,.7)*Math.sqrt(1/kf)*2.9+sp*1.3*wn+w*nr*(Math.exp(-t/.006)*5.5+Math.exp(-t/.05)*1.5+Math.exp(-t/.28)*.22)+r2*42*(1-Math.exp(-t*2.5))*Math.exp(-t/(len*.24))*(.5+.5*gu);
+      h1+=(v-h1)*kh;v-=h1;h2+=(v-h2)*kh;v-=h2; // nothing below 20 Hz: it would only use up the loudspeaker
+      f1+=(v-f1)*ka;f2+=(f1-f2)*ka;o[i]=f2*(i>n-sr?(n-i)/sr:1);if((++k&8191)===0)yield}}
+  const m=Math.min(n,sr*2.4|0);for(const[e,v,pan,f]of es){const D0=e*sr|0,kf=K(Math.min(f,fa));for(let c=0;c<2;c++){const o=ch[c],g=v*(1+(c?pan:-pan)*.6);let l=0;const src=o.slice(0,m);for(let i=0;i<m&&i+D0<n;i++){l+=(src[i]-l)*kf;o[i+D0]+=l*g}}yield}
+  let mx=0;for(const o of ch)for(let i=0;i<n;i+=3)mx=Math.max(mx,Math.abs(o[i]));const b=ac.createBuffer(2,n,sr);for(let c=0;c<2;c++){const o=ch[c],q=1/Math.max(mx,.2);for(let i=0;i<n;i++)o[i]*=q;b.copyToChannel(o,c)}gen.out=gen.buf=b})();return gen}
+// get the wave of the next shock ready while it is on its way
+function blastReady(){if(!(OB.eta>0)||OB.eta>40||!S.dets.length)return;const p=last.c.p,sp=Math.max(speedNow(),1e-3);let N_=null,m=1e9;for(const D of S.dets){if(D.felt||!D.T||D.bw?.buf)continue;const d=Math.hypot(p[0]-D.x,p[1]-D.h,p[2]-D.z),e=tabAt(D.T,d,0)-D.t;if(e>0&&e<m){m=e;N_=[D,d]}}if(!N_||m/sp>7)return;const[D,d]=N_;D.bw??=blastWave(tabAt(D.T,d,1),d,D.W,D);const t=performance.now(),q=m/sp<1.2?9:3;while(performance.now()-t<q)if(D.bw.next().done)break}
 // the shock reaching the viewer
-function hit(dp,d,W){
+function hit(dp,d,W,D){
   if(!ac||!A||!S.sound)return;ac.resume();const t=ac.currentTime+.015,a=clamp(.10+Math.sqrt(dp)*1.5,0,1.7),len=clamp(4+W**.22*2.6,4,14),gr=S.cam!=='orbit';
   const play=(b,v,f0,f1,fall,o={})=>{const s=ac.createBufferSource();s.buffer=b;s.playbackRate.value=o.r||1;const f=A.bq(o.type||'lowpass',f0,o.q||.5);f.frequency.setValueAtTime(Math.max(f0,30),t+(o.at||0));f.frequency.exponentialRampToValueAtTime(Math.max(f1,30),t+(o.at||0)+fall);const g=A.g(0),q=t+(o.at||0);g.gain.setValueAtTime(0,q);(o.env||[[.002,1],[fall,0]]).forEach(([x,y])=>g.gain.linearRampToValueAtTime(y*v,q+x));A.chain(s,f,g,o.to||A.drive);if(o.wet)g.connect(A.verb);s.start(q,o.off??Math.random()*.6);s.stop(q+fall+.1);keep(s,g)};
-  const near_=1/(1+d/1500),rise=clamp(d/5e5,.0015,.06);
-  // leading edge, body, and the long roll
-  play(A.white,a*2.2,clamp(15000*near_,300,15000),220,.55,{env:[[rise,1],[rise+.03,.35],[.2,.12],[.55,0]],wet:1});
-  play(A.brown,a*4.6,clamp(3000*near_+160,160,3000),60,len*.5,{env:[[rise,1],[.30,.75],[.95,.42],[2.2,.10],[len*.5,0]]});
-  play(A.brown,a*2.6,150,38,len,{r:.5,env:[[rise,1],[.7,.8],[1.8,.20],[3.4,.055],[len*.7,.022],[len,0]]});
-  [.42,.9,1.7,2.9,4.6].forEach((x,i)=>play(A.brown,a*.34/(i+1.6),700/(i+1)+90,70,1.6+i*.5,{at:x*(.8+Math.random()*.5),env:[[.03+i*.04,1],[1.6+i*.5,0]]}));
+  // the wave itself, worked out beforehand if there was time (see blastWave)
+  const rise=clamp(d/5e5,.0015,.06);let w=D?.bw;if(!w?.buf){w=D?.bw||blastWave(dp,d,W,D);while(!w.next().done);w=w.out}else w=w.buf;
+  {const s=ac.createBufferSource(),g=A.g(a*1.9);s.buffer=w;A.chain(s,g,A.drive);g.connect(A.verb);s.start(t);keep(s,g)}
   const o=ac.createOscillator(),g=A.g(0);o.type='sine';o.frequency.setValueAtTime(74,t);o.frequency.exponentialRampToValueAtTime(15,t+2.4);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*1.5,t+rise+.008);g.gain.exponentialRampToValueAtTime(.001,t+3.4);A.chain(o,g,A.drive);o.start(t);o.stop(t+3.5);keep(o,g);
   if(!gr||A.lo<.02)return; // too high up to hear glass or timber
   const R=Math.random,many=(n,f)=>{for(let i=0;i<n;i++)f(i,i/n)};
@@ -125,3 +182,4 @@ function hit(dp,d,W){
   if(dp>.04&&S.env!==2)many(3,i=>clip(S.env===3?'stepSnow':'stepDirt',clamp(dp*9,.3,1.4),{at:.1+i*.5,r:1.2+R()*.5,in:.1,len:3.5,off:R()*.3,hp:500,d:4,late:0}));
 }
 for(const k of ['pointerdown','keydown'])addEventListener(k,audioInit); // browsers only allow sound after a click or key
+

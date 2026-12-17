@@ -1,3 +1,4 @@
+var roomDraw_,roomPost_,roomPre_;
 window.__T={
  async init(n,pre,js){if(n)for(const k in QUAL)QUAL[k].N=n;for(const k in QUAL)QUAL[k].st=170;S.autoRes=false;dyn=dynV=1;preset(pre);if(js)(0,eval)(js);if(window.__pre)window.__pre(S,cam);sync();
   R.outT=null;return 1},

@@ -249,7 +249,9 @@ fn lod(s:f32,px:f32)->f32{return smoothstep(.5,.12,px/s);}
 fn ntl(a:vec2f,za:f32,b:vec2f,zb:f32,l:f32)->vec4f{if(l<=0.){return vec4f(.5);}return mix(vec4f(.5),mix(nt(a,za),nt(b,zb),.5),l);}
 fn nt1(a:vec2f,z:f32,l:f32)->vec4f{if(l<=0.){return vec4f(.5);}return mix(vec4f(.5),nt(a,z),l);}
 fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,z).z-nt(a,z).z)*l;}
+override CEL:bool=false; // with a hole for a cellar
 @fragment fn fs(i:V)->@location(0) vec4f{
+ if(CEL){if(roomAt(i.p.xz,vec2f(0.))){discard;}}
  let PE=bend(i.p);let v=PE-U.ce.xyz;let dist=length(v);let dE=v/dist;let d=e2g(dE);let p=i.p.xz;let ty=U.env.x;
  let px=dist*U.cr.w*2./U.res.x/pow(max(abs(d.y),.02),.72);var n=normalize(i.n);
  let a0=ntl(p/9000.,.13,vec2f(p.x*.6+p.y*.8,-p.x*.8+p.y*.6)/23700.,.43,lod(2400.,px));let a1=ntl(p/1400.,.37,vec2f(p.x*.83-p.y*.56,p.x*.56+p.y*.83)/2310.,.61,lod(400.,px));let a2=ntl(p/170.,.71,vec2f(p.x*.28+p.y*.96,-p.x*.96+p.y*.28)/287.,.17,lod(40.,px));let a3=ntl(p/19.,.29,vec2f(p.x*.73+p.y*.68,-p.x*.68+p.y*.73)/47.,.53,lod(7.,px));
@@ -400,7 +402,7 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
 // how much of a pixel w wide a stripe from a to b covers, f being the place in a pattern that repeats every 1
 fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a))/w),b-a,smoothstep(.45,1.,w));}
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
- let J=ins[ii];let f=vi/6u;let k=vi%6u;let c=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[k];
+ let J=ins[ii];if(roomBox(J.p.xz,J.s.xz*.5,J.p.y,J.p.y+J.s.y)){var N:V;N.q=vec4f(0,0,-1,0);return N;}let f=vi/6u;let k=vi%6u;let c=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[k];
  let ax=f/2u;let sg=f32(f&1u)*2.-1.;var n=vec3f(0);var q=vec3f(0);
  let cc=vec2f(c.x*sg,c.y);
  if(ax==0u){n=vec3f(sg,0,0);q=vec3f(sg,cc.y,-cc.x);}else if(ax==1u){n=vec3f(0,sg,0);q=vec3f(cc.x,sg,-cc.y);}else{n=vec3f(0,0,sg);q=vec3f(cc.x,cc.y,sg);}
@@ -683,7 +685,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  for(var i=0;i<steps;i++){
   if(t>=te||T<.012){break;}var cl1=false;
   let p=unb(ro+d*t);let u0=(p-U.dom.xyz)/L;let ind=all(u0>vec3f(0))&&all(u0<vec3f(1))&&t<=d1;
-  var st=1e9;var dn=0.;var alb=vec3f(0);var em=vec3f(0);var od1=0.;var sv=1.;var gw=vec3f(0);vg=vec3f(0);
+  var upo=-1.;var dno=-1.;var st=1e9;var dn=0.;var alb=vec3f(0);var em=vec3f(0);var od1=0.;var sv=1.;var gw=vec3f(0);vg=vec3f(0);
   if(ind){
    let c=textureSampleLevel(oc,smpL,u0,0.);
    if(c.x<.004){st=h*select(5.,3.,old>0.);}else{
@@ -700,6 +702,10 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
       let q=pw+U.sunD.xyz*h*1.5;let uq=(q-U.dom.xyz)/L;let l2=textureSampleLevel(lt,smpL,uq,0.).z;
       let cre=smoothstep(.22,.60,n.x);sv*=.20+.80*cre;
       let n2=nse(q,uq,.6);od1=od1*.8+erB(l2,n2.x,m)*h*K*2.6+(1.-cre)*.9;
+      // the next billow over throws a shadow of its own, crisper than the grid can: look for it three times as far out
+      if(T>.05){let q3=pw+U.sunD.xyz*h*4.6;let u3=(q3-U.dom.xyz)/L;od1+=erB(textureSampleLevel(lt,smpL,u3,0.).z,nse(q3,u3,0.).x,m)*h*K*3.4;}
+      // which way is open: the sky lights what can see it from above, sea and land throw a little back from below
+      upo=textureSampleLevel(lt,smpL,u+vec3f(0.,3.2*h/L,0.),0.).y;dno=textureSampleLevel(lt,smpL,u-vec3f(0.,3.2*h/L,0.),0.).y;
       // What colour it is follows from what is in it. ka: how much is swallowed for every bit that is scattered, added up over soil, bomb vapour, soot, water and brown nitrogen dioxide
       let Z=U.det[0];let y1=sat(p.y/max(U.cap.z,Z.a.y*2.));let air=(1.-Z.b.z)*(1.-Z.f.w);
       let own=sat(s.x*5.)*.6+.4*hot+.35*smoothstep(.45,.75,y1); // share of the gas that has been through the fireball
@@ -743,7 +749,8 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
    let sc=mix(U.sunC0.xyz,U.sunC1.xyz,sat(p.y/14000.));
    let ms=exp(-od1)*ph.x+.42*exp(-od1*.35)*ph.y+.17*exp(-od1*.11)*ph.z;
    var Li=sc*ms*(.5+.5*alb)*alb*1.9;
-   Li+=alb*mix(U.amb.xyz,vec3f(dot(U.amb.xyz,vec3f(.3,.5,.2))),.45)*(.14+.80*sv)+alb*U.sunC0.xyz*max(U.sunD.y,0.)*fb*.20*exp(-max(p.y,0.)/(L*.5));
+   if(upo<0.){Li+=alb*mix(U.amb.xyz,vec3f(dot(U.amb.xyz,vec3f(.3,.5,.2))),.45)*(.14+.80*sv)+alb*U.sunC0.xyz*max(U.sunD.y,0.)*fb*.20*exp(-max(p.y,0.)/(L*.5));}
+   else{let cr=.35+.65*sv;let df=clamp(upo-dno,-.5,.5);Li+=alb*mix(U.amb.xyz,vec3f(dot(U.amb.xyz,vec3f(.3,.5,.2))),.30)*(.07+.62*sv*(.55+.9*(df+.5))+.16*upo*cr)+alb*(U.sunC0.xyz*max(U.sunD.y,0.)+U.amb.xyz)*fb*.34*(.5-df)*cr*exp(-max(p.y,0.)/(L*.5));}
    Li+=alb*gw*.8+alb*fireAt(p,vec3f(0,1,0),8.)*.075*(.35+.65*sv);
    if(U.env.x==1.||U.env.x==4.){for(var k=0;k<i32(U.sim.w);k++){let D=U.det[k];if(D.b.y<1.5&&D.p.w>2.){
      Li+=alb*vec3f(1.,.34,.09)*.013*smoothstep(2.,20.,D.p.w)*smoothstep(1500.,400.,D.p.w)*smoothstep(D.d.z*1.3,D.d.z*.2,length(p.xz-D.p.xz))*exp(-max(p.y,0.)/(D.d.z*.35));}}}
@@ -841,7 +848,7 @@ W_R.expo=/*wgsl*/`
  let A=smoothstep(1.2e4,7e4,U.cam.y);let far=sat(U.cam.y/(U.cam.y+2e6));let Lh=clamp(hl/max(hw,1e-6),U.sunT.w*.22*smoothstep(-.12-.75*far,.35-.35*far,U.sl.y),U.sunT.w*.9);
  let L=clamp(exp2(a/w),mix(.006,.16,sat((U.cam.y-6e4)/1e6)),4000.);var tg=exp2(mix(log2(.235/pow(L,.92)),log2(mix(.55,1.05,smoothstep(.05,.8,Lh))/max(Lh,.07)),A));
  // whoever films a fire at night stops down until the flames have colour and lets the rest go dark. Counts for as much as the fire fills of the picture
- let br=hl/max(hw,1e-6);let cov=hw*hw/max(hl*960.,1e-9);let tf=.75/max(br,1e-4);if(tf<tg){tg=exp2(mix(log2(tg),log2(tf),smoothstep(.002,.035,cov)*.92*(1.-A)));}
+ let br=hl/max(hw,1e-6);let cov=hw*hw/max(hl*960.,1e-9);let tf=.75/max(br,1e-4);if(tf<tg){tg=exp2(mix(log2(tg),log2(tf),smoothstep(.002,.035,cov)*.92*(1.-A)*select(1.,.5,U.rn.w>.5)));}if(U.rn.w>.5){tg*=1.2;} // indoors it is the room that counts, more than the bright square of the window
  var c=e[0];if(!(c>0.)||U.pcam.w<2.){c=tg;}
  let r=select(.9,3.2,tg<c);c=exp2(mix(log2(c),log2(tg),1.-exp(-U.post.y*r)));e[0]=c;e[1]=L;}`;
 W_R.down=W_R.fs+/*wgsl*/`
