@@ -357,19 +357,19 @@ function flush(){while(fx)slice()}
 function simStep(dt){tick(dt);flush();begin(debt);flush()}
 // An old cloud is solved by the same fluid as a young one, until there is nothing left of it. age: seconds since its own lift ran out. From then on kh and kz (how hard the air stirs it) and vt (how fast its dust sinks)
 // come in step by step. L0: how wide the box was then. gone: nothing left to see, so nothing left to solve
-const LT={age:0,kh:0,kz:0,vt:0,L0:0,pk:0,gone:false},ltReset=()=>Object.assign(LT,{age:0,kh:0,kz:0,vt:0,L0:0,pk:0,gone:false});
+const LT={age:0,kh:0,kz:0,vt:0,L0:0,pk:0,wd:0,gone:false},ltReset=()=>Object.assign(LT,{age:0,kh:0,kz:0,vt:0,L0:0,pk:0,wd:0,gone:false});
 function ageStep(){const t=eT(),b=lastRed;LT.age=Math.max(t-LATE,0);if(LT.age<=0||!b){LT.kh=LT.kz=LT.vt=0;return}if(!LT.L0)LT.L0=dom.L;
   // turbulence as clouds of this size meet on a lively day: sigma squared = half eps t cubed, with eps = 1e-4 m2/s3. Grains: those that could fall the height of the cloud in this time have done so
-  const r=sstep(0,LATE,LT.age),sig=Math.max(b.x1-b.x0,b.z1-b.z0)*.21;LT.kh=r*.06*sig**(4/3);LT.kz=r*10;LT.pk=Math.max(LT.pk,top);LT.vt=r*Math.min(5,.4*LT.pk/t)}
+  const r=sstep(0,LATE,LT.age),sig=LT.wd=Math.max(LT.wd,(b.x1-b.x0)*.21,(b.z1-b.z0)*.21);LT.kh=r*.06*sig**(4/3);LT.kz=r*10;LT.pk=Math.max(LT.pk,top);LT.vt=r*Math.min(5,.4*LT.pk/t)}
 const eT=()=>S.t-S.ep,late=()=>eT()>LATE;S.ep=0;
 // above the air there is nothing to make a cloud of
 const inSpace=()=>S.dets.length>0&&S.dets.every(D=>D.h>1.5e5);
 function advance(dt){tick(dt);if(!S.dets.length)return;if(broken()||inSpace()){flush();debt=0;solved=S.t;fire.I=0;fire.to=null;return}{const D=S.dets[0];if(S.dets.length<2&&D.type<2&&!D.chem&&D.t<D.ts*.3){debt=0;top=D.h+D.Rf*ballF(D);return}} // in the first instants only the ball of light grows, nothing flows yet
 
   if(LT.gone){flush();debt=0;solved=S.t;fire.to=null;fire.I=0;return}
-  const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
+  const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young,20); // 20 s: air pushed up falls back and swings, once round in five minutes. Steps too long to follow the swing make it grow
   // when time runs fast one step would carry the gas many cells at once, and updraughts come apart. Take several shorter ones, as far as the graphics card can afford
-  if(debt>=due*4||due<=dt*1.2){const d=debt,n=clamp(Math.ceil(d*umax/(h*2.2)),1,ema>30?2:S.kind==='vol'?4:3);flush();for(let i=0;i<n;i++){begin(d/n);flush()}return}
+  if(debt>=due*4||due<=dt*1.2){const d=debt,n=clamp(Math.ceil(Math.max(d*umax/(h*2.2),d/25)),1,ema>30?2:S.kind==='vol'?4:3);flush();for(let i=0;i<n;i++){begin(d/n);flush()}return}
   if(fx)for(let n=clamp(Math.ceil(8.5*dt/Math.max(due,1e-6)),1,8);n&&fx;n--)slice();
   else if(debt>=due){begin(debt);slice()}}
 function begin(dt){
@@ -406,7 +406,7 @@ function finish(e,c){const P=G.P,U=G.US,v=G.v,sB=G.s[1-sw],q=N/16;
   const rb=G.rb.find(r=>!r.busy);if(rb)e.copyBufferToBuffer(G.red,0,rb.b,0,64);
   dev.queue.submit([e.finish()]);sw=1-sw;
   if(rb){rb.busy=true;const g=gen,n=N/8,d={x:dom.x-dom.L/2,y:dom.y,z:dom.z-dom.L/2,L:dom.L};rb.b.mapAsync(1).then(()=>{const r=Float64Array.from(new Uint32Array(rb.b.getMappedRange()));rb.b.unmap();rb.busy=false;if(g!==gen)return;
-    umax=Math.max(r[6]/16,4);const k=d.L/n;if(LT.age>LATE&&!r[3]&&!r[2])LT.gone=true;if(r[3]||r[2]){for(let i=0;i<6;i++)r[i]=r[i]/64+.5;if(r[1]===.5&&r[0]===.5)r[0]=r[4]=r[1]=r[5]=n*.6;lastRed={x0:d.x+(n-r[0])*k,x1:d.x+r[1]*k,y0:d.y+(n-r[2])*k,y1:d.y+r[3]*k,z0:d.z+(n-r[4])*k,z1:d.z+r[5]*k};top=lastRed.y1-k*.5;if(r[13]||r[15])lastRed.cr=Math.min(r[13]-(n*64-r[12]),r[15]-(n*64-r[14]))/128*k+k*.5}
+    umax=Math.max(r[6]/16,4);const k=d.L/n;if(LT.age>LATE&&r[7]<40)LT.gone=true;if(r[3]||r[2]){for(let i=0;i<6;i++)r[i]=r[i]/64+.5;if(r[1]===.5&&r[0]===.5)r[0]=r[4]=r[1]=r[5]=n*.6;lastRed={x0:d.x+(n-r[0])*k,x1:d.x+r[1]*k,y0:d.y+(n-r[2])*k,y1:d.y+r[3]*k,z0:d.z+(n-r[4])*k,z1:d.z+r[5]*k};top=lastRed.y1-k*.5;if(r[13]||r[15])lastRed.cr=Math.min(r[13]-(n*64-r[12]),r[15]-(n*64-r[14]))/128*k+k*.5}
     // brightness-weighted centre of the hot gas, eased so the light never jumps
     const s=r[8];fire.to={I:s/2*k*k*.3,q:s>8?[d.x+r[9]*4/s*k,d.y+r[10]*4/s*k,d.z+r[11]*4/s*k]:null,r:lastRed?(lastRed.y1-lastRed.y0)*.22:0,m:k*1.5}},()=>{rb.busy=false});}}
 

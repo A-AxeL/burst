@@ -523,7 +523,9 @@ const NP=12u;
  let city=U.env.x==1.;if(city&&(builtAt(g)<.5||abs(riverD(g))<120.)){return O;}
  var burn=0.;var to=vec2f(0);var t=0.;
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.||D.b.y>=1.5){continue;}let v=D.p.xz-g;let b=smoothstep(D.d.z*1.05,D.d.z*.62,length(v));if(b>burn){burn=b;to=v/max(length(v),1.);t=min(D.p.w,(D.a.z-length(vec2f(length(v),D.p.y)))/345.+4.);}}
- let S=burn*mix(.35+.65*h2,1.,.3)*burnF(g)*step(select(.40,.12,city),h2);t-=5.+30.*h.x;if(S<.12||t<=0.){return O;}
+ var S=burn*mix(.35+.65*h2,1.,.3)*burnF(g)*step(select(.40,.12,city),h2);t-=5.+30.*h.x;
+ // every fire runs out of things to burn, most within the hour, a few smoulder on. And none of them stop along a line
+ {let li=1200.+5400.*h.y*h.y;S*=smoothstep(li*1.4,li*.6,t)*smoothstep(32.,23.,length(c)+4.*h.x);}if(S<.12||t<=0.){return O;}
  let Hp=(380.+900.*h.y*S)*(1.-exp(-t/48.))+18.;let j=vi/6u;let k=corner(vi%6u)*2.-1.;let a=fract(f32(j)/f32(NP)+h.x+t*9./(458.+900.*h.y*S));
  let w=U.env.zw*(a*Hp/7.5)*(.6+.8*a)+to*Hp*.30*a*burn;let sw=vec2f(sin(a*5.+h.x*20.+t*.05),cos(a*4.+h.y*20.+t*.04))*Hp*.035*a;
  let P=vec3f(g.x+w.x+sw.x,3.+Hp*pow(a,.85),g.y+w.y+sw.y);let r=(11.+15.*h2)*(.55+.45*S)+a*Hp*.21;

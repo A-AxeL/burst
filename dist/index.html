@@ -373,7 +373,7 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
    let top=max(s,max(d0,max(max(max(dxp,dxm),max(dyp,dym)),max(dzp,dzm))));let low=min(s,min(d0,min(min(min(dxp,dxm),min(dyp,dym)),min(dzp,dzm))));s=clamp(s+ds,low,top);}}}
  // Once a cloud has spent its own lift it is the air's turn. Eddies of every size up to that of the cloud tear at it, so it spreads the faster the wider it already is (Richardson 1926, on a lively day), and the dry air they stir in takes up its water. What is left of the dust sinks: the coarse grains have gone by now, so ever more slowly. gz: sideways mixing m2/s, upward mixing, sinking speed
  if(U.gz.x>0.){let u1=(p-U.domO.xyz)/LO;if(all(u1>vec3f(2./N,-.1/N,2./N))&&all(u1<vec3f(1.-2./N))){let hi=mix(1.,.6,smoothstep(U.m1.x-1000.,U.m1.x+1500.,p.y));var a=.06;let dx=sqrt(U.gz.x*hi*dt/(3.*a))/LO;
-  var av=min(U.gz.y*hi*dt/(h*h),.06);var fd=U.gz.z*dt/h;var fi=.7*dt/h;let f=min(1.,max(.9-used,0.)/(6.*a+2.*av+max(fd,fi)));a*=f;av*=f;fd*=f;fi*=f;
+  var av=min(U.gz.y*hi*dt/(h*h),.06);var fd=(U.gz.z+150.*smoothstep(6e4,1e5,p.y)*U.lt.w)*dt/h;var fi=.7*dt/h;let f=min(1.,max(.9-used,0.)/(6.*a+2.*av+max(fd,fi)));a*=f;av*=f;fd*=f;fi*=f;
   let m0=textureSampleLevel(ts,smp,u1,0.);var S=m0*(-6.*a);var Q=vec4f(0.);let Q0=textureSampleLevel(tv,smp,u1,0.);var hiS=max(s,m0);
   for(var i=0;i<6;i++){let w=U.fo2.w+f32(i)*1.0471976;let u2=u1+vec3f(cos(w),0.,sin(w))*dx;let sn=textureSampleLevel(ts,smp,u2,0.);hiS=max(hiS,sn);S+=sn*a;Q+=(textureSampleLevel(tv,smp,u2,0.)-Q0)*a;}
   let up=u1+vec3f(0.,1./N,0.);let dn=u1-vec3f(0.,1./N,0.);let sU=textureSampleLevel(ts,smp,up,0.);let sD=textureSampleLevel(ts,smp,dn,0.);
@@ -462,8 +462,8 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  if(load>0.){v.y-=9.8*dt*load*smoothstep(.05,.9,s.z);s.z*=exp(-dt*.006*smoothstep(60.,180.,U.det[0].p.w));}
  // lift. Where thin gas lies under dense air the two trade places faster than the same warmth would manage in air of even weight: 2/(2-b), which is Atwood's number against half the lift
  {let b=clamp(s.x,-3.,.95);v.y+=9.8*(b*select(1./(1.-.67*b),2./(2.-b),b>0.)-.001*s.z)*dt;} // thrown up into thin air, gas ends up far heavier than what is round it and simply falls. Water has weight too
- // clear air settles back to the wind once the cloud has pushed past, instead of sloshing for ever. Around an old cloud it does so sooner: waves that run up into thin air would grow without end, so like any weather model this one soaks them up
- {let clear=1.-smoothstep(.0,mix(.10,.02,U.lt.w),s.y+s.z+.3*s.w);s.x*=exp(-dt*.02*U.lt.w*clear);let k=1.-exp(-dt*mix(.002,.03,U.lt.w)*clear);v=mix(v,wnd,k);}
+ // clear air settles back to the wind once the cloud has pushed past, instead of sloshing for ever. Around an old cloud it does so sooner: waves that run up into thin air would grow without end, so like any weather model this one soaks them up. Above 60 km it does so in dust as well, and there the dust drops fast: there is hardly any air to hold it
+ {var clear=1.-smoothstep(.0,mix(.10,.02,U.lt.w),s.y+s.z+.3*s.w);clear=max(clear,U.lt.w*smoothstep(5e4,8e4,p.y));s.x*=exp(-dt*U.lt.w*.02*clear);let k=1.-exp(-dt*mix(.002,.03,U.lt.w)*clear);v=mix(v,wnd,k);}
  s.x=clamp(s.x,-3.,.97);
  let uu=(vec3f(id)+.5)/N;let b=min(.5-length(uu.xz-.5),1.-uu.y);
  let sp=smoothstep(.06,0.,b);v=mix(v,wnd,1.-exp(-sp*dt*6.));s=mix(s,vec4f(0),1.-exp(-sp*dt*2.5));
@@ -576,7 +576,7 @@ W_SIM.reduce=/*wgsl*/`
 @compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let n=textureDimensions(t).x;if(any(id>=vec3u(n))){return;}
  let o=textureLoad(t,id,0);
- atomicMax(&b[6],u32(o.w*16.));
+ atomicMax(&b[6],u32(o.w*16.));atomicMax(&b[7],u32(max(o.x,0.)*65536.));
  // in 64ths of a cell, by how full the outermost cell is, so the edges glide instead of jumping a cell at a time
  let th=mix(.07,.012,U.lt.w);if(o.x>th){let f=u32(64.*sat((o.x-th)/.55));atomicMax(&b[2],(n-1u-id.y)*64u+f);atomicMax(&b[3],id.y*64u+f);if(U.dom.y+(f32(id.y)+.5)*8.*U.dom.w>.52*U.cap.z&&U.cap.z>0.){atomicMax(&b[12],(n-1u-id.x)*64u+f);atomicMax(&b[13],id.x*64u+f);atomicMax(&b[14],(n-1u-id.z)*64u+f);atomicMax(&b[15],id.z*64u+f);}
   if(id.y>0u||U.m1.y<0.){atomicMax(&b[0],(n-1u-id.x)*64u+f);atomicMax(&b[1],id.x*64u+f);atomicMax(&b[4],(n-1u-id.z)*64u+f);atomicMax(&b[5],id.z*64u+f);}}
@@ -2025,7 +2025,9 @@ const NP=12u;
  let city=U.env.x==1.;if(city&&(builtAt(g)<.5||abs(riverD(g))<120.)){return O;}
  var burn=0.;var to=vec2f(0);var t=0.;
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.||D.b.y>=1.5){continue;}let v=D.p.xz-g;let b=smoothstep(D.d.z*1.05,D.d.z*.62,length(v));if(b>burn){burn=b;to=v/max(length(v),1.);t=min(D.p.w,(D.a.z-length(vec2f(length(v),D.p.y)))/345.+4.);}}
- let S=burn*mix(.35+.65*h2,1.,.3)*burnF(g)*step(select(.40,.12,city),h2);t-=5.+30.*h.x;if(S<.12||t<=0.){return O;}
+ var S=burn*mix(.35+.65*h2,1.,.3)*burnF(g)*step(select(.40,.12,city),h2);t-=5.+30.*h.x;
+ // every fire runs out of things to burn, most within the hour, a few smoulder on. And none of them stop along a line
+ {let li=1200.+5400.*h.y*h.y;S*=smoothstep(li*1.4,li*.6,t)*smoothstep(32.,23.,length(c)+4.*h.x);}if(S<.12||t<=0.){return O;}
  let Hp=(380.+900.*h.y*S)*(1.-exp(-t/48.))+18.;let j=vi/6u;let k=corner(vi%6u)*2.-1.;let a=fract(f32(j)/f32(NP)+h.x+t*9./(458.+900.*h.y*S));
  let w=U.env.zw*(a*Hp/7.5)*(.6+.8*a)+to*Hp*.30*a*burn;let sw=vec2f(sin(a*5.+h.x*20.+t*.05),cos(a*4.+h.y*20.+t*.04))*Hp*.035*a;
  let P=vec3f(g.x+w.x+sw.x,3.+Hp*pow(a,.85),g.y+w.y+sw.y);let r=(11.+15.*h2)*(.55+.45*S)+a*Hp*.21;
@@ -2815,19 +2817,19 @@ function flush(){while(fx)slice()}
 function simStep(dt){tick(dt);flush();begin(debt);flush()}
 // An old cloud is solved by the same fluid as a young one, until there is nothing left of it. age: seconds since its own lift ran out. From then on kh and kz (how hard the air stirs it) and vt (how fast its dust sinks)
 // come in step by step. L0: how wide the box was then. gone: nothing left to see, so nothing left to solve
-const LT={age:0,kh:0,kz:0,vt:0,L0:0,pk:0,gone:false},ltReset=()=>Object.assign(LT,{age:0,kh:0,kz:0,vt:0,L0:0,pk:0,gone:false});
+const LT={age:0,kh:0,kz:0,vt:0,L0:0,pk:0,wd:0,gone:false},ltReset=()=>Object.assign(LT,{age:0,kh:0,kz:0,vt:0,L0:0,pk:0,wd:0,gone:false});
 function ageStep(){const t=eT(),b=lastRed;LT.age=Math.max(t-LATE,0);if(LT.age<=0||!b){LT.kh=LT.kz=LT.vt=0;return}if(!LT.L0)LT.L0=dom.L;
   // turbulence as clouds of this size meet on a lively day: sigma squared = half eps t cubed, with eps = 1e-4 m2/s3. Grains: those that could fall the height of the cloud in this time have done so
-  const r=sstep(0,LATE,LT.age),sig=Math.max(b.x1-b.x0,b.z1-b.z0)*.21;LT.kh=r*.06*sig**(4/3);LT.kz=r*10;LT.pk=Math.max(LT.pk,top);LT.vt=r*Math.min(5,.4*LT.pk/t)}
+  const r=sstep(0,LATE,LT.age),sig=LT.wd=Math.max(LT.wd,(b.x1-b.x0)*.21,(b.z1-b.z0)*.21);LT.kh=r*.06*sig**(4/3);LT.kz=r*10;LT.pk=Math.max(LT.pk,top);LT.vt=r*Math.min(5,.4*LT.pk/t)}
 const eT=()=>S.t-S.ep,late=()=>eT()>LATE;S.ep=0;
 // above the air there is nothing to make a cloud of
 const inSpace=()=>S.dets.length>0&&S.dets.every(D=>D.h>1.5e5);
 function advance(dt){tick(dt);if(!S.dets.length)return;if(broken()||inSpace()){flush();debt=0;solved=S.t;fire.I=0;fire.to=null;return}{const D=S.dets[0];if(S.dets.length<2&&D.type<2&&!D.chem&&D.t<D.ts*.3){debt=0;top=D.h+D.Rf*ballF(D);return}} // in the first instants only the ball of light grows, nothing flows yet
 
   if(LT.gone){flush();debt=0;solved=S.t;fire.to=null;fire.I=0;return}
-  const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
+  const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young,20); // 20 s: air pushed up falls back and swings, once round in five minutes. Steps too long to follow the swing make it grow
   // when time runs fast one step would carry the gas many cells at once, and updraughts come apart. Take several shorter ones, as far as the graphics card can afford
-  if(debt>=due*4||due<=dt*1.2){const d=debt,n=clamp(Math.ceil(d*umax/(h*2.2)),1,ema>30?2:S.kind==='vol'?4:3);flush();for(let i=0;i<n;i++){begin(d/n);flush()}return}
+  if(debt>=due*4||due<=dt*1.2){const d=debt,n=clamp(Math.ceil(Math.max(d*umax/(h*2.2),d/25)),1,ema>30?2:S.kind==='vol'?4:3);flush();for(let i=0;i<n;i++){begin(d/n);flush()}return}
   if(fx)for(let n=clamp(Math.ceil(8.5*dt/Math.max(due,1e-6)),1,8);n&&fx;n--)slice();
   else if(debt>=due){begin(debt);slice()}}
 function begin(dt){
@@ -2864,7 +2866,7 @@ function finish(e,c){const P=G.P,U=G.US,v=G.v,sB=G.s[1-sw],q=N/16;
   const rb=G.rb.find(r=>!r.busy);if(rb)e.copyBufferToBuffer(G.red,0,rb.b,0,64);
   dev.queue.submit([e.finish()]);sw=1-sw;
   if(rb){rb.busy=true;const g=gen,n=N/8,d={x:dom.x-dom.L/2,y:dom.y,z:dom.z-dom.L/2,L:dom.L};rb.b.mapAsync(1).then(()=>{const r=Float64Array.from(new Uint32Array(rb.b.getMappedRange()));rb.b.unmap();rb.busy=false;if(g!==gen)return;
-    umax=Math.max(r[6]/16,4);const k=d.L/n;if(LT.age>LATE&&!r[3]&&!r[2])LT.gone=true;if(r[3]||r[2]){for(let i=0;i<6;i++)r[i]=r[i]/64+.5;if(r[1]===.5&&r[0]===.5)r[0]=r[4]=r[1]=r[5]=n*.6;lastRed={x0:d.x+(n-r[0])*k,x1:d.x+r[1]*k,y0:d.y+(n-r[2])*k,y1:d.y+r[3]*k,z0:d.z+(n-r[4])*k,z1:d.z+r[5]*k};top=lastRed.y1-k*.5;if(r[13]||r[15])lastRed.cr=Math.min(r[13]-(n*64-r[12]),r[15]-(n*64-r[14]))/128*k+k*.5}
+    umax=Math.max(r[6]/16,4);const k=d.L/n;if(LT.age>LATE&&r[7]<40)LT.gone=true;if(r[3]||r[2]){for(let i=0;i<6;i++)r[i]=r[i]/64+.5;if(r[1]===.5&&r[0]===.5)r[0]=r[4]=r[1]=r[5]=n*.6;lastRed={x0:d.x+(n-r[0])*k,x1:d.x+r[1]*k,y0:d.y+(n-r[2])*k,y1:d.y+r[3]*k,z0:d.z+(n-r[4])*k,z1:d.z+r[5]*k};top=lastRed.y1-k*.5;if(r[13]||r[15])lastRed.cr=Math.min(r[13]-(n*64-r[12]),r[15]-(n*64-r[14]))/128*k+k*.5}
     // brightness-weighted centre of the hot gas, eased so the light never jumps
     const s=r[8];fire.to={I:s/2*k*k*.3,q:s>8?[d.x+r[9]*4/s*k,d.y+r[10]*4/s*k,d.z+r[11]*4/s*k]:null,r:lastRed?(lastRed.y1-lastRed.y0)*.22:0,m:k*1.5}},()=>{rb.busy=false});}}
 
@@ -3686,7 +3688,7 @@ function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#rs-n').textContent='Drawing '
   vis('g',s);val('#h-g',r<.001?'none':fR(r)+' R/h',FO.arr?'came at '+fClock(FO.arr):'');vis('d',s||d>1);val('#h-d',fR(d)+' R',d>=50?harm(d):'');
   {const m=Math.max(...S.dets.map(quake)),k=1-held(D.W,D.h);vis('m',m>=3.5);val('#h-m','magnitude '+m.toFixed(1),m>=7?'like a major earthquake':m>=6?'like a strong earthquake':'');vis('k',k>.04&&!D.X.vol);val('#h-k',Math.round(k*100)+'% of blast','')}
   vis('v',S.cam==='fly');val('#h-v',fD(V.len(cam.vel))+'/s');
-  val('#h-top',inSpace()?'none, no air':!late()?top?fD(top):'–':LT.gone?'gone':fD(top)+', thinning');val('#h-r',inSpace()?'–':fD(frontR(D.T,D.t)));
+  val('#h-top',inSpace()?'none, no air':!late()?top?fD(top):'–':LT.gone?'gone':top>50?fD(top)+', thinning':'a last haze');val('#h-r',inSpace()?'–':fD(frontR(D.T,D.t)));
   if(s&&FO.stat){const n=x=>x<10?x.toFixed(1):Math.round(x).toLocaleString('en');$('#f-a').textContent=n(FO.stat.a)+' km²';$('#f-r').textContent=FO.stat.far?fD(FO.stat.far):'none';let g=0;for(let i=0;i<FO.n;i++)g+=1-FO.on[i];$('#f-g').textContent=Math.round(g/FN*100)+'%'}}
 $('#map').onclick=e=>{const r=e.target.getBoundingClientRect();if(!FO.mc)return;const x=FO.mc[0]+((e.clientX-r.left)/r.width-.5)*mapW,z=FO.mc[1]+((e.clientY-r.top)/r.height-.5)*mapW;S.dist=clamp(Math.hypot(x,z)/1000,.01,1e6);setCam('ground');cam.gp=[x,z];sync()};
 function fail(m){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.textContent=m}

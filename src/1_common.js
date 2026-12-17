@@ -195,7 +195,7 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
    let top=max(s,max(d0,max(max(max(dxp,dxm),max(dyp,dym)),max(dzp,dzm))));let low=min(s,min(d0,min(min(min(dxp,dxm),min(dyp,dym)),min(dzp,dzm))));s=clamp(s+ds,low,top);}}}
  // Once a cloud has spent its own lift it is the air's turn. Eddies of every size up to that of the cloud tear at it, so it spreads the faster the wider it already is (Richardson 1926, on a lively day), and the dry air they stir in takes up its water. What is left of the dust sinks: the coarse grains have gone by now, so ever more slowly. gz: sideways mixing m2/s, upward mixing, sinking speed
  if(U.gz.x>0.){let u1=(p-U.domO.xyz)/LO;if(all(u1>vec3f(2./N,-.1/N,2./N))&&all(u1<vec3f(1.-2./N))){let hi=mix(1.,.6,smoothstep(U.m1.x-1000.,U.m1.x+1500.,p.y));var a=.06;let dx=sqrt(U.gz.x*hi*dt/(3.*a))/LO;
-  var av=min(U.gz.y*hi*dt/(h*h),.06);var fd=U.gz.z*dt/h;var fi=.7*dt/h;let f=min(1.,max(.9-used,0.)/(6.*a+2.*av+max(fd,fi)));a*=f;av*=f;fd*=f;fi*=f;
+  var av=min(U.gz.y*hi*dt/(h*h),.06);var fd=(U.gz.z+150.*smoothstep(6e4,1e5,p.y)*U.lt.w)*dt/h;var fi=.7*dt/h;let f=min(1.,max(.9-used,0.)/(6.*a+2.*av+max(fd,fi)));a*=f;av*=f;fd*=f;fi*=f;
   let m0=textureSampleLevel(ts,smp,u1,0.);var S=m0*(-6.*a);var Q=vec4f(0.);let Q0=textureSampleLevel(tv,smp,u1,0.);var hiS=max(s,m0);
   for(var i=0;i<6;i++){let w=U.fo2.w+f32(i)*1.0471976;let u2=u1+vec3f(cos(w),0.,sin(w))*dx;let sn=textureSampleLevel(ts,smp,u2,0.);hiS=max(hiS,sn);S+=sn*a;Q+=(textureSampleLevel(tv,smp,u2,0.)-Q0)*a;}
   let up=u1+vec3f(0.,1./N,0.);let dn=u1-vec3f(0.,1./N,0.);let sU=textureSampleLevel(ts,smp,up,0.);let sD=textureSampleLevel(ts,smp,dn,0.);
@@ -284,8 +284,8 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  if(load>0.){v.y-=9.8*dt*load*smoothstep(.05,.9,s.z);s.z*=exp(-dt*.006*smoothstep(60.,180.,U.det[0].p.w));}
  // lift. Where thin gas lies under dense air the two trade places faster than the same warmth would manage in air of even weight: 2/(2-b), which is Atwood's number against half the lift
  {let b=clamp(s.x,-3.,.95);v.y+=9.8*(b*select(1./(1.-.67*b),2./(2.-b),b>0.)-.001*s.z)*dt;} // thrown up into thin air, gas ends up far heavier than what is round it and simply falls. Water has weight too
- // clear air settles back to the wind once the cloud has pushed past, instead of sloshing for ever. Around an old cloud it does so sooner: waves that run up into thin air would grow without end, so like any weather model this one soaks them up
- {let clear=1.-smoothstep(.0,mix(.10,.02,U.lt.w),s.y+s.z+.3*s.w);s.x*=exp(-dt*.02*U.lt.w*clear);let k=1.-exp(-dt*mix(.002,.03,U.lt.w)*clear);v=mix(v,wnd,k);}
+ // clear air settles back to the wind once the cloud has pushed past, instead of sloshing for ever. Around an old cloud it does so sooner: waves that run up into thin air would grow without end, so like any weather model this one soaks them up. Above 60 km it does so in dust as well, and there the dust drops fast: there is hardly any air to hold it
+ {var clear=1.-smoothstep(.0,mix(.10,.02,U.lt.w),s.y+s.z+.3*s.w);clear=max(clear,U.lt.w*smoothstep(5e4,8e4,p.y));s.x*=exp(-dt*U.lt.w*.02*clear);let k=1.-exp(-dt*mix(.002,.03,U.lt.w)*clear);v=mix(v,wnd,k);}
  s.x=clamp(s.x,-3.,.97);
  let uu=(vec3f(id)+.5)/N;let b=min(.5-length(uu.xz-.5),1.-uu.y);
  let sp=smoothstep(.06,0.,b);v=mix(v,wnd,1.-exp(-sp*dt*6.));s=mix(s,vec4f(0),1.-exp(-sp*dt*2.5));
@@ -398,7 +398,7 @@ W_SIM.reduce=/*wgsl*/`
 @compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let n=textureDimensions(t).x;if(any(id>=vec3u(n))){return;}
  let o=textureLoad(t,id,0);
- atomicMax(&b[6],u32(o.w*16.));
+ atomicMax(&b[6],u32(o.w*16.));atomicMax(&b[7],u32(max(o.x,0.)*65536.));
  // in 64ths of a cell, by how full the outermost cell is, so the edges glide instead of jumping a cell at a time
  let th=mix(.07,.012,U.lt.w);if(o.x>th){let f=u32(64.*sat((o.x-th)/.55));atomicMax(&b[2],(n-1u-id.y)*64u+f);atomicMax(&b[3],id.y*64u+f);if(U.dom.y+(f32(id.y)+.5)*8.*U.dom.w>.52*U.cap.z&&U.cap.z>0.){atomicMax(&b[12],(n-1u-id.x)*64u+f);atomicMax(&b[13],id.x*64u+f);atomicMax(&b[14],(n-1u-id.z)*64u+f);atomicMax(&b[15],id.z*64u+f);}
   if(id.y>0u||U.m1.y<0.){atomicMax(&b[0],(n-1u-id.x)*64u+f);atomicMax(&b[1],id.x*64u+f);atomicMax(&b[4],(n-1u-id.z)*64u+f);atomicMax(&b[5],id.z*64u+f);}}
