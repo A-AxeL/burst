@@ -94,7 +94,7 @@ fn lateP(p:vec3f)->vec3f{if(U.lt.x<.5){return p;}let c=U.dom.xz+.5*U.dom.w*U.sim
 /* the air itself. Temperature falls 6.5 degrees a kilometre up to the tropopause (U.m1.x, high over the tropics and low near the poles) and hardly changes above.
    Water is counted in grams per kilogram of air */
 // how fast the air cools with height: 6.5 degrees a kilometre on average, more over a dry desert, where clouds climb further for it
-fn lapse()->f32{return select(6.5e-3,7.6e-3,U.env.x==0.);}
+fn lapse()->f32{return select(6.5e-3,8.2e-3,U.env.x==0.);}
 fn airT(y:f32)->f32{let t=U.m1.x;return max(U.sim2.x-lapse()*min(y,t),196.)+1.1e-3*clamp(y-max(t,2e4),0.,27e3);}
 fn airP(y:f32)->f32{return 1013.*exp(-y/7600.);}
 // how much vapour air can hold at this temperature (Bolton 1980)
@@ -243,6 +243,8 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
    // k: how easily this ground gives. The grip follows from the wind half a cell up, by the law of the wall
    let g=array<vec2f,5>(vec2f(.42,1.),vec2f(.62,.8),vec2f(.60,.9),vec2f(.34,.8),vec2f(.85,.5))[i32(U.env.x)];let uh=length(v.xz);let us=uh*.4/log(max(.5*h,8.)/.05);let loose=mix(1.,.55,smoothstep(4.*Rf,1.2*Rf,rr));let over=max(us/(g.x*loose)-1.,0.);
    let patchy=.35+1.3*vn2(p.xz/max(Rf*.22,3.*h)+D.c.w);let f=g.y*mix(.02,1.,smoothstep(9.*Rf,3.*Rf,rr))*min(over*over,90.)*.030*patchy*dt*lay*sqrt(min(12./h,1.))*max(D.c.y,.25);
+   // a bomb on the ground leaves a crater full of crushed rock, at sea the crushed reef it stood on. That is as loose as ground gets, and the draught under the rising ball carries it up as the stem
+   let pit=D.b.z*smoothstep(1.5*Rf,.4*Rf,rr);let fp=pit*min(over*over,90.)*.10*patchy*dt*lay;s.y=min(s.y+fp,max(s.y,2.2));
    if(U.env.x==2.){s.z=min(s.z+f,max(s.z,1.2));}else{s.y=min(s.y+f,max(s.y,2.2));}
    // how near this spot was, against how far such a bomb sets things alight
    if(D.b.y<1.5){let nr=D.d.z/max(length(vec2f(rr,D.p.y)),Rf);
@@ -278,7 +280,7 @@ W_SIM.div=W_LD+/*wgsl*/`
  let i=vec3i(id);if(any(id>=vec3u(u32(U.sim.z)))){return;}
  let c=ld(tv,i);var yb=ld(tv,i-vec3i(0,1,0)).y;if(i.y==0&&U.dom.y<1.){yb=-c.y;}
  var d=.5*(ld(tv,i+vec3i(1,0,0)).x-ld(tv,i-vec3i(1,0,0)).x+ld(tv,i+vec3i(0,1,0)).y-yb+ld(tv,i+vec3i(0,0,1)).z-ld(tv,i-vec3i(0,0,1)).z);
- let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;d-=h*c.y/8500./(1.+c.y*c.y/1.1e5)*smoothstep(80e3,35e3,py); // rising gas swells as the air round it thins out, but word of that travels at the speed of sound (330 m/s), and gas faster than that is simply thrown
+ let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;d-=h*c.y/8500./(1.+(c.y*c.y/1.15e5)*(c.y*c.y/1.15e5))*smoothstep(80e3,35e3,py); // rising gas swells as the air round it thins out, but word of that travels at the speed of sound (330 m/s), and gas faster than that is simply thrown
  let p=U.dom.xyz+(vec3f(id)+.5)*h;
 
  if(id.y==0u&&U.dom.y<1.){for(var k=0;k<i32(U.sim.w);k++){if(U.det[k].b.y>1.5){d-=nozzle(p,k)*max(U.det[k].d.z-9.8*U.det[k].p.w,0.);}}}
