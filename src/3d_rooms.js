@@ -410,7 +410,7 @@ function roomU(dt){const U=RM.u,b=RM.b,c=last.c,L=roomLight(),lr=V.norm(c.r),lu=
   U.set([r[0]*X,up[0]*Y,0,f[0],r[1]*X,up[1]*Y,0,f[1],r[2]*X,up[2]*Y,0,f[2],0,0,c.near,0],0);const eye=toRm(V.sub(c.p,RM.O));RM.eyeR=eye;U.set([...eye,c.near],16);const M=RM.M;U.set([M[0],M[1],M[2],RM.O[0],M[3],M[4],M[5],RM.O[1],M[6],M[7],M[8],RM.O[2]],20);
   const e=b.ext,C=V.mul(V.add(b.lo,b.hi),.5),R_=Math.hypot((b.hi[0]-b.lo[0])/2,(b.hi[1]-b.lo[1])/2,(b.hi[2]-b.lo[2])/2)+(b.hard?.9:b.car?.9:.35),Z=R_*2.2;U.set([...b.lo,R_*2,...b.hi,Z],32);U.set([...L.sun,1,...L.sc,0,...L.bu,Math.tan(L.ang),...L.E,RM.buV],40);
   RM.Q=OB.q*RM.buV*.8;U.set([RM.dust,RM.Q,RM.hitT,RM.crack, RM.pw,RM.scor?1:0,RM.gi<30?1/(RM.gi+1):S.dets.length?.16:.10,RM.t%4096, RM.cw,RM.cr,b.car?.42:1,RM.nb||0],56);
-  const ga=[[.36,.28,.19],[.13,.125,.12],[.30,.26,.19],[.75,.76,.78],[.07,.075,.04]][S.env];U.set([...ga,RM.gi<30?0:1],68);
+  const ga=[[.36,.28,.19],[.13,.125,.12],[.30,.26,.19],[.75,.76,.78],[.07,.075,.04]][S.env];U.set([...ga,RM.gi<30?0:!RM.moved&&!RM.lit&&!RM.fires.length?2:1],68);
   // lamps: the one in the middle of the house ceiling swings with its shade
   const la=[];const pwN=RM.pw*(1+.02*Math.sin(RM.t*61));if(b.main){const o=b.dyn.find(o=>o.hang);const q=hangAt(o,b.main.p);la.push([q,b.main.c,b.main.r,b.main.i])}for(const l of b.lamps){const o=l.hang&&b.dyn.filter(o=>o.hang).sort((a,c)=>Math.hypot(a.p0[0]-l.p[0],a.p0[2]-l.p[2])-Math.hypot(c.p0[0]-l.p[0],c.p0[2]-l.p[2]))[0];la.push([o?hangAt(o,l.p):l.p,l.c,l.r,l.i,l.tube?1:0])}if(b.glow)la.push([b.glow.p,b.glow.c,b.glow.r,b.glow.s??1]);
   la.slice(0,4).forEach(([p,c,r,i,dn=0],k)=>{U.set([...p,pwN>.01?r:0],72+k*4);U.set([...c.map(x=>x*i*pwN),dn],88+k*4)});

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0 - 2026-12-17
+- Five rooms to live through a blast in, under Camera: a living room, a car stuck in traffic, a high-rise office, a basement and an observation bunker. Each has its own scene under Scenes > Inside, and each can be placed anywhere on any ground.
+- What is inside them is modelled and lit, not painted on: daylight and the flash cast soft shadows from the window frame, the curtains and the furniture. Light bounces off walls and floors, the flash included, and lamps shine and cast shadows of their own. Floors, tiles and glass mirror the room. Dust hangs in the air and shows the light shafts.
+- The flash scorches what it falls on and leaves the shapes of whatever stood in the way. Curtains catch fire and small fires burn on what the flash lit.
+- The shock breaks the windows into shards that fly in. Doors swing, lamps swing on their cords, loose things tumble and slide, and ceiling tiles drop. Plaster and concrete crack. At high enough pressure the walls and the roof come in, the car rocks, slides and rolls, and the office sways and falls with its tower.
+- The sound of the blast is now worked out as the pressure your ear gets over time: the crack of the front, the roar of the wind behind it, and echoes from the buildings and trees really standing around you. Walls and closed windows muffle it according to what they are made of, and each room rings in its own way. Inside there is the hum of the fridge, the fan, the engine, a clock and the emergency broadcast. Glass, wood, metal and plaster make their own sounds when they hit something.
+- Clouds look deeper: their folds shade each other at two distances, and light from the sky above and from the ground below falls on them from its own side.
+
 ## 0.19.0 - 2026-12-17
 - Old clouds are solved by the same fluid as young ones until nothing is left of them. Before, the fluid stopped after ten minutes and a frozen copy was drawn out by the wind for hours. Now the air stirs the cloud apart, dust sinks out of it, ice snows out, and droplets dry up. A 20 kt cloud is gone within the hour, one of 10 Mt is down to a last haze after two, and one of 4 Gt takes most of a day.
 - Fixed: the horizon, the sky and the sun showed through thick clouds. The haze in front of a cloud now holds only the light of the air between you and the cloud.

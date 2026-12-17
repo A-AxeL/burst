@@ -55,7 +55,7 @@ W_I.gi=R_SKY+R_RU+R_GI+/*wgsl*/`
 @compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let N=vec3u(R.gn.xyz);if(any(id>=N)){return;}
  // once it has settled, a quarter of the probes a frame will do
- if(R.grd.w>.5&&((id.x+id.y*2u+id.z*3u+u32(U.pcam.w))&3u)!=0u){for(var k=0u;k<6u;k++){let c=vec3i(vec3u(id.x+k*N.x,id.y,id.z));textureStore(oA,c,textureLoad(gA,c,0));textureStore(oB,c,textureLoad(gB,c,0));}return;}
+ if(R.grd.w>.5&&((id.x+id.y*2u+id.z*3u+u32(U.pcam.w))&select(3u,7u,R.grd.w>1.5))!=0u){for(var k=0u;k<6u;k++){let c=vec3i(vec3u(id.x+k*N.x,id.y,id.z));textureStore(oA,c,textureLoad(gA,c,0));textureStore(oB,c,textureLoad(gB,c,0));}return;}
  let p=R.lo.xyz+(vec3f(id)+.5)/vec3f(N)*(R.hi.xyz-R.lo.xyz);
  var A:array<vec3f,6>;var B:array<vec3f,6>;let n=i32(R.gn.w);let h=h13(vec3f(id)+fract(U.pcam.w*.6180339)*77.)*6.2832;let h2=h13(vec3f(id).zxy+fract(U.pcam.w*.7548776)*91.);
  for(var i=0;i<n;i++){let z=1.-2.*fract((f32(i)+h2)/f32(n));let r=sqrt(max(1.-z*z,0.));let a=f32(i)*2.3999632+h;let d=vec3f(r*cos(a),z,r*sin(a));
