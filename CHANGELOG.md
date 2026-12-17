@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0 - 2026-12-17
+- One kind of car at every distance. Before, a car turned from a plain box into a smooth body as you came closer, and often into another model. Now there is one boxy body with far more on it: doors, handles, seams, grille, lamps, number plates, mirrors, bumpers, seats behind the glass and proper wheels.
+- Five kinds: saloon, hatchback, off-roader, van and pickup. Dents and broken glass look the same near and far as well. Brake lights come on at the flash.
+- Only the cars in the picture are sent to the graphics card.
+- The town is one piece. There used to be 164 islands of a block or two lying in the fields, each inside its own ring of streets.
+- The edge of town has a verge, a hedge with trees in it and smallholdings behind. No pavement, parked cars or lamps on the side where the fields begin.
+- Fields show the swaths of the drill and the wheel marks of the sprayer, and hedges look like hedges.
+
 ## 0.17.0 - 2026-12-16
 - Fixed: the picture was blurry even on Ultra. When the graphics card fell behind for a moment, the whole picture was drawn at down to half size, without a word, and often stayed that way. Ultra now always draws at full size. If it cannot keep up, only the clouds are drawn softer. High can go down to 85%, and comes back sooner.
 - Settings shows the size that is really being drawn. A smaller picture is brought up to the screen with a sharper filter.

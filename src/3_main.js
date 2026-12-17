@@ -136,10 +136,10 @@ async function initGPU(){
   const rp=(n,code,format,depth,o={})=>{const m=mod(code,n);add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:o.k},fragment:{module:m,entryPoint:'fs',constants:o.kf,targets:[{format,...(o.blend?{blend:o.blend}:{})}]},primitive:{topology:'triangle-list',cullMode:o.cull||'none'},
     ...(depth?{depthStencil:{format:'depth32float',depthWriteEnabled:depth===2,depthCompare:depth===2?'greater':'always'},multisample:{count:4,alphaToCoverageEnabled:!!o.a2c}}:{})}))};
   const H='rgba16float';rp('sky',W_R.sky,H,1);rp('ter',W_R.ter,H,2);rp('bld',W_R.bld,H,2);rp('globe',W_R.globe,H,2);rp('shard',W_R.shard,H,2);rp('ship',W_N.ship,H,2);
-  rp('tree0',W_N.tree,H,2,{a2c:1,k:{LOD:0}});rp('tree1',W_N.tree,H,2,{a2c:1,k:{LOD:1}});rp('grass',W_N.grass,H,2,{a2c:1});rp('prop',W_N.prop,H,2,{k:{HI:0}});rp('car',W_N.prop,H,2,{k:{HI:1}});rp('lamp',W_N.prop,H,2,{k:{KD:1}});rp('traf',W_N.prop,H,2,{k:{KD:2}});rp('trafh',W_N.prop,H,2,{k:{KD:2,HI:1}});rp('ctree',W_N.ctree,H,2);for(const i of[0,1,2])rp('rub'+i,W_N.rub,H,2,{k:{MODE:i}});
+  rp('tree0',W_N.tree,H,2,{a2c:1,k:{LOD:0}});rp('tree1',W_N.tree,H,2,{a2c:1,k:{LOD:1}});rp('grass',W_N.grass,H,2,{a2c:1});rp('car',W_N.prop,H,2,{k:{KD:0}});rp('lamp',W_N.prop,H,2,{k:{KD:1}});rp('ctree',W_N.ctree,H,2);for(const i of[0,1,2])rp('rub'+i,W_N.rub,H,2,{k:{MODE:i}});
   // the same geometry seen from the light
   const sp=(n,code,k,fe)=>{const m=mod(code,n);add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:k},...(fe?{fragment:{module:m,entryPoint:fe,targets:[]}}:{}),primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}}))};
-  sp('sbld',W_R.bld);sp('sprop',W_N.prop,{HI:0});sp('scar',W_N.prop,{HI:1});sp('slamp',W_N.prop,{KD:1});sp('straf',W_N.prop,{KD:2});sp('strafh',W_N.prop,{KD:2,HI:1});sp('sctree',W_N.ctree,{},'fsd');sp('srub0',W_N.rub,{MODE:0});sp('srub1',W_N.rub,{MODE:1});sp('stree',W_N.tree,{LOD:1,SH:1},'fsd');
+  sp('sbld',W_R.bld);sp('scar',W_N.prop,{KD:0});sp('slamp',W_N.prop,{KD:1});sp('sctree',W_N.ctree,{},'fsd');sp('srub0',W_N.rub,{MODE:0});sp('srub1',W_N.rub,{MODE:1});sp('stree',W_N.tree,{LOD:1,SH:1},'fsd');
   const PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};
   rp('psprite',W_N.psprite,H,0,{blend:PM});for(const i of[0,1])rp('flame'+i,W_N.flame,H,0,{blend:PM,k:{MODE:i}});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,2);rp('plume',W_N.plume,H,0,{blend:PM});
   rp('bomb',W_N.bomb,H,2);rp('spark',W_N.spark,H,0,{blend:PM});rp('core',W_R.core,H,0,{blend:PM});rp('aur',W_R.aur,H,0,{blend:PM});rp('trail',W_N.trail,H,0,{blend:PM});G.inB=dev.createBuffer({size:MAXD*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});rp('fall',W_N.fall,H,0,{blend:PM});rp('puff',W_N.puff,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
@@ -150,7 +150,7 @@ async function initGPU(){
   const nt=tex3(128,'rgba8unorm');G.nz=nt.createView();
   const e=dev.createCommandEncoder();const c=e.beginComputePass();run(c,P.noise,{0:G.U,1:G.nz},32,32,32);c.end();dev.queue.submit([e.finish()]);
   G.np={Low:40000,Medium:80000,High:140000,Ultra:260000};G.prt=dev.createBuffer({size:260000*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
-  G.foT=dev.createTexture({size:[FG,FG,3],format:'rg8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});G.foV=G.foT.createView({dimension:'2d-array'});G.foB=dev.createBuffer({size:900*16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+  G.foT=dev.createTexture({size:[FG,FG,3],format:'rg8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});G.foV=G.foT.createView({dimension:'2d-array'});G.crB=dev.createBuffer({size:CR.max*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});G.foB=dev.createBuffer({size:900*16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   allocSim();}
 let simTex=[];
 function allocSim(){
@@ -195,7 +195,7 @@ const riverD=(x,z)=>{const s=x*.42+z*.907;return x*.907-z*.42-1750-420*Math.sin(
 const h12=(x,y)=>{const f=Math.fround,fr=v=>f(v-Math.floor(v));let a=fr(f(x*f(.1031))),b=fr(f(y*f(.1031))),c=a;const q=f(f(a*f(b+33.33))+f(b*f(c+33.33))+f(c*f(a+33.33)));a=f(a+q);b=f(b+q);c=f(c+q);return fr(f(f(a+b)*c))};
 const parkAt=(x,z)=>{const a=Math.floor(Math.floor(x/110)/4),b=Math.floor(Math.floor(z/110)/3);return h12(a+61,b+17)<=.075&&Math.hypot((a*4+2)*110,(b*3+1.5)*110)>700};
 const vn2=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);return mix(mix(h12(i,j),h12(i+1,j),u),mix(h12(i,j+1),h12(i+1,j+1),u),v)};
-const builtC=(a,b)=>{const x=(a+.5)*110,z=(b+.5)*110;return Math.hypot(x,z)*(.80+.42*vn2(x/2300+5,z/2300+5))+h12(a+31,b+31)*900<=6900};
+const builtC=(a,b)=>{const x=(a+.5)*110,z=(b+.5)*110;return Math.hypot(x,z)*(.80+.42*vn2(x/2300+5,z/2300+5))+(vn2(x/800+9,z/800+9)-.5)*700<=6450};
 const subC=(a,b)=>{const x=(a+.5)*110,z=(b+.5)*110;return Math.hypot(x,z)>=2300&&Math.hypot(x-2600,z+1500)>=850&&h12(a+7,b+7)>=.13};
 const laneA=(k,r)=>k*Math.PI/3+.35+.16*Math.sin(r/2300+k*2);
 const laneD=(x,z)=>{const r=Math.hypot(x,z),a=Math.atan2(z,x);let m=1e5;for(let k=0;k<6;k++){const d=a-laneA(k,r);m=Math.min(m,Math.abs(d-2*Math.PI*Math.round(d/2/Math.PI))*r)}return m};
@@ -205,6 +205,26 @@ const CT={m:new Map(),n:0,p:null,max:420};
 function cityTrees(){if(S.env!==1||!near()){CT.n=0;CT.p=null;return}const[x,,z]=last.c.p;if(CT.p&&Math.hypot(x-CT.p[0],z-CT.p[1])<3)return;CT.p=[x,z];const l=[],a=Math.floor(x/110),b=Math.floor(z/110);
   for(let i=a-2;i<=a+2;i++)for(let k=b-2;k<=b+2;k++)for(const t of CT.m.get(i+','+k)||[]){const d=Math.hypot(t[0]-x,t[2]-z);if(d<126)l.push([d,t])}
   l.sort((p,q)=>p[0]-q[0]);CT.n=Math.min(l.length,CT.max);const f=new Float32Array(CT.max*8);for(let i=0;i<CT.n;i++)f.set(l[i][1],i*8);G.ctB??=dev.createBuffer({size:f.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(G.ctB,0,f)}
+// Cars: which ones stand or drive within four streets and 430 m of the viewer, and which of those are in the picture. Near ones first (h of n), they get mirrors and bumpers.
+// Behind them in the same buffer: s cars that may throw a shadow
+const CR={n:0,h:0,s:0,p:null,park:[],max:3600,f:null,ok:new Map()};
+const street=(i,k)=>{const q=i*4096+k;let v=CR.ok.get(q);if(v===undefined)CR.ok.set(q,v=(builtC(i,k)?1:0)|(parkAt((i+.5)*110,(k+.5)*110)?2:0));return v};
+// may a car be here? one: only if its own side of the street is built on
+function carAt(x,z,one,brg){const i=Math.floor(x/110),k=Math.floor(z/110),v=street(i,k);if(v&2)return false;if(!(v&1)){if(one)return false;const u=x-i*110,w=z-k*110,a=u<10.2?-1:u>99.8?1:0,b=w<10.2?-1:w>99.8?1:0;if(!(a&&street(i+a,k)&1||b&&street(i,k+b)&1||a&&b&&street(i+a,k+b)&1))return false}
+  return(Math.abs(riverD(x,z))>=99||brg)&&boulD(x,z)>=(brg?17:22)}
+function cars(){if(S.env!==1||!near()){CR.n=CR.h=CR.s=0;CR.p=null;return}
+  const c=last.c.p,fl=Math.floor,rs=4,L=CR.park;
+  if(!CR.p||Math.hypot(c[0]-CR.p[0],c[2]-CR.p[1])>5||CR.rs!==rs){CR.p=[c[0],c[2]];CR.rs=rs;L.length=0;
+    for(const ax of[0,1]){const al0=ax?c[0]:c[2],ac0=ax?c[2]:c[0],r0=fl(ac0/110+.5),s0=fl((al0-428)/6.9),s1=fl((al0+428)/6.9);
+      for(let l=r0-rs;l<=r0+rs;l++)for(const sd of[-1,1])for(let s=s0;s<=s1;s++){const al=(s+.5)*6.9,kx=l*110*.013+ax*3+sd;if(Math.abs(al-110*fl(al/110+.5))<15||h12(kx+1,s+1)<.48)continue;
+        const ac=l*110+sd*(7.2+.3*h12(kx*1.9+4,s*1.9+4)),x=ax?al:ac,z=ax?ac:al;if(carAt(x,z,true,false))L.push([x,z,ax+(sd>0?2:0),0,kx,s])}}}
+  const M=[];for(const ax of[0,1]){const al0=ax?c[0]:c[2],ac0=ax?c[2]:c[0],r0=fl(ac0/110+.5);
+    for(let l=r0-rs;l<=r0+rs;l++)for(const sd of[-1,1]){const fw=ax?sd:-sd,T=TRF.x/220+l*.5+ax*.5,ph=T-fw*al0/220;
+      for(let m=fl(ph-2.31);m<=fl(ph+1.95);m++)for(let q=0;q<5;q++){const kx=l*7+ax*3+sd,ky=m*5+q;if(h12(kx+1,ky+1)>.62)continue;const al=fw*((T-m)*220-(9+q*15+5*h12(kx+6,ky+6)));if(Math.abs(al-al0)>428)continue;
+        const ac=l*110+sd*2.6,x=ax?al:ac,z=ax?ac:al;if(carAt(x,z,false,ax===1&&l%3===0&&Math.abs(riverD(x,z))<99))M.push([x,z,ax+(sd>0?2:0),1,kx,ky])}}}
+  const see=inView(),pad=S.dets.length?130:4,A=[],B=[],F=[];for(const l of[L,M])for(const t of l){const d=Math.hypot(t[0]-c[0],t[1]-c[2],c[1]);if(d<260+pad)F.push(t);if(see(t[0],1,t[1],pad))(d<70?A:B).push(t)}
+  const f=CR.f??=new Float32Array(CR.max*8);let o=0;const put=l=>{for(const t of l){if(o>=CR.max)return;f[o*8]=t[0];f[o*8+1]=t[1];f[o*8+2]=t[2];f[o*8+3]=t[3];f[o*8+4]=t[4];f[o*8+5]=t[5];o++}};
+  put(A);CR.h=o;put(B);CR.n=o;put(F);CR.s=o-CR.n;dev.queue.writeBuffer(G.crB,0,f,0,Math.max(o*8,8))}
 // metres the traffic has driven. At the flash everybody brakes
 const TRF={x:0,v:11};
 function traffic(dt){const on=S.dets.length>0;if(on&&S.paused)return;TRF.v=on?Math.max(0,TRF.v-dt*Math.min(1,speedNow())*7):TRF.v+(11-TRF.v)*Math.min(1,dt);TRF.x+=TRF.v*dt*(on?Math.min(1,speedNow()):1)}
@@ -232,6 +252,11 @@ function buildInst(){
       else{const n=c>.03||r()<.3?2:3,s=84/n;for(let u=0;u<n;u++)for(let v=0;v<n;v++){if(r()<.18)continue;const h=n===2?9+r()**2*26:5+r()*5;box(cx-42+s*(u+.5),cz-42+s*(v+.5),s*(.55+.3*r()),s*(.55+.3*r()),h)}}}
     // beyond the last street: roads out of town lined with trees, villages on them, farms, copses
     const free=(x,z,q=0)=>!builtC(Math.floor(x/p),Math.floor(z/p))&&Math.abs(riverD(x,z))>130+q&&laneD(x,z)>9+q;
+    // the edge of town: trees in the hedge along the last street, here and there a smallholding behind it
+    for(let i=-m;i<m;i++)for(let k=-m;k<m;k++){if(builtC(i,k))continue;const x0=i*p,z0=k*p;for(const[di,dk]of[[-1,0],[1,0],[0,-1],[0,1]]){if(!builtC(i+di,k+dk))continue;
+      const at=(u,v)=>di?[x0+(di<0?v:p-v),z0+u]:[x0+u,z0+(dk<0?v:p-v)];
+      for(let u=14;u<100;u+=low?22:8)if(tr2()<.42){const q=at(u+tr2()*5,14.5+tr2()*2);if(free(q[0],q[1],-2))tree(q[0],q[1],4.5+tr2()*8)}
+      if(tr2()<.30){const u=30+tr2()*50,q=at(u,40+tr2()*18);if(free(q[0],q[1],14)){house(q[0],q[1],9+tr2()*4,8+tr2()*3,6.5);const g=at(u+(tr2()<.5?-1:1)*15,52+tr2()*10);house(g[0],g[1],7,12,5.5);for(let j=low?2:6;j--;){const t=at(u+(tr2()-.5)*46,26+tr2()*52);if(Math.hypot(t[0]-q[0],t[1]-q[1])>10&&Math.hypot(t[0]-g[0],t[1]-g[1])>10&&free(t[0],t[1],-2))tree(t[0],t[1],4+tr2()*8)}}}}}
     for(let k=0;k<6;k++){for(let q=5600;q<15000;q+=low?60:24)for(const s of[-1,1]){if(tr2()<.5)continue;const t=laneA(k,q),x=Math.cos(t)*q-Math.sin(t)*s*9.5,z=Math.sin(t)*q+Math.cos(t)*s*9.5;if(free(x,z,-2))tree(x,z,7+tr2()*8)}
       for(const c of[8900+tr2()*1500,12300+tr2()*1800]){const n=low?14:34;for(let q=0;q<n;q++){const e=c+(q/n-.5)*n*11,s=q&1?1:-1,o=s*(17+tr2()*5+(tr2()<.3?30:0)),t=laneA(k,e),x=Math.cos(t)*e-Math.sin(t)*o,z=Math.sin(t)*e+Math.cos(t)*o;if(!free(x,z,4))continue;house(x,z,8+tr2()*6,7.5+tr2()*5,5.5+tr2()*4);if(tr2()<.7)tree(x+12*(tr2()-.5),z+(tr2()<.5?-1:1)*(9+tr2()*6),6+tr2()*7)}
         const t=laneA(k,c),x=Math.cos(t)*c-Math.sin(t)*46,z=Math.sin(t)*c+Math.cos(t)*46;if(free(x,z,10)){house(x,z,26,12,13);box(x-16,z,6.5,6.5,25)}}}
@@ -546,11 +571,11 @@ function camera(dt){
 let hs=0;
 function render(dtR){
   if(S.bomb&&S.dets.length&&S.t>(S.dets[0].type>1?.01:Math.max(S.dets[0].tmax*1.6,.06))){setCam('orbit');sync()}
-  last.dtR=dtR;clk+=Math.min(dtR,.1)*(S.dets.length?(S.paused?0:Math.min(1,speedNow())):1);resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();sortTiles();cityTrees();traffic(Math.min(dtR,.1));const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;writeU(ds);
+  last.dtR=dtR;clk+=Math.min(dtR,.1)*(S.dets.length?(S.paused?0:Math.min(1,speedNow())):1);resize();camera(dtR);if(G.insEnv!==S.env+S.q)buildInst();sortTiles();cityTrees();traffic(Math.min(dtR,.1));cars();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;writeU(ds);
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
   SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*DF+i*16,132+MAXD*DF+i*16+16),0);v[132+MAXD*DF+103]=0;dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
-    if(S.env===4)w(P.stree,B,18,190*190);else{{let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){w(P.sprop,B,216,2560);w(P.slamp,B,216,384);w(P.straf,B,216,300);w(P.scar,B,1656,480);w(P.strafh,B,1656,120);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
+    if(S.env===4)w(P.stree,B,18,190*190);else{{let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
   if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
   const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
@@ -558,7 +583,7 @@ function render(dtR){
   const wreck=broken(),SM={16:G.smT,17:G.smS};let f0=true;if(G.nIns&&!wreck)for(const t of seen(inView())){if(f0){f0=false;d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i)}else r.drawIndexed(36,thin(t),0,0,t.i)}
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&S.env===4){d(P.tree0,NB,900,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
-  if(nr&&S.env===1){const n=lo?5:9;d(P.prop,NB,216,512*n);d(P.lamp,NB,216,128*n);d(P.traf,NB,216,100*n);d(P.car,NB,1656,480);d(P.trafh,NB,1656,120);if(CT.n)d(P.ctree,{...NB,5:G.ctB},2160,CT.n)}
+  if(nr&&S.env===1){const n=lo?5:9;const C={...NB,5:G.crB};d(P.lamp,C,216,128*n);if(CR.h)d(P.car,C,1014,CR.h);if(CR.n>CR.h)d(P.car,C,798,CR.n-CR.h,0,0,CR.h);if(CT.n)d(P.ctree,{...NB,5:G.ctB},2160,CT.n)}
   if(!S.dets.length||S.ep===0&&S.dets[0].t<(S.dets[0].chem?S.dets[0].ts*.5:8e-3)){const k=bombKind(),q=bombAt(k);if(S.num<2&&S.kind!=='vol'&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<Math.max(4000,bombBox(k).v*9))d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);
   if(S.fleet&&S.env===2)d(P.ship,{0:U,10:G.skyT,11:G.sC,13:G.lt},360,26);

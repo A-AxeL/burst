@@ -134,57 +134,65 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) u:vec2f,@l
  var c=alb/PI*E;let g=smoothstep(7.,12.,i.m.y)*smoothstep(60.,8.,U.det[0].p.w)*step(.6,fract(i.m.x*13.));c+=vec3f(1.,.25,.04)*g*1.6*i.u.y*vn3(i.p*9.+vec3f(0,-U.sim.y*5.,0));
  return vec4f(aerial(c,d,dist,i.p.y),al);}`;
 W_N.prop=R_SKY+R_FIRE+R_SHK+R_SHAD+R_BLAST+/*wgsl*/`
-struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) l:vec3f,@location(3) @interpolate(flat) m:vec4f,@location(4) @interpolate(flat) k:vec4f};
-override HI:i32=0; // 1: the few cars close by, with a real body shell that dents and crushes
-override KD:i32=0; // 0 cars along the kerbs, 1 lamp posts and the railings of bridges, 2 traffic
-const CZ=array<f32,19>(-2.2,-2.17,-2.05,-1.75,-1.4,-1.05,-.7,-.35,0.,.25,.5,.75,.95,1.2,1.5,1.8,2.05,2.17,2.2);
-const CT=array<f32,19>(.90,.90,.95,1.00,1.23,1.40,1.44,1.45,1.43,1.39,1.23,1.07,.97,.95,.92,.87,.80,.74,.74);
-const CV=array<f32,19>(1.80,1.80,1.88,1.92,1.93,1.94,1.94,1.94,1.93,1.92,1.90,1.82,1.60,1.36,1.12,1.04,.96,.86,.86);
-// one point of the shell: iu along the car, iv around it, cr how crushed it is
-fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=CZ[a];let yt=mix(CT[a],CV[a],van);let j0=(iv+14)%14;let s=select(1.,-1.,j0>7);let j=select(j0,14-j0,j0>7);
- let bl=min(yt-.02,mix(.92,1.02,van));let g=sat((yt-bl)/.5);let tp=1.-.10*smoothstep(1.6,2.2,abs(z));var q=vec2f(0.,.27);
- if(j==1){q=vec2f(.76,.27);}else if(j==2){q=vec2f(.885,.42);}else if(j==3){q=vec2f(.91,.66);}else if(j==4){q=vec2f(.875,bl);}else if(j==5){q=vec2f(mix(.80,mix(.655,.80,van),g),yt-.055);}else if(j==6){q=vec2f(mix(.62,.53,g),yt);}else if(j==7){q=vec2f(0.,yt+.025);}
- var p=vec3f(q.x*s*tp,q.y,z);if(iu<=0||iu>=18){p.x*=.05;p.y=mix(.56,p.y,.05);}
+struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) l:vec3f,@location(3) @interpolate(flat) m:vec4f,@location(4) @interpolate(flat) k:vec4f,@location(5) c:vec3f,@location(6) @interpolate(flat) t:vec3u};
+override KD:i32=0; // 0 cars, 1 lamp posts and the railings of bridges
+// p: where, which way its street runs and on which side, whether it is moving. k: the key its looks are drawn from. cars() in 3_main.js picks the ones worth drawing
+struct Car{p:vec4f,k:vec4f};
+@group(0) @binding(5) var<storage,read> cs:array<Car>;
+// Cars. One boxy body for every distance, in five kinds: saloon, hatchback, off-roader, van and pickup. Ten slices along the car, each with how high it is there
+const CRS=array<vec2f,50>(
+ vec2f(-2.20,.86),vec2f(-2.10,.95),vec2f(-1.55,.98),vec2f(-1.02,1.39),vec2f(-.35,1.43),vec2f(.25,1.41),vec2f(.95,.99),vec2f(1.50,.94),vec2f(2.10,.83),vec2f(2.20,.75),
+ vec2f(-1.95,.92),vec2f(-1.88,1.03),vec2f(-1.55,1.41),vec2f(-1.00,1.46),vec2f(-.35,1.47),vec2f(.25,1.44),vec2f(.92,1.02),vec2f(1.40,.96),vec2f(1.86,.86),vec2f(1.95,.78),
+ vec2f(-2.25,1.04),vec2f(-2.18,1.16),vec2f(-1.95,1.66),vec2f(-1.10,1.72),vec2f(-.35,1.73),vec2f(.25,1.70),vec2f(.90,1.16),vec2f(1.50,1.12),vec2f(2.14,1.03),vec2f(2.25,.92),
+ vec2f(-2.42,1.26),vec2f(-2.34,1.90),vec2f(-1.55,1.95),vec2f(-.90,1.96),vec2f(-.20,1.96),vec2f(.75,1.93),vec2f(1.35,1.30),vec2f(1.75,1.16),vec2f(2.22,1.00),vec2f(2.32,.86),
+ vec2f(-2.55,1.00),vec2f(-2.50,1.10),vec2f(-.66,1.10),vec2f(-.56,1.60),vec2f(-.10,1.68),vec2f(.35,1.65),vec2f(1.00,1.14),vec2f(1.55,1.10),vec2f(2.25,1.02),vec2f(2.35,.92));
+// waistline, half width, half width of the roof, wheel radius
+const CRB=array<vec4f,5>(vec4f(.93,.90,.63,.325),vec4f(.97,.87,.64,.315),vec4f(1.10,.95,.72,.375),vec4f(1.24,.98,.84,.350),vec4f(1.08,.97,.70,.385));
+// where the axles are, rear and front
+const CRA=array<vec2f,5>(vec2f(-1.35,1.36),vec2f(-1.22,1.24),vec2f(-1.38,1.42),vec2f(-1.46,1.52),vec2f(-1.58,1.50));
+fn kindC(r2:f32)->u32{if(r2<.46){return 0u;}if(r2<.63){return 1u;}if(r2<.80){return 2u;}if(r2<.90){return 3u;}return 4u;}
+// corner j of slice i, cr how crushed it is. j runs from the sill on one side over the roof to the other
+fn shell(i:u32,j:u32,ty:u32,cr:f32,sd:f32)->vec3f{let S=CRS[ty*10u+min(i,9u)];let B=CRB[ty];let h=select(j,9u-j,j>4u);let s=select(1.,-1.,j>4u);let g=sat((S.y-B.x)/.36);let end=select(0.,1.,i==0u||i==9u);
+ var q=vec2f(B.y-.10,.25);if(h==1u){q=vec2f(B.y-.01,.43);}else if(h==2u){q=vec2f(B.y+.02,.70);}else if(h==3u){q=vec2f(B.y-.01,min(B.x,S.y-.035));}else if(h==4u){q=vec2f(mix(B.y-.07,B.z,g),S.y);}
+ var p=vec3f(q.x*s*(1.-.05*end),q.y+select(0.,.06,end>.5&&h==0u),S.x);
  if(cr>0.){let w=vn3(vec3f(p.x*1.3+sd*31.,p.y*1.6,p.z*1.15));let w2=vn3(p*3.7+sd*17.);p.y-=cr*(.50*smoothstep(.85,1.5,p.y)*(.45+1.1*w)+.10*(w2-.5));p.x*=1.-cr*.34*w*w2*1.6;p.x+=cr*.20*(w-.5)*sat(p.y);p.z*=1.-cr*.10*w;}
  return p;}
-// cars along the kerbs, lamp posts on the pavement, cars on the move. The nearest streets come first, so a shorter draw leaves out the far ones
+// cars, and the lamp posts on the pavement. The nearest streets come first, so a shorter draw leaves out the far lamps
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
- var O:V;O.q=vec4f(0,0,-1,0);let hi=HI==1;let car=KD!=1;let mv=KD==2;
- let nS=select(select(select(128u,32u,KD==1),select(25u,10u,hi),mv),24u,hi&&KD==0);
- let ax=ii%2u;let sd=f32((ii/2u)%2u)*2.-1.;let s=i32((ii/4u)%nS);let l0=i32(ii/(4u*nS));let ln=f32((l0+1)/2)*select(-1.,1.,(l0&1)==1);
- let camA=select(U.cam.zx,U.cam.xz,ax==0u);// x: across, y: along. ax 0 streets run along z, 1 along x
- let rn=floor(camA.x/110.+.5)+ln;let road=rn*110.;var al=0.;var key=vec2f(0);var acr=0.;
- // which way a car points along its street. Everybody keeps right
- let fw=select(sd,-sd,ax==0u);
- if(mv){let T=U.fo.w/220.+rn*.5+select(0.,.5,ax==1u);let m=floor(T-fw*camA.y/220.+select(1.96,.23,hi))-f32(s/5);let c=f32(s%5);
-  key=vec2f(rn*7.+f32(ax)*3.+sd,m*5.+c);al=fw*(T-m)*220.-fw*(9.+c*15.+5.*h12(key+6.));acr=road+sd*2.6;if(abs(al-camA.y)>select(430.,50.,hi)||(!hi&&abs(al-camA.y)<=50.&&abs(ln)<1.5)){return O;}if(hi&&abs(ln)>1.5){return O;}}
- else{let st=select(27.5,6.9,car);let slot=floor(camA.y/st)+f32(s)-f32(nS)*.5;al=(slot+.5)*st;key=vec2f(road*.013+f32(ax)*3.+sd,slot);
-  if(car&&!hi&&abs(f32(s)-f32(nS)*.5+.5)<12.&&abs(ln)<2.5){return O;}}
- var r=h12(key+1.);let r2=h12(key*1.9+4.);let r3=h12(key*2.7+8.);
- if(mv){if(r>.62){return O;}r=1.;}else{acr=road+sd*select(10.9,7.2+.3*r2,car);}
- // only every third street that runs along x has a bridge
- let base=select(vec3f(al,0.,acr),vec3f(acr,0.,al),ax==0u);let rv=abs(riverD(base.xz));let brg=ax==1u&&abs(fract(road/330.+.5)-.5)<.02&&rv<99.;
- let b0=abs((fract(al/110.+.5)-.5)*110.);if(!mv&&!brg&&b0<select(11.,15.,car)){return O;}if(car&&r<.48){return O;}
- if(builtAt(base.xz)<.5||(rv<99.&&!brg)||parkAt(base.xz)>.5||boulD(base.xz)<select(22.,17.,mv&&brg)){return O;}
- if(brg&&KD==0){return O;} // nobody parks on a bridge
- let f=(vi%36u)/6u;let pt=vi/36u;let k=corner(vi%6u)*2.-1.;let a3=f/2u;let sg=f32(f&1u)*2.-1.;var n=vec3f(0);var q=vec3f(0);
+ var O:V;O.q=vec4f(0,0,-1,0);let car=KD==0;let J=cs[select(0u,ii,car)];
+ var ax=u32(J.p.z)&1u;var sd=f32(u32(J.p.z)>>1u)*2.-1.;var base=vec3f(J.p.x,0.,J.p.y);var key=J.k.xy;let mv=car&&J.p.w>.5;var brg=false;var rv=0.;
+ if(!car){let nS=32u;ax=ii%2u;sd=f32((ii/2u)%2u)*2.-1.;let s=i32((ii/4u)%nS);let l0=i32(ii/(4u*nS));let ln=f32((l0+1)/2)*select(-1.,1.,(l0&1)==1);
+  let camA=select(U.cam.zx,U.cam.xz,ax==0u);// x: across, y: along. ax 0 streets run along z, 1 along x
+  let road=(floor(camA.x/110.+.5)+ln)*110.;let slot=floor(camA.y/27.5)+f32(s)-f32(nS)*.5;let al=(slot+.5)*27.5;key=vec2f(road*.013+f32(ax)*3.+sd,slot);let acr=road+sd*10.9;base=select(vec3f(al,0.,acr),vec3f(acr,0.,al),ax==0u);
+  // only every third street that runs along x has a bridge
+  rv=abs(riverD(base.xz));brg=ax==1u&&abs(fract(road/330.+.5)-.5)<.02&&rv<99.;let b0=abs((fract(al/110.+.5)-.5)*110.);if(!brg&&b0<11.){return O;}
+  if(builtAt(base.xz)<.5||(rv<99.&&!brg)||parkAt(base.xz)>.5||boulD(base.xz)<22.){return O;}}
+ let r=select(h12(key+1.),1.001,mv);let r2=h12(key*1.9+4.);let r3=h12(key*2.7+8.);
+ let fw=select(sd,-sd,ax==0u); // which way a car points along its street. Everybody keeps right
+ let f=(vi%36u)/6u;let pt=select(vi/36u,0u,car);let k=corner(vi%6u)*2.-1.;let a3=f/2u;let sg=f32(f&1u)*2.-1.;var n=vec3f(0);var q=vec3f(0);
  if(a3==0u){n=vec3f(sg,0,0);q=vec3f(sg,k.y,-k.x*sg);}else if(a3==1u){n=vec3f(0,sg,0);q=vec3f(k.x*sg,sg,-k.y);}else{n=vec3f(0,0,sg);q=vec3f(k.x*sg,k.y,sg);}
  var c=vec3f(0);var h=vec3f(0);var mat=0.;
- if(hi){}else if(car){let van=step(.86,r2);
-  if(pt==0u){c=vec3f(0,.60,0);h=vec3f(.91,.33,2.2);mat=1.;if(q.y>0.){h.x=.83;if(van<.5){h.z=2.12;if(q.z>0.){c.y-=.13;}else{c.y-=.04;}}}else{h.z=2.1;}}
-  else if(pt==1u){c=vec3f(0,1.17+.18*van,-.15+.1*van);h=vec3f(.76,.28+.2*van,1.12+.75*van);mat=2.;if(q.y>0.){h.x*=.82;h.z*=mix(.62,.92,van);}}
-  else{let w=pt-2u;if(w>3u){return O;}c=vec3f(f32(w&1u)*1.6-.8,.33,f32(w>>1u)*2.7-1.35);h=vec3f(.125,.34,.34);mat=3.;if(a3!=0u){h.y*=.72;h.z*=.72;}}
+ if(car){
  }else{if(pt==0u){c=vec3f(0,4.,0);h=vec3f(.07,4.,.07);mat=4.;if(q.y>0.){h.x*=.6;h.z*=.6;}}else if(pt==1u){c=vec3f(-sd*.9,7.95,0);h=vec3f(.95,.05,.05);mat=4.;}else if(pt==2u){c=vec3f(-sd*1.75,7.88,0);h=vec3f(.34,.06,.13);mat=5.;}
   else if(brg&&rv<86.){if(pt==3u){c=vec3f(sd*1.9,.52,0);h=vec3f(.16,.52,13.76);mat=4.25;}else if(pt==4u){c=vec3f(sd*1.9,1.10,0);h=vec3f(.22,.06,13.76);mat=4.25;}else{c=vec3f(sd*1.9,.66,0);h=vec3f(.24,.66,.30);mat=4.25;}}
   else{return O;}}
  var L=c+q*h;var lc=L;let b=blast(base+vec3f(0,1,0));if(b.dp>3.){return O;}
  var N=n;var kz=f32(a3);
- if(hi){let van=step(.86,r2);let cr=sat((b.dp-(.10+.09*r2))*5.)*step(0.,b.t)*(1.-exp(-max(b.t,0.)*2.5))*(.55+.6*r3);
-  if(vi<1512u){let q2=vi/6u;let k2=vec2i(corner(vi%6u));let iu=i32(q2/14u)+k2.x;let iv=i32(q2%14u)+k2.y;L=shell(iu,iv,van,cr,r3);lc=shell(iu,iv,van,0.,r3);
-   N=normalize(cross(shell(iu,iv+1,van,cr,r3)-shell(iu,iv-1,van,cr,r3),shell(iu+1,iv,van,cr,r3)-shell(iu-1,iv,van,cr,r3))+vec3f(0,1e-5,0));if(dot(N,L-vec3f(0,.7,L.z*.8))<0.){N=-N;}mat=6.;kz=0.;}
-  else{let v2=vi-1512u;let f2=(v2%36u)/6u;let w=v2/36u;let k2=corner(v2%6u)*2.-1.;let a4=f2/2u;let s2=f32(f2&1u)*2.-1.;if(cr>.35&&h12(vec2f(f32(w)+r*37.,r2*91.))<.3){return O;}
-   if(a4==0u){N=vec3f(s2,0,0);q=vec3f(s2,k2.y,-k2.x*s2);}else if(a4==1u){N=vec3f(0,s2,0);q=vec3f(k2.x*s2,s2,-k2.y);}else{N=vec3f(0,0,s2);q=vec3f(k2.x*s2,k2.y,s2);}
-   h=vec3f(.115,.335,.335);if(a4!=0u){h.y*=.72;h.z*=.72;}L=vec3f(f32(w&1u)*1.56-.78,.33,f32(w>>1u)*2.7-1.35)+q*h;lc=L;L.y+=cr*.10;L.x*=1.-.08*cr;mat=3.;kz=f32(a4);}}
+ if(car){let ty=kindC(r2);O.t=vec3u(ty,0u,0u);let B=CRB[ty];let cr=sat((b.dp-(.10+.09*r2))*5.)*step(0.,b.t)*(1.-exp(-max(b.t,0.)*2.5))*(.55+.6*r3);let kc=corner(vi%6u);let qd=vi/6u;mat=6.;kz=0.;
+  if(qd<89u){var A=vec3f(0);var Bq=vec3f(0);var C=vec3f(0);
+   if(qd<81u){let i=qd/9u;let j=qd%9u;L=shell(i+u32(kc.x),j+u32(kc.y),ty,cr,r3);lc=shell(i+u32(kc.x),j+u32(kc.y),ty,0.,r3);A=shell(i,j,ty,cr,r3);Bq=shell(i+1u,j+1u,ty,cr,r3);C=shell(i+1u,j,ty,cr,r3)-shell(i,j+1u,ty,cr,r3);O.t=vec3u(ty,select(select(1u,2u,j==3u||j==5u),3u,j==4u),i);}
+   else{let e=(qd-81u)/4u;let j=(qd-81u)%4u;let i=e*9u;let jj=j+u32(kc.y);L=shell(i,select(jj,9u-jj,kc.x>.5),ty,cr,r3);lc=shell(i,select(jj,9u-jj,kc.x>.5),ty,0.,r3);A=shell(i,j,ty,cr,r3);Bq=shell(i,8u-j,ty,cr,r3);C=shell(i,9u-j,ty,cr,r3)-shell(i,j+1u,ty,cr,r3);O.t=vec3u(ty,4u+e,i);}
+   O.c=vec3f(kc,0.);N=normalize(cross(Bq-A,C)+vec3f(0,1e-6,0));if(dot(N,(A+Bq)*.5-vec3f(0,.62,(A.z+Bq.z)*.42))<0.){N=-N;}}
+  else if(qd<133u){let w=(qd-89u)/11u;let f2=(qd-89u)%11u;let sx=f32(w&1u)*2.-1.;let R=B.w;let ctr=vec3f(sx*(B.y-.115),R,select(CRA[ty].x,CRA[ty].y,w>1u));mat=3.;
+   if(cr>.35&&h12(vec2f(f32(w)+r*37.,r2*91.))<.3){return O;}
+   if(f2<10u){let a=(f32(f2)+kc.x)*.62832;let e=vec3f(0.,cos(a),sin(a));L=ctr+e*R+vec3f(sx*(kc.y*.21-.105),0,0);let am=(f32(f2)+.5)*.62832;N=vec3f(0.,cos(am),sin(am));O.c=vec3f(2.,0.,0.);}
+   else{let u=kc*2.-1.;L=ctr+vec3f(sx*.106,u.y*R,u.x*R);N=vec3f(sx,0,0);O.c=vec3f(u,1.);}
+   lc=L;L.y+=cr*.08;L.x*=1.-.08*cr;}
+  else{let w=(vi-798u)/36u;mat=7.; // mirrors, bumpers, rails on the roof
+   if(w<2u){let sx=f32(w)*2.-1.;c=vec3f(sx*(B.y+.10),B.x+.09,CRS[ty*10u+6u].x-.20);h=vec3f(.10,.065,.05);}
+   else if(w<4u){let e=select(0u,9u,w==3u);c=vec3f(0,.42,CRS[ty*10u+e].x*.995);h=vec3f(B.y-.03,.095,.06);mat=8.;}
+   else{if(ty!=2u){return O;}let sx=f32(w-4u)*2.-1.;c=vec3f(sx*(B.z-.05),CRS[ty*10u+4u].y+.045,-.80);h=vec3f(.022,.022,.95);mat=8.;}
+   L=c+q*h;lc=L;N=n;L.y-=cr*.2;kz=f32(a3);}}
  if(car){ // local frame: x across, z along
   if(ax==1u){L=vec3f(L.z,L.y,L.x);N=vec3f(N.z,N.y,N.x);}var yaw=(r3-.5)*select(.08,.0,mv)+select(0.,PI,fw<0.);let m=max(b.dp-(.10+.09*r2),0.);
   // the wind swings a car broadside before it starts to roll, so it tumbles over its long side and never stands on its nose
@@ -193,49 +201,76 @@ fn shell(iu:i32,iv:i32,van:f32,cr:f32,sd:f32)->vec3f{let a=clamp(iu,0,18);let z=
   if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));
    if(m>0.){let e=1.-exp(-b.t*(1.2-.4*sat(m)));let go=min(m*95.,120.)*(.5+r3)*e;let roll=go/1.35;let qt=select(PI*.5,PI,r>.60);let fin=round(min(m*95.,120.)*(.5+r3)/1.35/qt)*qt;let a=mix(roll,fin,smoothstep(.75,.98,e));
     let cg=vec3f(0,.75,0);L=rot3(L-cg,kx,a);N=rot3(N,kx,a);let sw=min(m*6.,1.6)*(r2-.5)*e;L=rot3(L,vec3f(0,1,0),sw);N=rot3(N,vec3f(0,1,0),sw);
-    let hop=min(m*22.,14.)*r2;let th=b.t*1.3;let air=max(hop*th*2.-4.9*th*th,0.);let cq=select(0.,sat(m*5.)*(1.-exp(-b.t*2.5))*(.55+.6*r3),hi);let rest=select(.70-.40*cq,.75,cos(a)>0.)*abs(cos(a))+(.86-.36*cq)*abs(sin(a));L+=vec3f(b.o.x*go,rest-.03-.12*cq+air,b.o.y*go);}
+    let hop=min(m*22.,14.)*r2;let th=b.t*1.3;let air=max(hop*th*2.-4.9*th*th,0.);let cq=sat(m*5.)*(1.-exp(-b.t*2.5))*(.55+.6*r3);let rest=select(.70-.40*cq,.75,cos(a)>0.)*abs(cos(a))+(.86-.36*cq)*abs(sin(a));L+=vec3f(b.o.x*go,rest-.03-.12*cq+air,b.o.y*go);}
    else{let a=b.dp*2.2*exp(-b.t*1.6)*sin(b.t*9.);L=rot3(L,kx,a);N=rot3(N,kx,a);}}
  }else{if(ax==1u){L=vec3f(L.z,L.y,L.x);N=vec3f(N.z,N.y,N.x);}
   if(b.t>0.&&mat!=4.25){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));let y=sat(L.y/8.);let a=sat((b.dp-.05)*4.5)*1.45*(1.-exp(-b.t*2.4))*smoothstep(0.,.35,y+.12*r)+b.dp*.8*exp(-b.t)*sin(b.t*11.)*y*y;L=rot3(L,kx,a);N=rot3(N,kx,a);}}
  let P=base+L;O.q=earth(P);O.p=P;O.n=N;O.l=lc;O.m=vec4f(r2,b.q,b.t,b.dp);O.k=vec4f(mat,r3,kz,r);return O;}
 @fragment fn fs(i:V)->@location(0) vec4f{
  let v=i.p-U.cam.xyz;let dist=length(v);let d=v/dist;var n=normalize(i.n);if(dot(n,d)>0.){n=-n;}var alb=vec3f(.1);var sp=0.;var em=vec3f(0);let night=U.sunC0.w;let m=i.k.x;
- if(m<1.5){let h=i.k.y;alb=mix(mix(vec3f(.62),vec3f(.03),step(.35,h)),mix(vec3f(.32,.33,.35),mix(vec3f(.30,.02,.02),vec3f(.03,.07,.20),step(.9,h)),step(.8,h)),step(.6,h));sp=.35;
-  if(i.k.z==2.&&i.l.y<.68&&i.l.y>.55&&abs(i.l.x)>.55){alb=select(vec3f(.5,.02,.01),vec3f(.75),i.l.z>0.);let al=step(.012,i.m.w)*step(i.m.w,.14)*step(0.,i.m.z)*step(.45,i.k.y)*step(i.m.z,26.);em+=vec3f(1.,.35,.02)*al*2.5*step(.5,fract(U.sim.y*1.4+i.k.y*7.));}
-  let a=abs(i.l);let side=step(abs(i.k.z),.5);let nose=step(1.5,i.k.z);
-  let wz=abs(a.z-1.35);let arch=side*step(length(vec2f(wz,i.l.y-.33)),.41);
-  let seam=side*(step(min(abs(i.l.z-.62),min(abs(i.l.z+.38),abs(i.l.z+1.0))),.008)*step(.36,i.l.y)+step(abs(i.l.y-.70),.006));alb*=1.-.6*sat(seam);
-  alb=mix(alb,vec3f(.45),side*step(abs(i.l.y-.76),.016)*step(min(abs(i.l.z-.28),abs(i.l.z+.68)),.07));
-  alb=mix(alb,vec3f(.018),max(arch,step(i.l.y,.36)*(1.-nose*.4)));sp*=1.-arch;
-  if(nose>.5){alb=mix(alb,vec3f(.02),step(.40,i.l.y)*step(i.l.y,.56)*step(a.x,.50)*step(0.,i.l.z));alb=mix(alb,vec3f(.55,.55,.50),step(.42,i.l.y)*step(i.l.y,.53)*step(a.x,.26)*(1.-step(0.,i.l.z)));
-   if(U.sunC0.w>.5&&i.m.z<0.&&i.l.y>.55&&i.l.y<.68&&a.x>.55){em+=select(vec3f(.5,.01,.005),vec3f(1.,.93,.8)*1.6,i.l.z>0.)*step(.80,i.k.w);}}
-  else if(i.k.z==1.){alb*=1.-.5*step(abs(i.l.z-1.02),.012);}
- }
- else if(m<2.5){let h=i.k.y;let van=step(.86,i.m.x);let body=mix(mix(vec3f(.62),vec3f(.03),step(.35,h)),mix(vec3f(.32,.33,.35),mix(vec3f(.30,.02,.02),vec3f(.03,.07,.20),step(.9,h)),step(.8,h)),step(.6,h));
-  let y1=mix(1.36,1.72,van);let side=step(i.k.z,.5);var top=max(step(y1,i.l.y),step(i.l.y,mix(.97,1.04,van)));
-  top=max(top,side*step(min(abs(i.l.z+.22-.1*van),min(abs(i.l.z-.80),abs(i.l.z+1.14))),.045));top=max(top,step(1.5,i.k.z)*step(.70,abs(i.l.x)));if(i.k.z==1.){top=1.;}
-  alb=mix(vec3f(.012,.015,.018),body,top);sp=mix(1.,.35,top);let br=step(.03,i.m.w)*step(0.,i.m.z);sp*=1.-br*.8;alb=mix(alb,vec3f(.02)+.35*step(.93,vn3(i.l*31.)),br*(1.-top));}
- else if(m<3.5){let w=i.l.yz-vec2f(.33,round(i.l.z/1.35)*1.35);let rr=length(w);if(i.k.z==0.&&rr>.335){discard;}let sp5=step(.35,abs(fract(atan2(w.x,w.y)*.7958)-.5)*2.);alb=mix(vec3f(.014),mix(vec3f(.03),vec3f(.30,.31,.32),max(sp5,max(step(rr,.06),step(.175,rr)))),step(rr,.205)*step(i.k.z,.5));sp=.1*step(rr,.205);}
- else if(m<4.5){alb=vec3f(.14,.15,.15);sp=.2;if(m>4.1){alb=vec3f(.36,.35,.325)*(.75+.35*vn2(vec2f(i.p.x*.7,i.p.y*2.1))+.12*vn2(i.p.xz*6.))*(1.-.35*step(.96,fract(i.p.x/3.4)));sp=0.;}}
- else if(m>5.5){let h=i.k.y;let van=step(.86,i.m.x);let l=i.l;let a=abs(l);sp=.42;let hit=step(0.,i.m.z)*step(.03,i.m.w);
-  alb=mix(mix(vec3f(.60),vec3f(.028),step(.35,h)),mix(vec3f(.30,.31,.33),mix(vec3f(.30,.02,.02),vec3f(.03,.07,.20),step(.9,h)),step(.8,h)),step(.6,h));
-  let y0=mix(.96,1.07,van);let y1=mix(1.36,1.78,van);let z1=mix(.52,.86,van);let z0=mix(-1.36,-1.9,van);
-  let sg=step(.60,a.x)*step(y0,l.y)*step(l.y,y1)*step(z0,l.z)*step(l.z,z1)*step(.045,min(abs(l.z+.24),abs(l.z-z1+.02)))*(1.-van*step(l.z,-.15));
-  let wz=select(step(.27,l.z)*step(l.z,.93)+step(-1.74,l.z)*step(l.z,-1.07),step(.90,l.z)*step(l.z,1.44),van>.5);let ws=sat(wz)*step(a.x,mix(.60,.70,van)*(1.-.10*smoothstep(1.,1.4,l.y)))*step(y0+.02,l.y);
-  let gl=max(sg,ws);let side=step(.80,a.x);let pn=min(abs(l.z-.62),min(abs(l.z+.38),abs(l.z+1.30)));
-  alb*=1.-.65*sat(side*step(pn,.009)*step(.36,l.y)+side*step(abs(l.y-.70),.006)+step(a.x,.74)*step(abs(l.z-1.0),.012)*step(.9,l.y));
-  alb=mix(alb,vec3f(.45),side*step(abs(l.y-.78),.015)*step(min(abs(l.z-.26),abs(l.z+.70)),.07));
-  let ar=step(.70,a.x)*step(length(vec2f(abs(a.z-1.35),l.y-.33)),.42);alb=mix(alb,vec3f(.014),max(ar,step(l.y,.35)));sp*=1.-max(ar,step(l.y,.35));
-  let fr=step(1.98,l.z);let bk=step(l.z,-1.98);alb=mix(alb,vec3f(.02),fr*step(.42,l.y)*step(l.y,.60)*step(a.x,.52));alb=mix(alb,vec3f(.55,.55,.50),bk*step(.46,l.y)*step(l.y,.57)*step(a.x,.26));
-  let lp=step(.52,a.x)*step(.60,l.y)*step(l.y,.76)*max(fr,bk);alb=mix(alb,select(vec3f(.42,.015,.01),vec3f(.72),l.z>0.),lp);let al=step(.012,i.m.w)*step(i.m.w,.14)*step(0.,i.m.z)*step(.45,h)*step(i.m.z,26.);em+=lp*vec3f(1.,.35,.02)*al*2.5*step(.5,fract(U.sim.y*1.4+h*7.));
-  if(night>.5&&i.m.z<0.){em+=lp*select(vec3f(.5,.01,.005),vec3f(1.,.93,.8)*1.6,l.z>0.)*step(.80,i.k.w);}
+ if(m==6.||m>6.5){let h=i.k.y;let ty=i.t.x;let l=i.l;let a=abs(l);let B=CRB[ty];let px=dist*U.cr.w*2./U.res.x;let ln=sat(1.-px*28.);let fc=i.t.y;let sg=i.t.z;let hit=step(0.,i.m.z)*step(.03,i.m.w);sp=.40;
+  alb=carCol(h);let paint=alb;let R=CRS[ty*10u+5u].y;let len=select(CRS[ty*10u].x,CRS[ty*10u+9u].x,l.z>0.);var gl=0.;
+  if(m==7.){alb=mix(paint,vec3f(.02),step(.5,fract(h*7.)));if(i.k.z==2.&&l.z<CRS[ty*10u+6u].x-.2){alb=vec3f(.02);gl=1.;}}
+  else if(m==8.){alb=mix(paint*.9,vec3f(.028,.028,.030),select(step(.35,fract(h*13.)),1.,ty>1u||l.y>1.2));sp=.12;}
+  else{
+   // where the glass is. t: up from the waistline to the roof
+   let t=(l.y-B.x)/(R-B.x);let zf=mix(CRS[ty*10u+6u].x,CRS[ty*10u+5u].x,t)-.13;var zr=mix(CRS[ty*10u+select(2u,1u,ty==1u||ty==2u)].x,CRS[ty*10u+select(3u,2u,ty==1u||ty==2u)].x,t)+.15;if(ty==3u){zr=.12;}if(ty==4u){zr=-.46;}
+   let pb=select(-.30,-9.,ty>2u);let post=step(.035,abs(l.z-pb))*select(1.,step(.03,abs(l.z+1.22)),ty==2u);
+   if(fc==2u){gl=step(zr,l.z)*step(l.z,zf)*step(.07,t)*step(t,.90)*post;}
+   let wr=select(select(2u,1u,ty==1u||ty==2u),0u,ty==3u);let hx=mix(B.y-.07,B.z,sat(t));
+   if(fc==3u&&(sg==5u||sg==wr)){let v=i.c.x;gl=step(a.x,hx-.085)*step(.07,v)*step(v,.93);if(ty==3u&&sg==0u){gl*=step(.04,a.x)*step(.22,v);}
+    if(gl>.5&&sg==5u&&ln>0.){let wp=abs(fract((l.x+.02)/.66)-.5)*.66-.0;alb=alb;gl=1.-ln*step(v,-1.)*step(wp,0.);}}
+   // bodywork
+   if(fc<3u){
+    // wheel arches, sills, doors with handles, fuel flap
+    let wh=min(length(vec2f(l.z-CRA[ty].x,l.y-B.w)),length(vec2f(l.z-CRA[ty].y,l.y-B.w)));let arch=step(wh,B.w+.065);let lip=step(wh,B.w+.10)*(1.-arch);
+    let clad=select(0.,1.,ty==2u||ty==4u);alb=mix(alb,vec3f(.030),clad*max(step(wh,B.w+.13),step(l.y,.44)));alb=mix(alb,alb*.72,lip*ln*(1.-clad));
+    let d0=select(.62,.80,ty>2u);let d1=select(select(-.30,-.34,ty==3u),-.46,ty==4u);let d2=select(-9.,-1.16,ty==0u||ty==2u);
+    let sm1=min(abs(l.z-d0),min(abs(l.z-d1),abs(l.z-d2)));let dr=step(.36,l.y)*step(l.y,B.x+.02);let seam=max(step(sm1,.009)*dr,step(abs(l.y-.37),.008)*step(d2,l.z)*step(l.z,d0)*step(-2.,d2)+step(abs(l.y-.37),.008)*step(d1,l.z)*step(l.z,d0));alb*=1.-.72*sat(seam)*ln;
+    if(ty==3u){alb*=1.-.6*ln*step(abs(l.y-1.02),.008)*step(l.z,d1)*step(-2.2,l.z);alb*=1.-.7*ln*step(abs(l.z+1.60),.008)*step(.36,l.y);}
+    alb*=1.-.30*smoothstep(.035,.0,abs(l.y-.70))*select(0.,1.,fc==1u);alb*=1.+.20*smoothstep(.05,.0,abs(l.y-B.x+.04)); // crease and waist edge
+    let hd=step(abs(l.y-B.x+.14),.017)*step(min(abs(l.z-d1-.13),abs(l.z-d2-.13)),.085);alb=mix(alb,mix(vec3f(.42),vec3f(.03),step(.5,fract(h*5.))),hd*ln);
+    let ff=step(abs(l.z+1.62),.075)*step(abs(l.y-.80),.075);alb*=1.-.35*ln*ff*step(.065,max(abs(l.z+1.62),abs(l.y-.80)))*select(0.,1.,ty!=3u);
+    alb=mix(alb,vec3f(.010),arch);sp*=1.-arch;
+    // lamps wrap round the corners
+    let lf=step(len-.20,l.z)*step(abs(l.y-(CRS[ty*10u+9u].y-.10)),.065)*step(0.,l.z);let lr=step(l.z,len+.15)*step(abs(l.y-(CRS[ty*10u].y-.14)),.085)*step(l.z,0.);alb=mix(alb,vec3f(.62,.63,.62),lf);alb=mix(alb,vec3f(.40,.012,.010),lr);
+    if(fc==2u&&gl<.5&&t>.02){alb=mix(alb,vec3f(.020),step(.5,fract(h*3.))*step(zr-.05,l.z)*step(l.z,zf+.05)*step(t,.93)*step(.04,t));} // black pillars on some
+   }else if(fc==3u){
+    if(sg==5u||sg==wr){alb=mix(alb,vec3f(.015),step(.5,fract(h*3.))*step(a.x,hx-.05)*(1.-gl));}
+    else if(l.z>CRS[ty*10u+6u].x-.01){alb*=1.-.6*ln*max(step(abs(a.x-(B.y-.14)),.007),step(abs(l.z-CRS[ty*10u+6u].x-.10),.010));alb*=1.-.10*smoothstep(.03,.0,abs(a.x-.34));alb=mix(alb,vec3f(.02),ln*step(abs(l.z-CRS[ty*10u+6u].x-.05),.035)*step(a.x,B.y-.16));}
+    else if(ty==4u&&l.z<-.66){let w=min(B.y-.17-a.x,min(-.74-l.z,l.z+2.43));alb=mix(alb,vec3f(.035)*(.6+.5*step(.5,fract(l.x*7.)))*smoothstep(-.1,.5,w+.25),step(0.,w));sp*=step(w,0.);} // the bed
+    else if(ty==0u&&sg==1u){alb*=1.-.6*ln*step(abs(a.x-(B.y-.16)),.007);}
+    else if(sg>2u&&sg<5u){alb*=1.-.5*ln*step(abs(a.x-(B.z-.07)),.008);if(fract(h*17.)<.3&&ty!=3u){let q=max(a.x-.36,abs(l.z+.10)-.24);alb=mix(alb,vec3f(.012),step(q,0.));}}
+   }else{
+    // nose and tail
+    let yt=CRS[ty*10u+select(0u,9u,fc==5u)].y;let y=(l.y-.30)/(yt-.30);
+    if(fc==5u){let gw=select(.40,.50,ty>1u);let gr=step(a.x,gw)*step(yt-.21,l.y)*step(l.y,yt-.05);alb=mix(alb,vec3f(.012)+.10*step(.62,fract(l.y*26.))*ln,gr);alb=mix(alb,vec3f(.5),gr*ln*step(length(l.xy-vec2f(0.,yt-.13)),.040));
+     alb=mix(alb,vec3f(.018),step(l.y,.36)*step(a.x,.62));let lp=step(gw+.05,a.x)*step(abs(l.y-yt+.10),.065);alb=mix(alb,vec3f(.66,.67,.66)-.25*step(.045,abs(length(vec2f(a.x-.66,l.y-yt+.10))-.02)),lp);}
+    else{let lp=step(.56,a.x)*step(abs(l.y-yt+.14),.085);alb=mix(alb,mix(vec3f(.42,.012,.010),vec3f(.50,.16,.02),step(.06,l.y-yt+.14)*step(.5,fract(h*9.))),lp);alb*=1.-.5*ln*step(abs(l.y-.56),.007);
+     let pl=step(a.x,.26)*step(abs(l.y-.66),.06);alb=mix(alb,mix(vec3f(.56,.56,.52),vec3f(.05,.06,.12),step(.5,vn2(vec2f(l.x*38.+h*90.,3.)))*step(abs(l.y-.66),.035)*ln),pl);}
+   }
+   // lamps: lit at night, hazards after the blast, and everybody brakes at the flash
+   let rear=step(l.z,len+.16)*step(l.z,0.);let front=step(len-.20,l.z)*step(0.,l.z);let y9=CRS[ty*10u+9u].y;let y0=CRS[ty*10u].y;
+   let LF=front*step(.45,a.x)*step(abs(l.y-y9+.10),.065);let LR=rear*step(.56,a.x)*step(abs(l.y-y0+.14),.085);
+   if(fc!=3u){let haz=step(.012,i.m.w)*step(i.m.w,.14)*step(0.,i.m.z)*step(.45,h)*step(i.m.z,26.);em+=(LF+LR)*vec3f(1.,.35,.02)*haz*2.5*step(.5,fract(U.sim.y*1.4+h*7.));
+    if(night>.5&&i.m.z<0.){em+=(LF*vec3f(1.,.93,.8)*2.6+LR*vec3f(.6,.012,.006))*step(.80,i.k.w);}
+    if(U.sim.w>.5&&i.k.w>=1.&&i.m.w<.30){em+=LR*vec3f(1.6,.03,.012);}}
+   // seats and headrests in the dark behind the glass
+   if(gl>.5){let dl=d;alb=vec3f(.010,.013,.015);if(ln>0.&&fc==2u){let st=max(step(abs(l.z-.02-.10*t),.10),step(abs(l.z+.86-.10*t),.10)*select(0.,1.,ty<3u));alb+=vec3f(.030,.028,.026)*ln*st*smoothstep(.75,.55,t);}
+    if(fc==3u&&sg==5u){alb+=vec3f(.028)*ln*step(i.c.x,1.)*step(.60,i.c.x)*smoothstep(.02,.0,abs(abs(l.x-.36)-.15)-.02);}}
+  }
   // glass: clean before, crazed or missing after
-  let cz=vn3(l*23.)*.6+vn3(l*61.)*.4;let gone=gl*hit*step(.38+.3*vn3(l*5.+h*9.),.62*sat(.4+i.m.w*4.));alb=mix(alb,mix(vec3f(.012,.016,.019),vec3f(.30,.33,.34),hit*step(.66,cz)),gl);sp=mix(sp,1.-.75*hit,gl);alb=mix(alb,vec3f(.008),gone);sp*=1.-gone;
-  // bare scraped metal and dirt on the dents
+  let cz=vn3(l*23.)*.6+vn3(l*61.)*.4;let gone=gl*hit*step(.38+.3*vn3(l*5.+h*9.),.62*sat(.4+i.m.w*4.));alb=mix(alb,vec3f(.30,.33,.34),gl*hit*step(.66,cz));sp=mix(sp,1.-.75*hit,gl);alb=mix(alb,vec3f(.008),gone);sp*=1.-gone;
+  // road dirt low down, then bare scraped metal and dust on the dents
+  alb=mix(alb,vec3f(.13,.115,.095),(1.-gl)*smoothstep(.75,.25,l.y)*(.10+.35*fract(h*29.))*(.4+.9*vn3(l*vec3f(3.,5.,3.)+h*40.)));
   let sc=hit*(1.-gl)*smoothstep(.10,.35,i.m.w);alb=mix(alb,vec3f(.20,.19,.18)*(.6+.8*cz),sc*step(.60,vn3(l*vec3f(9.,5.,2.5)+h*20.)));alb=mix(alb,vec3f(.17,.145,.115),sc*.55*vn3(l*2.2+3.));n=normalize(n+sc*(vec3f(vn3(l*6.),vn3(l*6.+9.),vn3(l*6.+17.))-.5)*.9);
-  let bu=smoothstep(10.,24.,i.m.y);alb=mix(alb,mix(vec3f(.028,.024,.022),vec3f(.085,.047,.030),smoothstep(.46,.76,vn3(l*3.1+h*5.)))*(.55+.9*vn3(l*13.)),bu*(1.-gl));alb=mix(alb,vec3f(.006),bu*gl*step(.22,vn3(l*4.+h*7.)));alb*=1.-.75*bu*sat(side*step(pn,.02)*step(.36,l.y)+step(a.x,.74)*step(abs(l.z-1.0),.02)*step(.9,l.y));sp*=1.-bu*.9;}
+  let bu=smoothstep(10.,24.,i.m.y);alb=mix(alb,mix(vec3f(.028,.024,.022),vec3f(.085,.047,.030),smoothstep(.46,.76,vn3(l*3.1+h*5.)))*(.55+.9*vn3(l*13.)),bu*(1.-gl));alb=mix(alb,vec3f(.006),bu*gl*step(.22,vn3(l*4.+h*7.)));sp*=1.-bu*.9;}
+ else if(m<3.5){alb=vec3f(.017);if(i.c.z>.5){let r=length(i.c.xy);if(r>1.){discard;}let an=atan2(i.c.x,i.c.y);let ns=select(select(5.,7.,i.k.y>.4),10.,i.k.y>.75);let sk=step(.40,abs(fract(an/6.2832*ns)-.5)*2.);
+   let rim=step(r,.68);alb=mix(alb,mix(vec3f(.022),vec3f(.36,.365,.37)*select(1.,.22,fract(i.k.y*31.)<.25),max(max(sk,step(r,.17)),step(.60,r))),rim);alb=mix(alb,vec3f(.05),step(r,.085));sp=.22*rim;alb*=1.-.4*step(abs(r-.69),.02);}
+  else{alb*=.8+.5*step(.5,fract(i.p.x*9.+i.p.z*9.));}}
+ else if(m<4.5){alb=vec3f(.14,.15,.15);sp=.2;if(m>4.1){alb=vec3f(.36,.35,.325)*(.75+.35*vn2(vec2f(i.p.x*.7,i.p.y*2.1))+.12*vn2(i.p.xz*6.))*(1.-.35*step(.96,fract(i.p.x/3.4)));sp=0.;}}
  else{alb=vec3f(.3);if(night>.5&&U.sim.w<.5){em=vec3f(1.,.72,.40)*9.*step(i.l.y,7.85);}}
- alb=mix(alb,vec3f(.03,.024,.02),smoothstep(10.,24.,i.m.y)*step(m,3.6));alb*=.85+.3*vn3(i.l*2.+i.m.x*9.);
+ alb=mix(alb,vec3f(.03,.024,.02),smoothstep(10.,24.,i.m.y)*step(abs(m-3.),.6));alb*=.85+.3*vn3(i.l*2.+i.m.x*9.);
  let sh=shadow(i.p);let ao=.45+.55*sat(i.p.y/1.1);let sm=sunMap(i.p+n*.05);let E=U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.46*(.3+.7*sh)*ao+U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh*sm+U.amb.xyz*PI*(.5+.5*n.y)*ao+fireAt(i.p,n,0.)*burstMap(i.p+n*.05);var c=alb/PI*E+em;
  let rf=reflect(d,n);let F=(.04+.96*pow(1.-sat(-dot(n,d)),5.))*sp;c+=F*skyL(normalize(vec3f(rf.x,abs(rf.y)+.02,rf.z)));c+=F*U.sunC0.xyz*sh*sm*pow(sat(dot(rf,U.sunD.xyz)),400.)*20.;
  for(var k=0;k<i32(U.sim.w);k++){let D=U.det[k];if(D.b.x>0.){let lv=vec3f(D.p.x,max(D.p.y,D.d.x*.5),D.p.z)-i.p;c+=FC*F*D.b.x/dot(lv,lv)*pow(sat(dot(rf,normalize(lv))),180.)*14.;}}

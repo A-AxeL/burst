@@ -267,10 +267,18 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
    let sp=step(.5,h12(fc+9.));ff.x=mix(ff.x,fract(ff.x*2.),sp);fc.x+=sp*.5*floor(fract(fp.x)*2.);let fh=h12(fc*1.3+5.);
    var fa=mix(vec3f(.118,.128,.062),vec3f(.215,.185,.115),step(.40,fh));fa=mix(fa,vec3f(.082,.102,.045),step(.64,fh));fa=mix(fa,vec3f(.165,.130,.092),step(.86,fh));fa*=.84+.32*h12(fc+21.);
    fa=mix(fa,vec3f(.135,.135,.078),.30+.25*(a0.x-.3));fa*=.80+.28*a1.x+.16*a2.x;
-   let row=.5+.5*sin(ff.y*mix(140.,90.,fh));fa*=1.-.10*row*lod(6.,px);fa*=1.-.34*smoothstep(-.3,.9,sin(ff.y*430.*7.4+.9*(a3.x-.5)))*lod(.5,px)*step(fh,.86);fa*=mix(1.,.72+.56*a3.z,lod(9.,px));let ed=min(min(ff.x,1.-ff.x)*820.*(1.-.5*sp),min(ff.y,1.-ff.y)*430.);fa=mix(fa,vec3f(.05,.07,.03),smoothstep(9.+px,4.,ed)*step(.45,h12(fc+31.))*.8);
+   let row=.5+.5*sin(ff.y*mix(140.,90.,fh));fa*=1.-.10*row*lod(6.,px);fa*=1.-.34*smoothstep(-.3,.9,sin(ff.y*430.*7.4+.9*(a3.x-.5)))*lod(.5,px)*step(fh,.86);fa*=mix(1.,.72+.56*a3.z,lod(9.,px));
+   // swaths of the drill, and the pairs of wheel marks the sprayer leaves every 24 m
+   {let w=ff.y*430.;let crop=step(fh,.86);fa*=1.+.07*sin(w*2.1)*lod(3.,px);let tl=abs(fract(w/24.)-.5)*24.;fa=mix(fa,vec3f(.16,.125,.085)*(.7+.6*a3.x),.65*crop*sat((.28-abs(tl-.95))/max(px,.08)+.5)*lod(2.4,px));
+    let bare=smoothstep(.60,.72,a2.x*.6+a1.z*.5);fa=mix(fa,fa*vec3f(1.22,1.10,.95),bare*.5);}let ed=min(min(ff.x,1.-ff.x)*820.*(1.-.5*sp),min(ff.y,1.-ff.y)*430.);fa=mix(fa,vec3f(.05,.07,.03)*mix(1.,.45+1.2*(vn2(p/3.1)*.6+vn2(p/1.1)*.4),lod(5.,px)),smoothstep(5.5+px,3.,ed+2.5*(a3.x-.5))*step(.45,h12(fc+31.))*.9);
    // the road out: asphalt, worn edges, a dashed line, grass verges and a ditch
    fa=mix(fa,vec3f(.105,.125,.055)*(.8+.4*a3.x),smoothstep(12.+px,9.,lan));let ro=smoothstep(3.6+px,3.4,lan+.5*(a3.z-.5));
-   let wd=smoothstep(.52,.57,a0.x*.62+a1.x*.30+a2.x*.10)*step(13.,lan);fa=mix(fa,vec3f(.045,.065,.028)*(.7+.6*a2.x),wd);fa=mix(fa,vec3f(.10,.10,.102)*(.85+.3*a3.x),ro);fa=mix(fa,vec3f(.42),ro*lod(1.,px)*step(lan,.07)*step(.5,fract(r/8.)));fa=mix(fa,vec3f(.40),ro*lod(1.,px)*step(abs(lan-3.15),.06));alb=mix(fa,alb,urb);}
+   let wd=smoothstep(.52,.57,a0.x*.62+a1.x*.30+a2.x*.10)*step(13.,lan);fa=mix(fa,vec3f(.045,.065,.028)*(.7+.6*a2.x),wd);fa=mix(fa,vec3f(.10,.10,.102)*(.85+.3*a3.x),ro);fa=mix(fa,vec3f(.42),ro*lod(1.,px)*step(lan,.07)*step(.5,fract(r/8.)));fa=mix(fa,vec3f(.40),ro*lod(1.,px)*step(abs(lan-3.15),.06));
+   // where the town ends: a mown verge along the last street, then a hedge
+   if(e<24.){let nx=abs(b.x)<abs(b.y);let pc=p-select(vec2f(0.,b.y-sign(b.y)*9.),vec2f(b.x-sign(b.x)*9.,0.),nx);if(builtAt(pc)>.5){let hg=vn2(p/2.3)*.5+vn2(p/.9)*.3+.2*a3.x;let wv=1.2*(a3.x-.5);
+     fa=mix(fa,vec3f(.095,.115,.045)*(.65+.7*a3.x),smoothstep(21.,18.,e+wv*2.));fa=mix(fa,vec3f(.13,.115,.085),smoothstep(11.2+px,10.2,e+wv*.3)*.6);
+     fa=mix(fa,vec3f(.038,.058,.022)*(.45+1.3*hg),smoothstep(1.35+px,.75,abs(e-15.2+wv))*step(.12,vn2(p/17.+3.)));}}
+   alb=mix(fa,alb,urb);}
   let lawn=mix(vec3f(.085,.105,.045),vec3f(.155,.140,.080),smoothstep(.4,.62,a2.x*.6+h12(floor(p/55.)+3.)*.4))*(.75+.5*a3.x)*mix(1.,.45+.75*nt1(p/1.9,.21,1.).x+.40*nt1(p/.47,.77,1.).z,lod(.12,px));let yard=mix(mix(vec3f(.125,.125,.125),vec3f(.21,.20,.185),step(.45,h12(ce+17.)))*(.8+.4*a3.x),lawn,sub);
   alb=mix(alb,mix(alb,vec3f(.100,.118,.058),.72),(1.-urb)*smoothstep(1.5e4,5e4,U.cam.y)); // from the edge of space single fields melt together
   alb=mix(alb,mix(yard,vec3f(.085,.085,.09),rd),urb*f);
@@ -280,10 +288,10 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
    var k=smoothstep(.05,.16,-d.y)*(1.-real)*lod(5.,px)*rd*urb*(1.-sat(pin))*step(17.,bl);
    if(k>0.&&U.sim.w>.5){var m=0.;for(var j=0;j<i32(U.sim.w);j++){let s=shkAt(j,distance(i.p,U.det[j].p.xyz));m=max(m,s.y*step(s.x,U.det[j].p.w));}k*=1.-smoothstep(.10,.22,m);}
    if(k>0.){let sa=abs(ac);let sd=select(-1.,1.,ac>0.);let park=sa>5.2;let fw=select(sd,-sd,va);let ax=select(1.,0.,va);var key=vec2f(rn*110.*.013+ax*3.+sd,floor(al/6.9));var da=(fract(al/6.9)-.5)*6.9;var on=0.;
-    if(park){on=step(.48,h12(key+1.))*step(15.,abs((fract(al/110.+.5)-.5)*110.))*step(97.,abs(rv));}
+    if(park){on=builtC(ce)*step(.48,h12(key+1.))*step(15.,abs((fract(al/110.+.5)-.5)*110.))*step(97.,abs(rv));}
     else{let T=U.fo.w/220.+rn*.5+ax*.5;let x=T-fw*al/220.;let m=floor(x);let u=(x-m)*220.;let c=clamp(floor((u-9.)/15.),0.,4.);key=vec2f(rn*7.+ax*3.+sd,m*5.+c);da=u-(9.+c*15.+5.*h12(key+6.));on=step(h12(key+1.),.62);}
     let h0=h12(key*2.7+8.);let mk=sat((2.2-abs(da))/max(px,.1)+.5)*sat((.93-abs(sa-select(2.6,7.35,park)))/max(px,.1)+.5)*on;
-    let col=select(select(select(select(vec3f(.03,.07,.20),vec3f(.30,.02,.02),h0<.90),vec3f(.32,.33,.35),h0<.80),vec3f(.03),h0<.60),vec3f(.62),h0<.35);alb=mix(alb,mix(col,vec3f(.02,.025,.03),.55*step(abs(da+.2),1.0)*lod(1.5,px)),mk*k);}}
+    let col=carCol(h0);alb=mix(alb,mix(col,vec3f(.02,.025,.03),.55*step(abs(da+.2),1.0)*lod(1.5,px)),mk*k);}}
   alb=mix(alb,mix(vec3f(.150,.147,.140),vec3f(.088,.098,.060),sub)*(.75+.5*a1.x),urb*(1.-f)*.8);
   // the tops of garden and street trees, then roofs too far off to be drawn one by one
   {let tc=vec2f(a2.x-.5,a3.x-.5)*6.+p;let c=floor(tc/12.5);let k=h12(c+3.);let u=fract(tc/12.5)-.5-vec2f(h12(c+8.)-.5,h12(c+12.)-.5)*.45;let rr=.24+.20*fract(k*13.);let l=length(u);let on=step(k,mix(.16,.58,sub))*step(11.,e)*(1.-sat(pin));
