@@ -19,7 +19,7 @@ function makeup(W=S.W,X=S.fx){if(X?.mk)return X.mk;const j=JACKET[S.jk],base=W/(
    Parcels are drawn from the simulated cloud itself, each a grain size with its share of the radioactivity. They ride the wind at
    their height, sink at the speed of a real grain that size, are washed out by rain, and land on the ground grids */
 const FN=4500,FG=256,FE=[16e3,128e3,1024e3]; // parcels, cells across a grid, half widths in metres
-let LATE=600; // seconds until the fluid hands over: ten minutes, longer for the giants
+let LATE=600; // seconds until a cloud has spent its own lift: ten minutes, longer for the giants
 const R1=5200;                                        // R/h one hour after the burst from 1 kt of fission spread over 1 km2
 const SHEL={out:['Outside',1],car:['Car',1.5],house:['House',3],base:['Basement',20],bunk:['Shelter',1000]};
 const FO={n:0,batch:0,t:0,sun:0,dose:0,prompt:0,rate:0,arr:0,flux:0,ash:0,rain:0,black:0,dirty:false,up:0,
@@ -134,10 +134,6 @@ function foMap(){const c=$('#map');if(!c||!c.offsetParent)return;const n=c.width
   if(last.c){const p=last.c.p,a=Math.atan2(last.c.f[2],last.c.f[0]),u=clamp(X(p[0]),5*px,n-5*px),v=clamp(Z(p[2]),5*px,n-5*px);q.fillStyle='#fff';q.strokeStyle='#000';q.beginPath();for(const[r,t]of[[8,0],[6,2.5],[6,-2.5]])q.lineTo(u+Math.cos(a+t)*r*px,v+Math.sin(a+t)*r*px);q.closePath();q.stroke();q.fill()}
   const sc=10**Math.floor(Math.log10(want/3)),sl=sc*(want/3/sc>=5?5:want/3/sc>=2?2:1);$('#map-s').textContent=fD(sl);$('#map-b').style.width=sl/want*100+'%';
   const ar=$('#map-w');ar.style.transform=`rotate(${S.wdir}deg)`;ar.hidden=!S.wind;}
-// radioactive haze still in the air, for the renderer: a thinned-out copy of the parcels
-const foBuf=new Float32Array(900*4);
-function foPuffs(){let n=0;if(FO.n){const st=FO.n/900;for(let i=0;i<900;i++){const o=i*st|0;if(!FO.on[o])continue;foBuf.set([FO.x[o],FO.y[o],FO.z[o],FO.s[o]*2.2+250],n*4);n++}if(n)dev.queue.writeBuffer(G.foB,0,foBuf,0,n*4)}return n}
-const foLeft=()=>sstep(LATE,LATE+900,eT()); // how far the particle cloud has taken over from the fluid
 const todNow=()=>S.tod+FO.sun/3600;
 let foT0=0,foT1=0;
 function foFrame(now){if(now-foT0>70&&(S.dets.length||FO.dirty)){foT0=now;if(FO.dirty||foJob||Math.abs(S.t/(FO.up||1)-1)>.01){if(!foJob){FO.up=S.t;FO.dirty=false}foShow()}}

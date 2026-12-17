@@ -53,7 +53,7 @@ fn smap(k:i32,p:vec3f,bias:f32,w:f32)->vec2f{let c=U.sm[k]*vec4f(p,1.);let e=max
 fn sunMap(p:vec3f)->f32{var a=vec2f(1.,0.);if(U.smp.x>0.){a=smap(0,p,U.smp.x,1.6);}if(a.y>=1.||U.smp.y<=0.){return mix(1.,a.x,a.y);}let f=smap(1,p,U.smp.y,1.2);return mix(mix(1.,f.x,f.y),a.x,a.y);}
 fn burstMap(p:vec3f)->f32{if(U.smp.z<=0.){return 1.;}let f=smap(2,p,U.smp.z,2.6);return mix(1.,f.x,f.y);}
 fn shadow(p:vec3f)->f32{return shadC(p)*clSh(p);}
-fn shadC(p0:vec3f)->f32{var p=p0;if(U.lt.x>.5){let w=windP(U.rb1.y*.7,U.lt2.xy);let c=U.dom.xz+.5*U.dom.w*U.sim.z;let g=(p0.xz-w.xz-c)/U.lt.y+c;p=vec3f(g.x,p0.y,g.y);}let L=U.dom.w*U.sim.z;let o=(p-U.dom.xyz)/L;let iv=1./(U.sunD.xyz+vec3f(1e-6));
+fn shadC(p:vec3f)->f32{let L=U.dom.w*U.sim.z;let o=(p-U.dom.xyz)/L;let iv=1./(U.sunD.xyz+vec3f(1e-6));
  let a=(vec3f(0)-o)*iv;let b=(vec3f(1)-o)*iv;let t0=max(max(min(a.x,b.x),min(a.y,b.y)),max(min(a.z,b.z),0.));let t1=min(min(max(a.x,b.x),max(a.y,b.y)),max(a.z,b.z));
  if(t1<=t0||U.sim.w<.5){return 1.;}
  let s=.10+.90*exp(-.5*textureSampleLevel(ltT,smpL,o+U.sunD.xyz*(t0+.004),0.).x);return s;}
@@ -170,17 +170,17 @@ fn veilG(c:vec3f,p:vec3f,P:vec3f)->vec4f{var o=c;var cov=0.;if(U.gx.y>0.){let q=
  if(U.gx.w>0.){let x=normalize(vec3f(P.x,P.y+RE,P.z))*RE;let n=nzw(x/1.9e6).x*.5+nzw(x.zxy/5.3e5).x*.3+nzw(x.yzx/1.7e5).z*.2;let k=U.gx.w*1.5-length(p.xz)/2e7*.9;let T=2.5*smoothstep(0.,.55,k)*(.55+.9*smoothstep(.35,.62,n));let cr=smoothstep(.0,.5,k);o=mix(o,vec3f(.012),cr)+bb(T)*min(emis(T),40.)*cr;cov=max(cov,cr);}
  return vec4f(o,cov);}
 `;
-W_R.skylut=/*wgsl*/`
-@group(0) @binding(1) var o:texture_storage_2d<rgba16float,write>;
+const R_SCAT=/*wgsl*/`
 const Ra=RE+1e5;
 fn ray(p:vec3f,d:vec3f,r:f32)->vec2f{let b=dot(p,d);let c=dot(p,p)-r*r;let q=b*b-c;if(q<0.){return vec2f(-1);}let s=sqrt(q);return vec2f(-b-s,-b+s);}
 fn dens(h:f32)->vec3f{return vec3f(exp(-h/8000.),exp(-h/1300.),max(0.,1.-abs(h-25e3)/15e3));}
 const bR=vec3f(5.8e-6,13.5e-6,33.1e-6);const bO=vec3f(.65e-6,1.88e-6,.085e-6);
-// light scattered toward the eye by all the air along a look, up to the ground or out into space. Good from any height, the far side of the planet included
-fn scat(p0:vec3f,d:vec3f,sun:vec3f,bM:f32,n:i32)->vec3f{
- let q0=ray(p0,d,Ra);if(q0.y<=0.){return vec3f(0);}let t0=max(q0.x,0.);var tm=q0.y;let g=ray(p0,d,RE);if(g.x>0.){tm=min(tm,g.x);}
+// light scattered toward the eye by the air along a look, up to the ground, out into space or as far as the thing that is in the way, and what gets through. Good from any height, the far side of the planet included
+struct SC{L:vec3f,T:vec3f};
+fn scat(p0:vec3f,d:vec3f,sun:vec3f,bM:f32,n:i32,far:f32)->SC{
+ let q0=ray(p0,d,Ra);if(q0.y<=0.){return SC(vec3f(0),vec3f(1.));}let t0=max(q0.x,0.);var tm=q0.y;let g=ray(p0,d,RE);if(g.x>0.){tm=min(tm,g.x);}tm=max(min(tm,far),t0);
  let mu=dot(d,sun);let pR=3./(16.*PI)*(1.+mu*mu);let gg=.76;let pM=3./(8.*PI)*((1.-gg*gg)*(1.+mu*mu))/((2.+gg*gg)*pow(1.+gg*gg-2.*gg*mu,1.5));
- let pw=mix(2.,1.,smoothstep(3e3,5e4,U.cam.y));var od=vec3f(0);var L=vec3f(0);var pt=t0;
+ let pw=select(mix(2.,1.,smoothstep(3e3,5e4,U.cam.y)),1.,far<1e9);var od=vec3f(0);var L=vec3f(0);var pt=t0;
  for(var i=0;i<n;i++){let x=f32(i+1)/f32(n);let t=t0+(tm-t0)*pow(x,pw);let ds=t-pt;let tt=.5*(t+pt);pt=t;
   let p=p0+d*tt;let l0=length(p);let h=l0-RE;let q=dens(max(h,0.))*ds;od+=q;
   var s=vec3f(0);var tr=1.;let l=ray(p,sun,Ra).y;let gr=ray(p,sun,RE-6000.);if(gr.x>0.){tr=0.;}
@@ -189,14 +189,17 @@ fn scat(p0:vec3f,d:vec3f,sun:vec3f,bM:f32,n:i32)->vec3f{
   let Tv=exp(-(bR*od.x+bM*1.1*od.y+bO*od.z));
   let ms=exp(-bR*s.x*.35)*smoothstep(-.12,.12,dot(p,sun)/l0)*mix(vec3f(.07),vec3f(.010,.017,.030),smoothstep(4e3,5e4,U.cam.y));
   L+=T*(bR*q.x*pR+bM*q.y*pM)+Tv*(bR*q.x+bM*q.y)*ms;}
- return L;}
+ return SC(L,exp(-(bR*od.x+bM*1.1*od.y+bO*od.z)));}
+`;
+W_R.skylut=R_SCAT+/*wgsl*/`
+@group(0) @binding(1) var o:texture_storage_2d<rgba16float,write>;
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
  let sz=vec2f(textureDimensions(o));if(any(vec2f(id.xy)>=sz)){return;}
  let uv=(vec2f(id.xy)+.5)/sz;let a=uv.x*PI;let v=uv.y*2.-1.;let dip=asin(U.pe[0].w);let e=select(-v*v*(PI*.5-dip),v*v*(PI*.5+dip),v>=0.);let el=e-dip; // e counts from the real horizon
  let d=vec3f(cos(el)*cos(a),sin(el),cos(el)*sin(a));let p0=vec3f(0,RE+max(U.cam.y,2.),0);let n=select(26,44,U.cam.y>1.2e4);
  let bM=4.2e-6*(1.+3.*U.env.y*U.env.y);let hi=U.cam.y;let sx=length(U.sl.xz);let low=exp(-hi/9e3);
- var c=vec3f(0);if(U.sl.w>0.){c=scat(p0,d,vec3f(sx,U.sl.y,0.),bM,n)*U.sunT.w*U.sl.w*vec3f(1.02,.99,1.);}
- if(U.sunC0.w>.5){c+=scat(p0,d,vec3f(-sqrt(max(1.-U.sunD.y*U.sunD.y,0.)),U.sunD.y,0.),bM,n)*U.sunD.w*vec3f(1.02,.99,1.)*exp(-hi/2e5);c+=vec3f(.0011,.0016,.0030)*(1.+1.5*exp(-abs(e)*5.))*low;}
+ var c=vec3f(0);if(U.sl.w>0.){c=scat(p0,d,vec3f(sx,U.sl.y,0.),bM,n,1e12).L*U.sunT.w*U.sl.w*vec3f(1.02,.99,1.);}
+ if(U.sunC0.w>.5){c+=scat(p0,d,vec3f(-sqrt(max(1.-U.sunD.y*U.sunD.y,0.)),U.sunD.y,0.),bM,n,1e12).L*U.sunD.w*vec3f(1.02,.99,1.)*exp(-hi/2e5);c+=vec3f(.0011,.0016,.0030)*(1.+1.5*exp(-abs(e)*5.))*low;}
  // the last few degrees above the horizon are pale: light that has bounced through a lot of air
  let hl=dot(c,vec3f(.3,.5,.2));c=mix(c,hl*vec3f(1.04,1.,.97),.42*exp(-abs(e)*7.)*smoothstep(-.05,.2,U.sl.y)*low);
  textureStore(o,id.xy,vec4f(c,1));}`;
@@ -521,7 +524,7 @@ fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a)
  var c=alb/PI*E+em;
  if(sp>0.){let rf=reflect(d,n);let F=.05+.6*pow(1.-sat(-dot(n,d)),5.);c+=sp*F*skyL(normalize(vec3f(rf.x,abs(rf.y)+.02,rf.z)))+sp*F*U.sunC0.xyz*sh*sm*pow(sat(dot(rf,U.sunD.xyz)),250.)*6.;}
  return vec4f(min(aerial(c,d,dist,i.p.y),vec3f(3e4)),1);}`;
-W_R.march=R_SKY+R_FIRE+/*wgsl*/`
+W_R.march=R_SKY+R_SCAT+R_FIRE+/*wgsl*/`
 @group(0) @binding(1) var ts:texture_3d<f32>;
 @group(0) @binding(12) var vk:texture_3d<f32>;
 @group(0) @binding(2) var tdA:texture_3d<f32>;
@@ -647,7 +650,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  var T=1.;var C=vec3f(0);var md=0.;var mw=0.;var mv=vec3f(0);var vg=vec3f(0);
  if((U.sim.w<.5&&U.cl2.x<.5)||U.gy.x>2.){ // nothing in the air, or no air left
  textureStore(o,id.xy,vec4f(0,0,0,1));textureStore(od,id.xy,vec4f(999.,min(sd,6e4*DSC())/DSC(),0,0));return;}
- let iv=1./(d+vec3f(1e-7));let late=U.lt.x>.5;let a=(U.be0.xyz-ro)*iv;let b=(U.be1.xyz-ro)*iv;
+ let iv=1./(d+vec3f(1e-7));let old=U.lt.w;let a=(U.be0.xyz-ro)*iv;let b=(U.be1.xyz-ro)*iv;
  var d0=max(max(min(a.x,b.x),min(a.y,b.y)),max(min(a.z,b.z),0.));var d1=min(min(max(a.x,b.x),max(a.y,b.y)),max(a.z,b.z));if(d1<=d0||U.sim.w<.5){d0=1e9;d1=-1.;}
  var xi:array<vec3f,20>;var xn=0;var x0=1e9;var x1=-1.;var ft=1e9;var fe=vec3f(0);var fa=0.;
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}let oc=ro-D.p.xyz;
@@ -679,19 +682,19 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  var cf=0;var ls=0.;let lh=1.;
  for(var i=0;i<steps;i++){
   if(t>=te||T<.012){break;}var cl1=false;
-  let p=unb(ro+d*t);let pl=lateP(p);let u0=(pl-U.dom.xyz)/L;let ind=all(u0>vec3f(0))&&all(u0<vec3f(1))&&t<=d1;
+  let p=unb(ro+d*t);let u0=(p-U.dom.xyz)/L;let ind=all(u0>vec3f(0))&&all(u0<vec3f(1))&&t<=d1;
   var st=1e9;var dn=0.;var alb=vec3f(0);var em=vec3f(0);var od1=0.;var sv=1.;var gw=vec3f(0);vg=vec3f(0);
   if(ind){
    let c=textureSampleLevel(oc,smpL,u0,0.);
-   if(c.x<.004){st=h*select(5.,3.,late);}else{
+   if(c.x<.004){st=h*select(5.,3.,old>0.);}else{
     st=max(h*.62,t*.0016);
     // where this gas was when the fluid was last solved
-    vg=textureSampleLevel(vk,smpL,u0,0.).xyz;let pw=pl-vg*U.smp.w;if(late){vg=windP(p.y,U.lt2.zw);}let u=(pw-U.dom.xyz)/L;
+    vg=textureSampleLevel(vk,smpL,u0,0.).xyz;let pw=p-vg*U.smp.w;let u=(pw-U.dom.xyz)/L;
     var s=vis(textureSampleLevel(ts,smpL,u,0.),u.y);s.w*=lh;let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
     var l=bsp(u,U.sim.z*.5);
     let ed=smoothstep(.5,.43,length(u.xz-.5))*smoothstep(1.,.93,u.y)*smoothstep(-.001,.05,u.y+step(U.dom.y,1.));
-    if(l.z*ed>select(.10,.003,late)){
-     let n=nse(pw,u,1.);var dd=erB(l.z*ed,n.x,bt);if(late){dd=mix(dd,min(bt,1.7)*ed*(.30+1.4*smoothstep(.28,.72,n.x)),U.lt.w);} // an old cloud has no skin any more: it is as thick as there is stuff in it
+    if(l.z*ed>mix(.10,.003,old)){
+     let n=nse(pw,u,1.);var dd=erB(l.z*ed,n.x,bt);if(old>0.){dd=mix(dd,min(bt,1.7)*ed*(.30+1.4*smoothstep(.28,.72,n.x)),old);} // an old cloud has no skin any more: it is as thick as there is stuff in it
      dd*=min(thin(p.y)*4.,1.);if(dd>.0004){dn=dd;
       od1=l.x;sv=l.y;gw=textureSampleLevel(gl,smpL,u,0.).xyz*lh*lh;
       let q=pw+U.sunD.xyz*h*1.5;let uq=(q-U.dom.xyz)/L;let l2=textureSampleLevel(lt,smpL,uq,0.).z;
@@ -710,7 +713,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
       em=ec*min(emis(Te),6e3);
      }}}
   }
-  if(!ind&&t>=d0&&t<d1){st=h*select(1.5,3.,late);}
+  if(!ind&&t>=d0&&t<d1){st=h*select(1.5,3.,old>0.);}
   // dust rings and shells: step only as finely as the ones this point is inside
   var ast=1e9;var nx=1e9;for(var k=0;k<xn;k++){let q=xi[k];if(t>=q.x&&t<=q.y){ast=min(ast,select(q.z,min(max(6.,t*.035),max(-q.z,2.)),q.z<0.));}else if(t<q.x){nx=min(nx,q.x-t+1.+ign*select(q.z,min(max(6.,q.x*.035),-q.z),q.z<0.));}}
   if(ast<1e8){let a=aux(p);let some=a.d>0.||any(a.e>vec3f(0));st=min(st,max(ast*select(3.2,1.,some),min(t*.005,ast*3.)));if(some){
@@ -753,7 +756,14 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
  }
  if(fa>0.&&ft<te){C+=T*fe*fa;md+=T*fa*ft;mw+=T*fa;T*=1.-fa;}
  let m=select(min(te,1e4*DSC()),md/max(mw,1e-5),mw>.002);
- if(T<.999){let y=unb(ro+d*m).y;let hA=smoothstep(3e3,16e3,U.cam.y);let X=mix(extT(m,U.cam.y,y),hiT(dl,m,y),hA);let hd=hzd(dl);C=C*X+mix(airL(hd)*(1.-X),skyL(dl)*exp(-max(y,0.)/7000.),hA)*(1.-T);}
+ if(T<.012){C/=1.-T;T=0.;} // the last percent would still let the disc of the sun through
+ if(T<.999){let y=unb(ro+d*m).y;let hA=smoothstep(150.,2500.,U.cam.y);var X=extT(m,U.cam.y,y);var A=airL(hzd(dl))*(1.-X);
+  // only the air between the eye and the cloud may shine in front of it. The sky map holds all of the air as far as the ground or space, so from up here its horizon would shine through
+  if(hA>0.){let p0=vec3f(0.,RE+max(U.cam.y,2.),0.);let bM=4.2e-6*(1.+3.*U.env.y*U.env.y);var s=SC(vec3f(0),vec3f(1.));var l=vec3f(0);
+   if(U.sl.w>0.){s=scat(p0,dl,U.sl.xyz,bM,6,m);l=s.L*U.sunT.w*U.sl.w*vec3f(1.02,.99,1.);}
+   if(U.sunC0.w>.5){s=scat(p0,dl,e2g(U.sunD.xyz),bM,6,m);l+=s.L*U.sunD.w*vec3f(1.02,.99,1.)*exp(-U.cam.y/2e5);}
+   X=mix(X,s.T,hA);A=mix(A,l,hA);}
+  C=C*X+A*(1.-T);}
  textureStore(o,id.xy,vec4f(min(C,vec3f(3e4)),T));var sm=vec2f(0);if(mw>.002){let P=ro+d*m;let q0=U.pvp*vec4f(P,1);let q1=U.pvp*vec4f(P-mv/mw*U.sim.x,1);if(q0.w>0.&&q1.w>0.){sm=clamp((q1.xy/q1.w-q0.xy/q0.w)*vec2f(.5,-.5),vec2f(-.1),vec2f(.1));}}
  textureStore(od,id.xy,vec4f(min(m,6e4*DSC())/DSC(),min(sd,6e4*DSC())/DSC(),sm));}`;
 W_R.taa=/*wgsl*/`

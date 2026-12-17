@@ -136,7 +136,7 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) u:vec2f,@l
 W_N.prop=R_SKY+R_FIRE+R_SHK+R_SHAD+R_BLAST+/*wgsl*/`
 struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) l:vec3f,@location(3) @interpolate(flat) m:vec4f,@location(4) @interpolate(flat) k:vec4f,@location(5) c:vec3f,@location(6) @interpolate(flat) t:vec3u};
 override KD:i32=0; // 0 cars, 1 lamp posts and the railings of bridges
-// p: where, which way its street runs and on which side, whether it is moving. k: the key its looks are drawn from. cars() in 3_main.js picks the ones worth drawing
+// p: where, which way it points (0: +z, turning toward +x), whether it is moving. k: the key its looks are drawn from. cars() in 3_main.js picks the ones worth drawing
 struct Car{p:vec4f,k:vec4f};
 @group(0) @binding(5) var<storage,read> cs:array<Car>;
 // Cars. One boxy body for every distance, in five kinds: saloon, hatchback, off-roader, van and pickup. Ten slices along the car, each with how high it is there
@@ -160,7 +160,7 @@ fn shell(i:u32,j:u32,ty:u32,cr:f32,sd:f32)->vec3f{let S=CRS[ty*10u+min(i,9u)];le
 // cars, and the lamp posts on the pavement. The nearest streets come first, so a shorter draw leaves out the far lamps
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let car=KD==0;let J=cs[select(0u,ii,car)];
- var ax=u32(J.p.z)&1u;var sd=f32(u32(J.p.z)>>1u)*2.-1.;var base=vec3f(J.p.x,0.,J.p.y);var key=J.k.xy;let mv=car&&J.p.w>.5;var brg=false;var rv=0.;
+ var ax=0u;var sd=1.;var base=vec3f(J.p.x,0.,J.p.y);var key=J.k.xy;let mv=car&&J.p.w>.5;var brg=false;var rv=0.;
  if(!car){let nS=32u;ax=ii%2u;sd=f32((ii/2u)%2u)*2.-1.;let s=i32((ii/4u)%nS);let l0=i32(ii/(4u*nS));let ln=f32((l0+1)/2)*select(-1.,1.,(l0&1)==1);
   let camA=select(U.cam.zx,U.cam.xz,ax==0u);// x: across, y: along. ax 0 streets run along z, 1 along x
   let road=(floor(camA.x/110.+.5)+ln)*110.;let slot=floor(camA.y/27.5)+f32(s)-f32(nS)*.5;let al=(slot+.5)*27.5;key=vec2f(road*.013+f32(ax)*3.+sd,slot);let acr=road+sd*10.9;base=select(vec3f(al,0.,acr),vec3f(acr,0.,al),ax==0u);
@@ -168,7 +168,6 @@ fn shell(i:u32,j:u32,ty:u32,cr:f32,sd:f32)->vec3f{let S=CRS[ty*10u+min(i,9u)];le
   rv=abs(riverD(base.xz));brg=ax==1u&&abs(fract(road/330.+.5)-.5)<.02&&rv<99.;let b0=abs((fract(al/110.+.5)-.5)*110.);if(!brg&&b0<11.){return O;}
   if(builtAt(base.xz)<.5||(rv<99.&&!brg)||parkAt(base.xz)>.5||boulD(base.xz)<22.){return O;}}
  let r=select(h12(key+1.),1.001,mv);let r2=h12(key*1.9+4.);let r3=h12(key*2.7+8.);
- let fw=select(sd,-sd,ax==0u); // which way a car points along its street. Everybody keeps right
  let f=(vi%36u)/6u;let pt=select(vi/36u,0u,car);let k=corner(vi%6u)*2.-1.;let a3=f/2u;let sg=f32(f&1u)*2.-1.;var n=vec3f(0);var q=vec3f(0);
  if(a3==0u){n=vec3f(sg,0,0);q=vec3f(sg,k.y,-k.x*sg);}else if(a3==1u){n=vec3f(0,sg,0);q=vec3f(k.x*sg,sg,-k.y);}else{n=vec3f(0,0,sg);q=vec3f(k.x*sg,k.y,sg);}
  var c=vec3f(0);var h=vec3f(0);var mat=0.;
@@ -194,9 +193,9 @@ fn shell(i:u32,j:u32,ty:u32,cr:f32,sd:f32)->vec3f{let S=CRS[ty*10u+min(i,9u)];le
    else{if(ty!=2u){return O;}let sx=f32(w-4u)*2.-1.;c=vec3f(sx*(B.z-.05),CRS[ty*10u+4u].y+.045,-.80);h=vec3f(.022,.022,.95);mat=8.;}
    L=c+q*h;lc=L;N=n;L.y-=cr*.2;kz=f32(a3);}}
  if(car){ // local frame: x across, z along
-  if(ax==1u){L=vec3f(L.z,L.y,L.x);N=vec3f(N.z,N.y,N.x);}var yaw=(r3-.5)*select(.08,.0,mv)+select(0.,PI,fw<0.);let m=max(b.dp-(.10+.09*r2),0.);
+  var yaw=J.p.z+(r3-.5)*select(.08,.0,mv);let m=max(b.dp-(.10+.09*r2),0.);
   // the wind swings a car broadside before it starts to roll, so it tumbles over its long side and never stands on its nose
-  if(b.t>0.&&m>0.){var dy=atan2(b.o.y,-b.o.x)-f32(ax)*PI*.5;dy-=round(dy/PI)*PI;yaw+=dy*smoothstep(0.,.22,1.-exp(-b.t*1.2));}
+  if(b.t>0.&&m>0.){var dy=atan2(b.o.y,-b.o.x)-yaw;dy-=round(dy/PI)*PI;yaw+=dy*smoothstep(0.,.22,1.-exp(-b.t*1.2));}
   L=rot3(L,vec3f(0,1,0),yaw);N=rot3(N,vec3f(0,1,0),yaw);
   if(b.t>0.){let kx=normalize(vec3f(b.o.y,0.,-b.o.x));
    if(m>0.){let e=1.-exp(-b.t*(1.2-.4*sat(m)));let go=min(m*95.,120.)*(.5+r3)*e;let roll=go/1.35;let qt=select(PI*.5,PI,r>.60);let fin=round(min(m*95.,120.)*(.5+r3)/1.35/qt)*qt;let a=mix(roll,fin,smoothstep(.75,.98,e));
@@ -596,18 +595,3 @@ struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpola
  O.q=bvp(Q);O.u=k;O.c=vec4f(a1/PI*L,al*smoothstep(B.x*.5,B.x*.32,dist)*smoothstep(.5,1.4,dist)*select(1.,.65+.35*sat(U.cl2.w),wet));return O;}
 fn corner6(k:u32)->vec2f{return array<vec2f,6>(vec2f(0,0),vec2f(1,0),vec2f(0,1),vec2f(0,1),vec2f(1,0),vec2f(1,1))[k];}
 @fragment fn fs(i:V)->@location(0) vec4f{let zd=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<zd||dot(i.u,i.u)>1.6){discard;}let a=i.c.w*(1.-.6*dot(i.u,i.u)*.6);return vec4f(i.c.xyz*a+skyL(vec3f(0,1,0))*0.,a);}`;
-/* ---------- fallout still in the air once the fluid has handed over: soft dusty haze that drifts and settles ---------- */
-W_N.puff=R_SKY+/*wgsl*/`
-@group(0) @binding(2) var dep:texture_depth_multisampled_2d;
-@group(0) @binding(3) var nz:texture_3d<f32>;
-@group(0) @binding(4) var smpR:sampler;
-@group(0) @binding(5) var<storage,read> pf:array<vec4f>;
-struct V{@builtin(position) q:vec4f,@location(0) u:vec2f,@location(1) @interpolate(flat) c:vec4f,@location(2) @interpolate(flat) t:vec4f,@location(3) p:vec3f};
-@vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
- var O:V;O.q=vec4f(0,0,-1,0);let b=pf[ii];let r=min(b.w,2600.);let v=b.xyz-U.cam.xyz;let dist=length(v);if(dist<r*1.4||dist>2.2e5){return O;}
- let k=array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[vi];let X=normalize(U.cr.xyz);let Y=normalize(U.cu.xyz);let Q=b.xyz+X*k.x*r+Y*k.y*r*.75;
- let al=U.fo.z*.020*smoothstep(1.4,2.6,dist/r)*min(900./b.w,1.)*mix(1.,.25,smoothstep(3e3,2e4,U.lt.z));let L=mix(U.sunC0.xyz,U.sunC1.xyz,sat(b.y/12000.))*.55*sat(U.sunD.y+.2)+U.amb.xyz*PI*.8;
- O.q=bvp(Q);O.u=k;O.c=vec4f(vec3f(.60,.52,.44)/PI*L,al);O.t=vec4f(h11(f32(ii)*.37),r,dist,0.);O.p=Q;return O;}
-@fragment fn fs(i:V)->@location(0) vec4f{let zd=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<zd){discard;}let l=length(i.u);if(l>1.){discard;}
- let gap=U.cf.w/max(zd,1e-9)-U.cf.w/max(i.q.z,1e-9);let n=textureSampleLevel(nz,smpR,vec3f(i.u*.22+i.t.x*7.,i.t.x),0.).x;
- let n2=textureSampleLevel(nz,smpR,i.p/5200.,0.).x;let a=sat((1.-l-(.55-n)*1.1)*1.6)*smoothstep(.36,.66,n2)*1.5*sat(gap/(i.t.y*.6))*i.c.w;let d=(i.p-U.cam.xyz)/i.t.z;return vec4f(aerial(i.c.xyz*(.7+.6*n),d,i.t.z,i.p.y)*a,a);}`;

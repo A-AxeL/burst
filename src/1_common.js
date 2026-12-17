@@ -96,18 +96,17 @@ fn windAt(y:f32)->vec3f{return windP(y,U.env.zw);}
 // the same profile applied to any wind at 1500 m, or to the distance such a wind has covered
 fn windP(y:f32,w:vec2f)->vec3f{let s=pow(clamp(max(y,0.)/1500.,0.02,6.),.35);let a=y/9000.;
  let c=cos(a*.8);let d=sin(a*.8);return vec3f(w.x*c-w.y*d,0.,w.x*d+w.y*c)*s;}
-// where in the last solved fluid box a point of the old, drifting, sheared and spread-out cloud came from
-fn lateP(p:vec3f)->vec3f{if(U.lt.x<.5){return p;}let c=U.dom.xz+.5*U.dom.w*U.sim.z;let q=(p.xz-c-windP(p.y,U.lt2.xy).xz)/U.lt.y+c;return vec3f(q.x,p.y,q.y);}
 /* the air itself. Temperature falls 6.5 degrees a kilometre up to the tropopause (U.m1.x, high over the tropics and low near the poles) and hardly changes above.
    Water is counted in grams per kilogram of air */
-// how fast the air cools with height: 6.5 degrees a kilometre on average. Over a hot dry desert the lowest five kilometres are stirred by the ground and cool by 8.4, so clouds climb further through them
-fn dry(y:f32)->f32{return select(0.,1.9e-3,U.env.x==0.)*smoothstep(6000.,4800.,y);}
-fn airT(y:f32)->f32{let t=U.m1.x;return max(U.sim2.x-6.5e-3*min(y,t)-select(0.,1.9e-3,U.env.x==0.)*(min(y,5400.)-2700.),196.)+1.1e-3*clamp(y-max(t,2e4),0.,27e3);}
+// how fast the air cools with height: 6.5 degrees a kilometre on average. Over a hot dry desert the lowest five kilometres are stirred by the ground and cool by 8.4, and the air above them still by 7.3, so clouds climb further through it
+fn dry(y:f32)->f32{return select(0.,mix(.8e-3,1.9e-3,smoothstep(6000.,4800.,y)),U.env.x==0.);}
+fn airT(y:f32)->f32{let t=U.m1.x;return max(U.sim2.x-6.5e-3*min(y,t)-select(0.,1.9e-3*(min(y,5400.)-2700.)+.8e-3*max(min(y,t)-5400.,0.),U.env.x==0.),196.)+1.1e-3*clamp(y-max(t,2e4),0.,27e3);}
 fn airP(y:f32)->f32{return 1013.*exp(-y/7600.);}
 // how much vapour air can hold at this temperature (Bolton 1980)
 fn qsat(T:f32,p:f32)->f32{let e=6.112*exp(17.67*(T-273.15)/(T-29.65));return 622.*e/max(p-e,p*.05);}
 fn rhA(y:f32)->f32{let t=U.m1.x;return U.env.y*mix(1.,.45,sat(y/t))*mix(1.,.04,smoothstep(t-1200.,t+1500.,y));}
-fn qair(y:f32)->f32{return rhA(y)*qsat(airT(y),airP(y));}
+// the cold of the tropopause freezes nearly all water out, so above it there are only about 4 milligrams in a kilo, all the way up
+fn qair(y:f32)->f32{return min(rhA(y)*qsat(airT(y),airP(y)),mix(60.,.004,smoothstep(U.m1.x-500.,U.m1.x+2500.,y)));}
 // how steeply it resists being lifted: share of its buoyancy a parcel loses per metre
 fn N2g(y:f32)->f32{return mix(3.26e-3-dry(y),9.76e-3,smoothstep(U.m1.x-1200.,U.m1.x+1500.,y))/airT(y);}
 // vapour q and droplets c in air of temperature T (buoyancy b) at height y settle into balance. Condensing gives off heat, evaporating takes it back
@@ -178,22 +177,34 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  if(all(uq>vec3f(-e))&&all(uq<vec3f(1.+e))){let a=cr(tv,uq,N);v=a.xyz;qx=a.w+qair(q.y)-qair(p.y);s=cr(ts,uq,N);}
  s=vec4f(s.x,max(s.yzw,vec3f(0)));
  // Eddies too small for the grid. They mix in proportion to how hard the flow around them is sheared, more where light gas lies under heavy, less where warm air lies over cold
- // (Smagorinsky 1963, Lilly 1962, here .23, which suits a grid this coarse). This is what makes the cloud take in air and go ragged at its edge
+ // (Smagorinsky 1963, with the .17 Lilly worked out in 1967). This is what makes the cloud take in air and go ragged at its edge
+ var used=0.; // the share of what is in this cell that mixing has handed to its neighbours. Never more than all of it, or it would feed on itself
  {let u1=(p-U.domO.xyz)/LO;let e1=1./N;if(all(u1>vec3f(1.5*e1))&&all(u1<vec3f(1.-1.5*e1))){let hO=U.domO.w;let ex=vec3f(e1,0.,0.);let ey=vec3f(0.,e1,0.);let ez=vec3f(0.,0.,e1);
   let c0=textureSampleLevel(tv,smp,u1,0.);let xp=textureSampleLevel(tv,smp,u1+ex,0.);let xm=textureSampleLevel(tv,smp,u1-ex,0.);let yp=textureSampleLevel(tv,smp,u1+ey,0.);let ym=textureSampleLevel(tv,smp,u1-ey,0.);let zp=textureSampleLevel(tv,smp,u1+ez,0.);let zm=textureSampleLevel(tv,smp,u1-ez,0.);
   let gx=(xp-xm).xyz/(2.*hO);let gy=(yp-ym).xyz/(2.*hO);let gz=(zp-zm).xyz/(2.*hO);
   let S2=2.*(gx.x*gx.x+gy.y*gy.y+gz.z*gz.z)+(gy.x+gx.y)*(gy.x+gx.y)+(gz.x+gx.z)*(gz.x+gx.z)+(gz.y+gy.z)*(gz.y+gy.z);
   if(S2>1e-9){let d0=textureSampleLevel(ts,smp,u1,0.);let dxp=textureSampleLevel(ts,smp,u1+ex,0.);let dxm=textureSampleLevel(ts,smp,u1-ex,0.);let dyp=textureSampleLevel(ts,smp,u1+ey,0.);let dym=textureSampleLevel(ts,smp,u1-ey,0.);let dzp=textureSampleLevel(ts,smp,u1+ez,0.);let dzm=textureSampleLevel(ts,smp,u1-ez,0.);
    // and gas hot enough to glow evens out by its own light as well
-   let B2=9.8*((dyp.x-dym.x)/(2.*hO)+N2g(p.y));let nu=U.gy.w*sqrt(clamp(S2-B2*2.5,0.,9.*S2))*dt;let kv=min(nu,.11);let ks=min(nu*2.5+min(dt*.6,.08)*smoothstep(1.5,4.,d0.w),.13);
+   let B2=9.8*((dyp.x-dym.x)/(2.*hO)+N2g(p.y));let nu=U.gy.w*sqrt(clamp(S2-B2*2.5,0.,9.*S2))*dt;let kv=min(nu,.11);let ks=min(nu*2.5+min(dt*.6,.08)*smoothstep(1.5,4.,d0.w),mix(.13,.06,U.lt.w));used=6.*ks;
    // what is traded is momentum, not speed: a wisp of thin hot gas cannot shove dense cold air about, the cold air stops it
    // what one side gains the other loses, so each face carries the same amount both ways, never more than the lighter side can bear
    let ri=1.-clamp(d0.x,0.,.94);let r1=1.-clamp(vec4f(dxp.x,dxm.x,dyp.x,dym.x),vec4f(0.),vec4f(.94));let r2=1.-clamp(vec2f(dzp.x,dzm.x),vec2f(0.),vec2f(.94));
    let k1=min(kv*.5*(r1+ri),.11*min(r1,vec4f(ri)))/ri;let k2=min(kv*.5*(r2+ri),.11*min(r2,vec2f(ri)))/ri;
-   v+=(k1.x*(xp-c0)+k1.y*(xm-c0)+k1.z*(yp-c0)+k1.w*(ym-c0)+k2.x*(zp-c0)+k2.y*(zm-c0)).xyz;qx+=ks*(xp+xm+yp+ym+zp+zm-6.*c0).w;let ds=ks*(dxp+dxm+dyp+dym+dzp+dzm-6.*d0);s=vec4f(s.x+ds.x,max((s+ds).yzw,vec3f(0.)));}}}
+   v+=(k1.x*(xp-c0)+k1.y*(xm-c0)+k1.z*(yp-c0)+k1.w*(ym-c0)+k2.x*(zp-c0)+k2.y*(zm-c0)).xyz;qx+=ks*(xp+xm+yp+ym+zp+zm-6.*c0).w;let ds=ks*(dxp+dxm+dyp+dym+dzp+dzm-6.*d0);
+   // what mixing brings may not lift a cell above the fullest one around, nor push it below the emptiest: in a fast flow the gas that arrives is not the gas that was measured here, and the difference would be made from nothing
+   let top=max(s,max(d0,max(max(max(dxp,dxm),max(dyp,dym)),max(dzp,dzm))));let low=min(s,min(d0,min(min(min(dxp,dxm),min(dyp,dym)),min(dzp,dzm))));s=clamp(s+ds,low,top);}}}
+ // Once a cloud has spent its own lift it is the air's turn. Eddies of every size up to that of the cloud tear at it, so it spreads the faster the wider it already is (Richardson 1926, on a lively day), and the dry air they stir in takes up its water. What is left of the dust sinks: the coarse grains have gone by now, so ever more slowly. gz: sideways mixing m2/s, upward mixing, sinking speed
+ if(U.gz.x>0.){let u1=(p-U.domO.xyz)/LO;if(all(u1>vec3f(2./N,-.1/N,2./N))&&all(u1<vec3f(1.-2./N))){let hi=mix(1.,.6,smoothstep(U.m1.x-1000.,U.m1.x+1500.,p.y));var a=.06;let dx=sqrt(U.gz.x*hi*dt/(3.*a))/LO;
+  var av=min(U.gz.y*hi*dt/(h*h),.06);var fd=U.gz.z*dt/h;var fi=.7*dt/h;let f=min(1.,max(.9-used,0.)/(6.*a+2.*av+max(fd,fi)));a*=f;av*=f;fd*=f;fi*=f;
+  let m0=textureSampleLevel(ts,smp,u1,0.);var S=m0*(-6.*a);var Q=vec4f(0.);let Q0=textureSampleLevel(tv,smp,u1,0.);var hiS=max(s,m0);
+  for(var i=0;i<6;i++){let w=U.fo2.w+f32(i)*1.0471976;let u2=u1+vec3f(cos(w),0.,sin(w))*dx;let sn=textureSampleLevel(ts,smp,u2,0.);hiS=max(hiS,sn);S+=sn*a;Q+=(textureSampleLevel(tv,smp,u2,0.)-Q0)*a;}
+  let up=u1+vec3f(0.,1./N,0.);let dn=u1-vec3f(0.,1./N,0.);let sU=textureSampleLevel(ts,smp,up,0.);let sD=textureSampleLevel(ts,smp,dn,0.);
+  S+=(sU+sD-2.*m0)*av;Q+=(textureSampleLevel(tv,smp,up,0.)+textureSampleLevel(tv,smp,dn,0.)-2.*Q0)*av;S.y+=(sU.y-m0.y)*fd;S.z+=(sU.z-m0.z)*fi; // and crystals of ice fall at a walking pace
+  // what is added may not push a cell past the fullest of its neighbours: stirring and sinking only ever even things out
+  s=vec4f(s.x+S.x,min(max((s+S).yzw,vec3f(0.)),max(hiS.yzw,max(sU.yzw,sD.yzw))));v+=Q.xyz;qx+=Q.w;}} // the same eddies wear down the motion
  // where a fast flow along the ground lifts damp air, water condenses and the heat of it drives updraughts that grow quickest at the size of one cell. Real eddies would mix that away, so mix it
  if(U.det[0].g.y<0.){let u1=(p-U.domO.xyz)/LO;let y0=max(U.vo.x,U.det[0].a.y);let k=max(max(smoothstep(-.01,-.08,s.x),smoothstep(40.,110.,length(v.xz-wnd.xz))),.75*smoothstep(3.*y0,1.8*y0,p.y));
-  if(k>0.&&all(u1>vec3f(.02))&&all(u1<vec3f(.98))){let a=wide(tv,u1,1.15/N)-textureSampleLevel(tv,smp,u1,0.);v+=k*a.xyz;qx+=k*a.w;let b=wide(ts,u1,1.15/N)-textureSampleLevel(ts,smp,u1,0.);s=vec4f(s.x+k*b.x,max((s+k*b).yzw,vec3f(0.)));}}
+  if(k>0.&&all(u1>vec3f(.02))&&all(u1<vec3f(.98))){let a=wide(tv,u1,1.15/N)-textureSampleLevel(tv,smp,u1,0.);v+=k*a.xyz;qx+=k*a.w;let ws=wide(ts,u1,1.15/N);let b=ws-textureSampleLevel(ts,smp,u1,0.);s=vec4f(s.x+k*b.x,min(max((s+k*b).yzw,vec3f(0.)),max(s.yzw,ws.yzw)));}}
  // lifted through layers that grow warmer, for the same pressure, a cloud loses its lift a little with every metre. Only water condensing in it gives some back
  s.x-=dt*v.y*N2g(p.y)*(1.-s.x);
  // it cools by shining, and by spreading out as it climbs into thinner air. For clouds that leave the lower air the second matters most
@@ -201,7 +212,8 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  var ck=U.det[0].e.y;if(s.w>.25){let g1=(p-U.domO.xyz)/LO;let g=2.6/N;let X=vec3f(g,0.,0.);let w4=vec4f(textureSampleLevel(ts,smp,g1+X,0.).w,textureSampleLevel(ts,smp,g1-X,0.).w,textureSampleLevel(ts,smp,g1+X.zyx,0.).w,textureSampleLevel(ts,smp,g1-X.zyx,0.).w);let y2=vec2f(textureSampleLevel(ts,smp,g1+X.yxy,0.).w,textureSampleLevel(ts,smp,g1-X.yxy,0.).w);
   let q4=(dot(w4*w4,w4*w4)+dot(y2*y2,y2*y2))/6.;ck*=clamp(1.5*(1.-.92*q4/(s.w*s.w*s.w*s.w)),select(.80,.10,U.det[0].e.x>4.5),1.9);} // burning fuel gives its heat off from soot all through the flame, and only a few metres of it
  s.w=s.w/pow(1.+3.*ck*dt*s.w*s.w*s.w,1./3.);s.w*=exp(-dt*(ck*.35+max(v.y,0.)*3.7e-5));
- {let W=wet(s.x,max(qx+qair(p.y),0.),s.z,p.y);s.x=W.x;qx=W.y-qair(p.y);s.z=W.z;s.z-=min(dt*1.2e-3*max(s.z-1.,0.),s.z);} // droplets beyond a gram in every kilo gather into rain and drop out
+ // the ordinary weather is drawn apart from this. Late on, only air with something of the bomb in it may grow a cloud here, or damp sea air stirred for an hour would fill the box with storms of its own
+ {let q0=max(qx+qair(p.y),0.);var W=wet(s.x,q0,s.z,p.y);if(W.z>s.z){W=mix(vec3f(s.x,q0,s.z),W,mix(1.,smoothstep(.02,.15,s.y),U.lt.w));}s.x=W.x;qx=W.y-qair(p.y);s.z=W.z;s.z-=min(dt*mix(1.2e-3,3e-3,U.lt.w)*max(s.z-(1.-U.lt.w),0.),s.z);} // droplets beyond a gram in every kilo gather into rain and drop out. Given time, ice crystals cling together into snow until hardly any are left
  let nD=i32(U.sim.w);
  for(var i=0;i<nD;i++){
   let D=U.det[i];let t=D.p.w;if(t<0.){continue;}
@@ -245,7 +257,7 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
   // afterwind lofts loose surface
   // nothing on the ground moves until the shock has reached that spot: ar is seconds since it did
   let ar=(D.a.z-length(vec2f(rr,D.p.y)))/max(345.,.35*D.a.z/max(t,.02));let since=smoothstep(.0,1.2,ar);
-  if(ar>0.&&p.y<3.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(3.*h,.9*h,p.y)*since;
+  if(ar>0.&&p.y<3.*h&&D.c.y>0.&&U.dom.y<1.){let lay=smoothstep(3.*h,.9*h,p.y)*since*exp(-U.lt.z/150.); // the loose stuff has been used up by the time the cloud has stopped climbing, and by then the grid is too coarse to know the wind at the ground
    // dust goes up with the fourth power of the wind's grip on the ground, once that beats what holds the grains down (Gillette 1988). Ground that the shock and the flash have broken up gives way sooner.
    // k: how easily this ground gives. The grip follows from the wind half a cell up, by the law of the wall
    let g=array<vec2f,5>(vec2f(.42,1.),vec2f(.62,.8),vec2f(.60,.9),vec2f(.34,.8),vec2f(.85,.5))[i32(U.env.x)];let uh=length(v.xz);let us=uh*.4/log(max(.5*h,8.)/.05);let loose=mix(1.,.55,smoothstep(4.*Rf,1.2*Rf,rr));let over=max(us/(g.x*loose)-1.,0.);
@@ -272,8 +284,8 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
  if(load>0.){v.y-=9.8*dt*load*smoothstep(.05,.9,s.z);s.z*=exp(-dt*.006*smoothstep(60.,180.,U.det[0].p.w));}
  // lift. Where thin gas lies under dense air the two trade places faster than the same warmth would manage in air of even weight: 2/(2-b), which is Atwood's number against half the lift
  {let b=clamp(s.x,-3.,.95);v.y+=9.8*(b*select(1./(1.-.67*b),2./(2.-b),b>0.)-.001*s.z)*dt;} // thrown up into thin air, gas ends up far heavier than what is round it and simply falls. Water has weight too
- // clear air settles back to the wind once the cloud has pushed past, instead of sloshing for ever
- {let clear=1.-smoothstep(.0,.10,s.y+s.z+.3*s.w);let k=1.-exp(-dt*.002*clear);v=mix(v,wnd,k);}
+ // clear air settles back to the wind once the cloud has pushed past, instead of sloshing for ever. Around an old cloud it does so sooner: waves that run up into thin air would grow without end, so like any weather model this one soaks them up
+ {let clear=1.-smoothstep(.0,mix(.10,.02,U.lt.w),s.y+s.z+.3*s.w);s.x*=exp(-dt*.02*U.lt.w*clear);let k=1.-exp(-dt*mix(.002,.03,U.lt.w)*clear);v=mix(v,wnd,k);}
  s.x=clamp(s.x,-3.,.97);
  let uu=(vec3f(id)+.5)/N;let b=min(.5-length(uu.xz-.5),1.-uu.y);
  let sp=smoothstep(.06,0.,b);v=mix(v,wnd,1.-exp(-sp*dt*6.));s=mix(s,vec4f(0),1.-exp(-sp*dt*2.5));
@@ -287,7 +299,8 @@ W_SIM.div=W_LD+/*wgsl*/`
  let i=vec3i(id);if(any(id>=vec3u(u32(U.sim.z)))){return;}
  let c=ld(tv,i);var yb=ld(tv,i-vec3i(0,1,0)).y;if(i.y==0&&U.dom.y<1.){yb=-c.y;}
  var d=.5*(ld(tv,i+vec3i(1,0,0)).x-ld(tv,i-vec3i(1,0,0)).x+ld(tv,i+vec3i(0,1,0)).y-yb+ld(tv,i+vec3i(0,0,1)).z-ld(tv,i-vec3i(0,0,1)).z);
- let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;let wl=clamp(3.6e6/max(U.det[0].a.y,1.),330.,3000.);let mq=c.y*c.y/(wl*wl);d-=h*c.y/8500./(1.+mq)*smoothstep(80e3,35e3,py); // rising gas swells as the air round it thins out. It keeps up as long as sound, some 420 m/s once it has mixed a little, crosses the ball sooner than the ball climbs through a layer of the air. Faster than that it is simply thrown
+ let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;let wl=clamp(3.6e6/max(U.det[0].a.y,1.),330.,3000.);let mq=c.y*c.y/(wl*wl);d-=h*c.y/8500./(1.+mq)*smoothstep(80e3,35e3,py)*(1.-U.lt.w); // (lt.w: a cloud that has stopped climbing no longer swells. Left in, slow sloshing near the ground would be blown up a hundredfold in the thin air on top)
+  // rising gas swells as the air round it thins out. It keeps up as long as sound, some 420 m/s once it has mixed a little, crosses the ball sooner than the ball climbs through a layer of the air. Faster than that it is simply thrown
  let p=U.dom.xyz+(vec3f(id)+.5)*h;
 
  if(id.y==0u&&U.dom.y<1.){for(var k=0;k<i32(U.sim.w);k++){if(U.det[k].b.y>1.5){d-=nozzle(p,k)*max(U.det[k].d.z-9.8*U.det[k].p.w,0.);}}}
@@ -367,36 +380,6 @@ W_SIM.vkeep=/*wgsl*/`
 @compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
  let N=U.sim.z*.5;if(any(vec3f(id)>=vec3f(N))){return;}
  textureStore(o,id,vec4f(textureSampleLevel(tv,smp,(vec3f(id)+.5)/N,0.).xyz,0.));}`;
-/* The cloud after it has stopped rising, worked out for as long as anyone watches. It hangs level with air as heavy as itself, so what moves it is the wind, and the wind differs with height.
-   The grid rides along: every layer is carried by its own wind (windP of the run so far, U.lt2), which is exact and costs no sharpness. On that moving grid this step does the rest:
-   turbulence stirs in the air around it, faster the bigger the cloud is (Richardson), droplets dry up in that air or grow in damp patches of it, and grains sink.
-   Nothing here makes the cloud fade. It goes when it has been thinned and dried away */
-W_SIM.old=/*wgsl*/`
-@group(0) @binding(1) var smp:sampler;
-@group(0) @binding(2) var tv:texture_3d<f32>;
-@group(0) @binding(3) var ts:texture_3d<f32>;
-@group(0) @binding(4) var ov:texture_storage_3d<rgba16float,write>;
-@group(0) @binding(5) var os:texture_storage_3d<rgba16float,write>;
-struct A{s:vec4f,q:f32};
-fn at(u:vec3f)->A{if(any(u<vec3f(0))||any(u>vec3f(1))){return A(vec4f(0),0.);}return A(textureSampleLevel(ts,smp,u,0.),textureSampleLevel(tv,smp,u,0.).w);}
-@compute @workgroup_size(8,8,4) fn main(@builtin(global_invocation_id) id:vec3u){
- let N=U.sim.z;if(any(vec3f(id)>=vec3f(N))){return;}let h=U.dom.w;let L=h*N;let dt=U.sim.x;
- let y=U.dom.y+(f32(id.y)+.5)*h;let sp=U.lt.y;let r=sp/U.gz.z; // gz.z: how wide the grid was stretched before this step
- let g=(vec3f(id)+.5)/N;let u0=vec3f((g.x-.5)*r+.5,g.y,(g.z-.5)*r+.5);let k=1./(L*U.gz.z);
- let me=at(u0);let hi=smoothstep(U.m1.x-1000.,U.m1.x+1500.,y);
- // sideways: a step of random walk, as a ring of six neighbours at the distance turbulence carries things in this time
- let a=.07;let dx=sqrt(U.gz.x*mix(1.,.35,hi)*dt/(3.*a))*k;var S=me.s*(1.-6.*a);var q=me.q*(1.-6.*a);
- for(var i=0;i<6;i++){let w=U.fo2.w+f32(i)*1.0471976;let n=at(u0+vec3f(cos(w),0.,sin(w))*dx);S+=n.s*a;q+=n.q*a;}
- // up and down: the layers next to this one have been carried elsewhere by now, so look where they really are
- let av=min(U.gz.y*mix(1.,.15,hi)*dt/(h*h),.2);let w0=windP(y,U.lt2.xy).xz;var up=me;
- for(var i=0;i<2;i++){let e=select(-1.,1.,i==0);let d=(w0-windP(max(y+e*h,0.),U.lt2.xy).xz)*k;let n=at(u0+vec3f(d.x,e/N,d.y));if(y+e*h>0.){S+=(n.s-me.s)*av;q+=(n.q-me.q)*av;}if(i==0){up=n;}}
- // grains: the coarse ones went first, what is left sinks ever more slowly
- S.y+=(up.s.y-me.s.y)*min(dt*min(.3,450./max(U.lt.z,1.))/h,.9);
- // water. The air outside is not equally damp everywhere
- let px=(g.xz-.5)*L*sp;let damp=1.+.9*(vn3(vec3f(px/7300.,y/1100.).xzy+U.det[0].c.w)*.6+vn3(vec3f(px/2300.,y/500.).xzy)*.4-.5);let qa=min(qair(y)*damp,.93*qsat(airT(y),airP(y)));
- let W=wet(S.x,max(q+qa,0.),max(S.z,0.),y);S.x=W.x*exp(-dt/900.);q=W.y-qa;S.z=W.z-min(dt*1.2e-3*max(W.z-1.,0.),W.z);
- let ck=U.det[0].e.y;S.w=S.w/pow(1.+3.*ck*dt*S.w*S.w*S.w,1./3.)*exp(-dt*ck*.35);
- textureStore(ov,id,vec4f(0.,0.,0.,q));textureStore(os,id,max(S,vec4f(-1.,0.,0.,0.)));}`;
 W_SIM.occ=/*wgsl*/`
 @group(0) @binding(1) var smp:sampler;
 @group(0) @binding(2) var tv:texture_3d<f32>;
@@ -417,7 +400,7 @@ W_SIM.reduce=/*wgsl*/`
  let o=textureLoad(t,id,0);
  atomicMax(&b[6],u32(o.w*16.));
  // in 64ths of a cell, by how full the outermost cell is, so the edges glide instead of jumping a cell at a time
- if(o.x>.07){let f=u32(64.*sat((o.x-.07)/.55));atomicMax(&b[2],(n-1u-id.y)*64u+f);atomicMax(&b[3],id.y*64u+f);if(U.dom.y+(f32(id.y)+.5)*8.*U.dom.w>.52*U.cap.z&&U.cap.z>0.){atomicMax(&b[12],(n-1u-id.x)*64u+f);atomicMax(&b[13],id.x*64u+f);atomicMax(&b[14],(n-1u-id.z)*64u+f);atomicMax(&b[15],id.z*64u+f);}
+ let th=mix(.07,.012,U.lt.w);if(o.x>th){let f=u32(64.*sat((o.x-th)/.55));atomicMax(&b[2],(n-1u-id.y)*64u+f);atomicMax(&b[3],id.y*64u+f);if(U.dom.y+(f32(id.y)+.5)*8.*U.dom.w>.52*U.cap.z&&U.cap.z>0.){atomicMax(&b[12],(n-1u-id.x)*64u+f);atomicMax(&b[13],id.x*64u+f);atomicMax(&b[14],(n-1u-id.z)*64u+f);atomicMax(&b[15],id.z*64u+f);}
   if(id.y>0u||U.m1.y<0.){atomicMax(&b[0],(n-1u-id.x)*64u+f);atomicMax(&b[1],id.x*64u+f);atomicMax(&b[4],(n-1u-id.z)*64u+f);atomicMax(&b[5],id.z*64u+f);}}
  let e=u32(min(o.z,400.)*8.);let g=e>>2u;if(g>0u){atomicAdd(&b[8],g);atomicAdd(&b[9],(e*(id.x*2u+1u))>>5u);atomicAdd(&b[10],(e*(id.y*2u+1u))>>5u);atomicAdd(&b[11],(e*(id.z*2u+1u))>>5u);}
 }`;
