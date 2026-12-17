@@ -129,7 +129,7 @@ async function initGPU(){
   G.sC=sm('clamp-to-edge');G.sR=sm('repeat');
   const P={},jobs=[];
   const add=(n,p)=>jobs.push(p.then(x=>P[n]=x));
-  for(const k of ['old','advect','curl','conf','div','restrict','prolong','project','vkeep','occ','reduce','light','glow','noise'])add(k,cp(W_SIM[k],k));
+  for(const k of ['old','advect','div','restrict','prolong','project','vkeep','occ','reduce','light','glow','noise'])add(k,cp(W_SIM[k],k));
   add('rb0',cp(W_SIM.smooth,'rb0',{RB:0}));add('rb1',cp(W_SIM.smooth,'rb1',{RB:1}));add('dA',cp(W_SIM.disp,'dA',{PH:0}));add('dB',cp(W_SIM.disp,'dB',{PH:1}));
   for(const k of ['skylut','march','taa','expo'])add(k,cp(W_R[k],k));
   for(const k of ['part'])add(k,cp(W_N[k],k));
@@ -156,7 +156,7 @@ let simTex=[];
 function allocSim(){
   simTex.forEach(t=>t.destroy());simTex=[];cacheBG.clear();N=QUAL[S.q].N;
   const T=(n,f)=>{const t=tex3(n,f,GPUTextureUsage.COPY_SRC);simTex.push(t);return t.createView()},H='rgba16float';
-  G.v=[T(N,H),T(N,H),T(N,H)];G.s=[T(N,H),T(N,H)];G.dA=[T(N/2,H),T(N/2,H)];G.dB=[T(N/2,H),T(N/2,H)];G.lt=T(N/2,H);G.vk=T(N/2,H);G.gl=[T(N/4,H),T(N/4,H)];G.oc=T(N/8,H);G.ocT=simTex[simTex.length-1];
+  G.v=[T(N,H),T(N,H)];G.s=[T(N,H),T(N,H)];G.dA=[T(N/2,H),T(N/2,H)];G.dB=[T(N/2,H),T(N/2,H)];G.lt=T(N/2,H);G.vk=T(N/2,H);G.gl=[T(N/4,H),T(N/4,H)];G.oc=T(N/8,H);G.ocT=simTex[simTex.length-1];
   G.mg=[];for(let n=N;n>=6&&n%1===0;n/=2){G.mg.push({n,p:T(n,'r32float'),r:T(n,'r32float')});if(n%2)break;}
 }
 let R={w:0,h:0},rt=[];
@@ -336,13 +336,12 @@ function slice(){
   if(k===0){
     run(c,P.advect,{0:U,1:G.sC,2:v[0],3:sA,4:v[1],5:sB},w,w,wz)}
   if(k===1){
-    run(c,P.curl,{0:U,1:v[1],2:v[2]},w,w,wz);run(c,P.conf,{0:U,1:v[1],2:v[2],3:v[0],4:sB},w,w,wz);
-    run(c,P.div,{0:U,1:v[0],2:m[0].r},w,w,wz)}
+    run(c,P.div,{0:U,1:v[1],2:m[0].r},w,w,wz)}
   const sm=(l,n)=>{for(let i=0;i<n;i++){run(c,P.rb0,{0:U,1:l.p,2:l.r},Math.ceil(l.n/8),Math.ceil(l.n/8),Math.ceil(l.n/4));run(c,P.rb1,{0:U,1:l.p,2:l.r},Math.ceil(l.n/8),Math.ceil(l.n/8),Math.ceil(l.n/4))}};
   // two V-cycles for the pressure: down, up, down, up
   if(k===2||k===4)for(let i=0;i<m.length-1;i++){sm(m[i],2);const g=Math.ceil(m[i+1].n/4);run(c,P.restrict,{0:U,1:m[i].p,2:m[i].r,3:m[i+1].r,4:m[i+1].p},g,g,g)}
   if(k===3||k===5){sm(m[m.length-1],10);for(let i=m.length-2;i>=0;i--){run(c,P.prolong,{0:U,1:m[i].p,2:m[i+1].p},Math.ceil(m[i].n/8),Math.ceil(m[i].n/8),Math.ceil(m[i].n/4));sm(m[i],2)}}
-  if(k===5){run(c,P.project,{0:U,1:v[0],2:m[0].p,3:v[1]},w,w,wz);[v[0],v[1]]=[v[1],v[0]]}
+  if(k===5){run(c,P.project,{0:U,1:v[1],2:m[0].p,3:v[0]},w,w,wz)}
   const q=N/16,x=sd,y=1-sd; // the spare displacement maps are not on screen yet, so they can be written early
   if(k===6){run(c,P.dA,{0:U,1:G.sC,2:v[0],3:G.dA[x],4:G.dA[y]},Math.ceil(q),Math.ceil(q),N/8);run(c,P.dB,{0:U,1:G.sC,2:v[0],3:G.dB[x],4:G.dB[y]},Math.ceil(q),Math.ceil(q),N/8)}
   if(k<7){c.end();dev.queue.submit([e.finish()]);return}
@@ -399,7 +398,7 @@ let frame=0,pvp=new Float32Array(16),last={};
 // The shock that the ground sends back seems to come from a point as deep below it as the burst is above. How fast it throws the thin gas of the ball up, m/s:
 // speed of the air behind that shock x ln(density of the air / of the ball), less what the tail of the wave takes back, which is most of it. KICK is fitted to measured rise speeds.
 // A ball that sits on the ground has swallowed its own reflection, one far up is out of reach
-const KICK=.06;
+const KICK=.03;
 function kickOf(){const D=S.dets.filter(D=>D.type<2&&!D.X.vol&&!D.X.slow&&D.t<D.ts*1.5).pop();if(!D||D.h>3e4)return 0;const H=D.h,R=D.Rf,dp=tabAt(D.T,2*H+1,1);
   return KICK*340*(5*dp/7)/Math.sqrt(1+6*dp/7)*(D.chem?1.9:3.5)*R/(2*H+R)*sstep(.12,.55,H/R)}
 function writeU(dt,to=G.U){
@@ -433,7 +432,7 @@ function writeU(dt,to=G.U){
   {const k=bombKind(),B=bombBox(k),q=bombAt(k),D=S.dets[0],R_=D&&D.type<2?D.Rf*ballF(D):0,o=132+MAXD*DF+88,sp=D&&k===0?sstep(2e-5,8e-5,D.t)*sstep(6e-3,2.5e-3,D.t):0,g=sp?R_*2.2:0;
     u.set([k,k===20?['ice','stone','iron'].indexOf(S.asM):Math.abs(S.h),modelS(k),R_, g?Math.min(B.b[0],0):B.b[0],Math.max(B.b[1],g),Math.max(B.b[2],g),Math.max(B.b[3],g), ...q,D?1+(sp?.5+.5*sp:0):0],o)}
   {const o=132+MAXD*DF+100,A=axes(S.lat,S.lon),y=Math.max(c.p[1],1.5),q=c.q,L=late()&&lastRed,k=132+MAXD*DF+80,B=L?boxE([u[k],u[k+1],u[k+2]],[u[k+4],u[k+5],u[k+6]]):boxE([dom.x-dom.L/2,dom.y,dom.z-dom.L/2],[dom.x+dom.L/2,dom.y+dom.L,dom.z+dom.L/2]),w=worldFx();
-    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],hillA(), ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],window.__RO??kickOf(),window.__SG??.0289, LT.kh||0,3,LT.sp0,0, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur()],o);
+    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],hillA(), ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],window.__RO??kickOf(),window.__SG??.053, LT.kh||0,3,LT.sp0,0, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur()],o);
     // the rows above are the axes one by one, the shader wants them as columns
     for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*DF+51]=late()?0:Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}

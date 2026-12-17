@@ -642,12 +642,12 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
     st=max(h*.62,t*.0016);
     // where this gas was when the fluid was last solved
     vg=textureSampleLevel(vk,smpL,u0,0.).xyz;let pw=pl-vg*U.smp.w;if(late){vg=windP(p.y,U.lt2.zw);}let u=(pw-U.dom.xyz)/L;
-    var s=vis(textureSampleLevel(ts,smpL,u,0.));s.w*=lh;let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
+    var s=vis(textureSampleLevel(ts,smpL,u,0.),u.y);s.w*=lh;let hot=smoothstep(.7,2.4,s.w);let m=s.y+s.z;let bt=m+.55*hot;
     var l=bsp(u,U.sim.z*.5);
     let ed=smoothstep(.5,.43,length(u.xz-.5))*smoothstep(1.,.93,u.y)*smoothstep(-.001,.05,u.y+step(U.dom.y,1.));
     if(l.z*ed>select(.10,.003,late)){
      let n=nse(pw,u,1.);var dd=erB(l.z*ed,n.x,bt);if(late){dd=mix(dd,min(bt,1.7)*ed*(.30+1.4*smoothstep(.28,.72,n.x)),U.lt.w);} // an old cloud has no skin any more: it is as thick as there is stuff in it
-     if(dd>.0004){dn=dd;
+     dd*=min(thin(p.y)*4.,1.);if(dd>.0004){dn=dd;
       od1=l.x;sv=l.y;gw=textureSampleLevel(gl,smpL,u,0.).xyz*lh*lh;
       let q=pw+U.sunD.xyz*h*1.5;let uq=(q-U.dom.xyz)/L;let l2=textureSampleLevel(lt,smpL,uq,0.).z;
       let cre=smoothstep(.22,.60,n.x);sv*=.20+.80*cre;
@@ -658,9 +658,9 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
       var dc=mix(dustCol(),vec3f(.60,.52,.45),sat(own*1.3)*air);dc=mix(dc,Z.f.xyz,Z.f.w*mix(.45,1.,smoothstep(.2,1.5,p.y/max(Z.a.y,1.))));
       // no two handfuls are alike: streaks of darker soil and soot, drawn out by the flow because they are carried along with it
       let mot=smoothstep(.34,.66,n.z*.62+n.y*.38);let cr=1.-cre;
-      let sy=s.y+.012;var ka=sy*(1.-dc)/dc*(.70+1.55*mot+1.2*cr)+s.z*.010;
+      let sy=s.y+.012;var ka=sy*(1.-dc)/dc*(.70+1.55*mot+1.2*cr)+s.z*.010;let zm=s.z*mix(1.,.28,smoothstep(8e3,15e3,p.y));
       if(Z.f.w<.01){ka+=sy*vec3f(.05,.30,.95)*min(own,1.)*(.7+.6*n.y);} // 5000 tons of nitrogen oxides for every megaton, which take out blue
-      alb=1./(1.+ka/(m+.012));
+      alb=1./(1.+ka/(s.y+zm+.012)); // high up it is ice: the same water in fewer, larger grains covers less of the dirt
       let Te=s.w*(.40+1.02*smoothstep(.15,.78,n.x))*mix(.70,1.20,smoothstep(.36,.64,n.z));var ec=bb(Te);let hi=smoothstep(45e3,62e3,p.y);ec=mix(ec,vec3f(.35,1.1,.55),hi*.7);
       em=ec*min(emis(Te),6e3);
      }}}
