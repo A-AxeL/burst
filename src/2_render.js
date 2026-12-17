@@ -257,10 +257,10 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
   let sc=smoothstep(.56,.66,a3.x*.6+a2.y*.5)*lod(9.,px);alb=mix(alb,vec3f(.12,.115,.06),sc*.85*(.3+.7*veg));alb=mix(alb,vec3f(.33,.25,.2),sat(slope*3.));}
  else if(ty==1.){
   let r=length(p);let g=vec3f(.19,.175,.14);alb=mix(g,vec3f(.115,.135,.075),smoothstep(.45,.65,a1.x+a2.z*.2));
-  let b=(fract(p/110.+.5)-.5)*110.;let e=min(abs(b.x),abs(b.y));var rd=1.-smoothstep(9.,10.+px,e);let f=lod(60.,px);
+  var b=(fract(p/110.+.5)-.5)*110.;let ob=abs(riverD(p))<97.&&onBr(p);if(ob){b.x=50.+fract(p.x/7.)*7.;}let e=min(abs(b.x),abs(b.y));var rd=1.-smoothstep(9.,10.+px,e);let f=lod(60.,px);
   bu=select(builtAt(p),1.,r<4600.);if(r>9200.){bu=0.;}let urb=bu;let ce=floor(p/110.);let sbc=subC(ce);let lq=p-(ce+.5)*110.;let lan=select(1e5,laneD(p),r>5200.&&bu<.5);let rv=riverD(p);let bl=boulD(p);let pk=parkAt(p)*step(11.,e)*step(95.,abs(rv));
   // inside a park the block streets disappear
-  let pin=parkAt(p+sign(b)*-14.)*parkAt(p);if(pin>.5){rd=0.;}plan=max(max(parkAt(p)*pin,step(abs(rv),95.)),step(bl,17.));
+  let pin=parkAt(p+sign(b)*-14.)*parkAt(p);if(pin>.5){rd=0.;}plan=max(max(parkAt(p)*pin,select(step(abs(rv),95.),0.,ob)),step(bl,17.));
   let sub=max(sbc,smoothstep(1300.,3000.,r)*(1.-.75*step(.62,h12(floor(p/110.)+7.))));
   // farmland around the city: fields of different crops, tracks and hedges between them
   if(urb<1.){let wq=p+vec2f(a0.x-.5,a0.z-.5)*900.;let rg=floor(p/6400.+.3);let an=h12(rg+3.)*1.2;let fp=vec2f(wq.x*cos(an)+wq.y*sin(an),wq.y*cos(an)-wq.x*sin(an))/vec2f(820.,430.);var fc=floor(fp);var ff=fract(fp);
@@ -274,12 +274,20 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
   let lawn=mix(vec3f(.085,.105,.045),vec3f(.155,.140,.080),smoothstep(.4,.62,a2.x*.6+h12(floor(p/55.)+3.)*.4))*(.75+.5*a3.x)*mix(1.,.45+.75*nt1(p/1.9,.21,1.).x+.40*nt1(p/.47,.77,1.).z,lod(.12,px));let yard=mix(mix(vec3f(.125,.125,.125),vec3f(.21,.20,.185),step(.45,h12(ce+17.)))*(.8+.4*a3.x),lawn,sub);
   alb=mix(alb,mix(alb,vec3f(.100,.118,.058),.72),(1.-urb)*smoothstep(1.5e4,5e4,U.cam.y)); // from the edge of space single fields melt together
   alb=mix(alb,mix(yard,vec3f(.085,.085,.09),rd),urb*f);
-  // traffic and parked cars, as seen from further up (close by there are real ones)
-  {let k=smoothstep(.10,.22,-d.y)*sat(px*5.-.8)*lod(5.,px)*rd*urb*(1.-sat(pin))*step(U.sim.w,.5);if(k>0.){let va=abs(b.x)<abs(b.y);let al=select(p.x,p.y,va);let ac=select(b.y,b.x,va);let sa=abs(ac);let park=step(5.4,sa);let ln=floor(sa/3.4)+step(0.,ac)*7.+floor(select(p.y,p.x,va)/110.+.5)*13.;let cl=select(17.,6.4,park>.5);let mv2=select(U.sim.y*select(-9.,9.,ac>0.),0.,park>.5);let cc=floor((al+mv2)/cl);let h0=h12(vec2f(cc,ln));let u=vec2f((fract((al+mv2)/cl)-.5)*cl,sa-select(2.5,7.4,park>.5));
-   let m=sat((2.25-abs(u.x))/max(px,.1)+.5)*sat((.95-abs(u.y))/max(px,.1)+.5)*step(h0,select(.42,.66,park>.5));let hc=fract(h0*53.);let col=select(select(select(select(vec3f(.25,.02,.02),vec3f(.03,.06,.16),hc<.90),vec3f(.03,.03,.033),hc<.78),vec3f(.23,.235,.24),hc<.55),vec3f(.60,.60,.58),hc<.30);alb=mix(alb,col,m*k);}}alb=mix(alb,mix(vec3f(.150,.147,.140),vec3f(.088,.098,.060),sub)*(.75+.5*a1.x),urb*(1.-f)*.8);
+  // traffic and parked cars too far off to be modelled: the same cars in the same places as the real ones in 2b_near.js, which take over from here
+  {let va=abs(b.x)<abs(b.y);let al=select(p.x,p.y,va);let ac=select(b.y,b.x,va);let cA=select(U.cam.xz,U.cam.zx,va);let rn=floor(select(p.y,p.x,va)/110.+.5);
+   let real=U.obs2.x*step(abs(al-cA.x),428.)*step(abs(rn-floor(cA.y/110.+.5)),4.5);
+   var k=smoothstep(.05,.16,-d.y)*(1.-real)*lod(5.,px)*rd*urb*(1.-sat(pin))*step(17.,bl);
+   if(k>0.&&U.sim.w>.5){var m=0.;for(var j=0;j<i32(U.sim.w);j++){let s=shkAt(j,distance(i.p,U.det[j].p.xyz));m=max(m,s.y*step(s.x,U.det[j].p.w));}k*=1.-smoothstep(.10,.22,m);}
+   if(k>0.){let sa=abs(ac);let sd=select(-1.,1.,ac>0.);let park=sa>5.2;let fw=select(sd,-sd,va);let ax=select(1.,0.,va);var key=vec2f(rn*110.*.013+ax*3.+sd,floor(al/6.9));var da=(fract(al/6.9)-.5)*6.9;var on=0.;
+    if(park){on=step(.48,h12(key+1.))*step(15.,abs((fract(al/110.+.5)-.5)*110.))*step(97.,abs(rv));}
+    else{let T=U.fo.w/220.+rn*.5+ax*.5;let x=T-fw*al/220.;let m=floor(x);let u=(x-m)*220.;let c=clamp(floor((u-9.)/15.),0.,4.);key=vec2f(rn*7.+ax*3.+sd,m*5.+c);da=u-(9.+c*15.+5.*h12(key+6.));on=step(h12(key+1.),.62);}
+    let h0=h12(key*2.7+8.);let mk=sat((2.2-abs(da))/max(px,.1)+.5)*sat((.93-abs(sa-select(2.6,7.35,park)))/max(px,.1)+.5)*on;
+    let col=select(select(select(select(vec3f(.03,.07,.20),vec3f(.30,.02,.02),h0<.90),vec3f(.32,.33,.35),h0<.80),vec3f(.03),h0<.60),vec3f(.62),h0<.35);alb=mix(alb,mix(col,vec3f(.02,.025,.03),.55*step(abs(da+.2),1.0)*lod(1.5,px)),mk*k);}}
+  alb=mix(alb,mix(vec3f(.150,.147,.140),vec3f(.088,.098,.060),sub)*(.75+.5*a1.x),urb*(1.-f)*.8);
   // the tops of garden and street trees, then roofs too far off to be drawn one by one
   {let tc=vec2f(a2.x-.5,a3.x-.5)*6.+p;let c=floor(tc/12.5);let k=h12(c+3.);let u=fract(tc/12.5)-.5-vec2f(h12(c+8.)-.5,h12(c+12.)-.5)*.45;let rr=.24+.20*fract(k*13.);let l=length(u);let on=step(k,mix(.16,.58,sub))*step(11.,e)*(1.-sat(pin));
-   let tv=sat((rr-l)/max(px/12.5,.04)+.5)*on*lod(16.,px);let sd=dot(u,normalize(U.sunD.xz+1e-4))/rr;alb=mix(alb,vec3f(.050,.070,.028)*(.85+.55*sd)*(.6+.8*a3.x),tv*urb*smoothstep(.10,.35,px));}
+   let tv=sat((rr-l)/max(px/12.5,.04)+.5)*on*lod(16.,px);let sd=dot(u,normalize(U.sunD.xz+1e-4))/rr;alb=mix(alb,vec3f(.050,.070,.028)*(.85+.55*sd)*(.6+.8*a3.x),tv*urb*smoothstep(.10,.35,px)*smoothstep(.22,.5,-d.y)*smoothstep(500.,1100.,dist));}
   // gardens: a drive up to every house, hedges between the lots, beds along the fence
   if(sbc*urb>.5&&e>13.1){let lx=fract((lq.x+42.)/21.);let ay=abs(lq.y);let lf=lod(5.,px);let inx=step(abs(lq.x),42.);
    alb=mix(alb,vec3f(.27,.262,.25)*(.85+.3*a3.x),inx*step(.70,lx)*step(lx,.84)*step(27.,ay)*lf);alb=mix(alb,vec3f(.036,.055,.022),(smoothstep(.035+px/21.,.02,min(lx,1.-lx))*step(ay,39.)*inx+smoothstep(.9+px,.5,ay)*inx)*lf*.9);
@@ -289,7 +297,7 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
   // boulevard and ring road: dark lanes either side of a planted strip
   let bw=smoothstep(17.+px,15.5,bl)*urb;alb=mix(alb,mix(vec3f(.082,.082,.086),vec3f(.075,.100,.045),smoothstep(3.2+px*.5,2.4,bl)),bw);alb=mix(alb,vec3f(.42),bw*lod(1.2,px)*step(abs(bl-9.3),.12)*step(.4,fract((p.x+p.y)/9.)));
   // embankment
-  alb=mix(alb,vec3f(.23,.22,.20),urb*smoothstep(97.+px,92.,abs(rv))*step(84.,abs(rv)));
+  alb=mix(alb,vec3f(.23,.22,.20),select(urb,0.,ob)*smoothstep(97.+px,92.,abs(rv))*step(84.,abs(rv)));
   alb=mix(alb,vec3f(.5),urb*rd*(1.-plan)*lod(1.,px)*step(e,.14)*step(16.5,max(abs(b.x),abs(b.y)))*step(.5,fract((b.x+b.y)/7.)));
   alb*=.8+.4*a3.z;
   if(U.sunC0.w>.5&&U.sim.w<.5){let l=fract(p/55.+.25)-.5;let fl=lod(14.,px);let va=abs(b.x)<abs(b.y);let al=select(p.x,p.y,va);let ac=abs(select(b.y,b.x,va));let dl=(fract(al/27.5)-.5)*27.5;let pool=exp(-(dl*dl+(ac-9.2)*(ac-9.2))/34.);em=vec3f(1.,.60,.27)*urb*(mix(.030*rd*exp(-dot(l,l)*14.),.042*pool+.0012,fl)*f+.016*(1.-f))*(1.-step(.5,plan)*step(17.,bl));}
@@ -300,7 +308,7 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
   // from the edge of space a forest is nearly black-green
   alb=mix(alb,vec3f(.050,.064,.040)*(.75+.5*a0.x),.85*smoothstep(25.,220.,px));}
  let a4=nt1(vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/3.7,.83,lod(.9,px));let a5=nt1(p/.83,.47,lod(.16,px));
- if(ty==1.&&plan<.5&&bu>.5){let bb=(fract(p/110.+.5)-.5)*110.;let ee=min(abs(bb.x),abs(bb.y));let walk=smoothstep(9.95,10.05,ee)*smoothstep(13.05,12.95,ee);let f1=lod(2.,px);
+ if(ty==1.&&plan<.5&&bu>.5){var bb=(fract(p/110.+.5)-.5)*110.;if(abs(riverD(p))<97.&&onBr(p)){bb.x=50.;}let ee=min(abs(bb.x),abs(bb.y));let walk=smoothstep(9.95,10.05,ee)*smoothstep(13.05,12.95,ee);let f1=lod(2.,px);
   let jo=step(.97,max(fract(p.x/1.5),fract(p.y/1.5)));alb=mix(alb,vec3f(.30,.295,.28)*(1.-.35*jo*lod(.2,px)),walk*f1);alb*=1.-.6*f1*smoothstep(.12,.0,abs(ee-10.));
   let crk=smoothstep(.022,.0,abs(a4.z-.5))*lod(.3,px)*smoothstep(.52,.66,a2.z+.25*(a3.z-.5));alb*=1.-.32*crk*step(ee,10.);
   let am=max(abs(bb.x),abs(bb.y));let cr2=select(bb.x,bb.y,abs(bb.y)<abs(bb.x));let lnk=lod(1.5,px)*step(ee,9.);
@@ -328,16 +336,29 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
   let gr=max(smoothstep(.66,.74,g1.x)*(.35+.65*pat),smoothstep(.74,.80,g2.x)*pat);alb=mix(alb,mix(vec3f(.185,.172,.155),vec3f(.125,.085,.070),step(.60,g2.y))*(.6+.8*g1.y),gr*g*.7);alb*=1.-.22*sat((.42-g1.x)*4.)*g*lod(.05,px);
   alb*=1.-.22*g*smoothstep(.50,.74,vn2(p/9.)*.6+a3.x*.4);n=normalize(n+vec3f(g1.x-.5,0.,g1.z-.5)*.8*g*lod(.05,px)+vec3f(g2.x-.5,0.,g2.z-.5)*.5*g*lod(.18,px));}
  var c=vec3f(0);let sh=shadow(i.p);let up=vec3f(0,1,0);
- // the river, except where every third street bridges it
- let bq=abs((fract(p/330.+.5)-.5)*330.);let riv=ty==1.&&abs(riverD(p))<85.&&bq.y>10.&&boulD(p)>17.&&dot(p,p)<2.4e8&&(dot(p,p)<2.7e7||laneD(p)>6.);
- if((ty==2.&&terH(p)<0.)||riv){
+ // the river lies 5.5 m below the streets, between stone banks. The mesh is level, so follow the look on down to the water and see what it meets on the way
+ let riv=ty==1.&&dot(p,p)<2.4e8&&!landR(p);var wp=p;var ush=1.;var wall=false;
+ if(riv&&px<3.){let hz=max(length(d.xz),1e-4);let dir=d.xz/hz;let sl=max(-d.y,.004)/hz;let L=min(5.5/sl,170.);var t0=0.;var t1=-1.;
+  for(var k=0;k<12;k++){let t=L*f32(k+1)/12.;if(landR(p+dir*t)){t1=t;break;}t0=t;}
+  wp=p+dir*L;
+  if(t1>0.){for(var k=0;k<6;k++){let m=.5*(t0+t1);if(landR(p+dir*m)){t1=m;}else{t0=m;}}
+   let h=p+dir*t1;let y=t1*sl;let rh=riverD(h);let bank=abs(rh)>84.5;let al=select(h.x,dot(h,vec2f(.42,.907)),bank);let pier=abs(fract(al/27.5)-.5)<.045;
+   if(bank||y<1.5||pier){wall=true;n=select(vec3f(0.,0.,-sign(dir.y)),normalize(vec3f(-sign(rh)*.907,.06,sign(rh)*.42)),bank);
+    let cs=vec2f(al/1.5+.5*floor(y/.62),y/.62);let jn=max(step(.965,fract(cs.x)),step(.92,fract(cs.y)))*lod(.35,px);let blk=h12(floor(cs)+3.);
+    alb=mix(vec3f(.30,.295,.28),vec3f(.215,.20,.175)*(.72+.5*blk)*(1.-.5*jn),select(0.,1.,bank));alb*=.8+.4*vn2(vec2f(al*.35,y*1.3));
+    alb=mix(alb,vec3f(.040,.050,.026),smoothstep(4.1,5.0,y+.5*vn2(vec2f(al*.8,3.))));if(!bank){alb*=mix(.45,1.,step(y,1.5))*mix(1.,.7,step(1.25,y));}}
+   else{ush=.16;}}
+ }
+ if((ty==2.&&terH(p)<0.)||(riv&&!wall)){
   let t=U.sim.y;let dp=select(-terH(p),40.,riv);var g=vec2f(0);var amp=select(.10,.035,riv);var s=select(90.,34.,riv);
   let wd=normalize(U.env.zw+vec2f(.01));
-  for(var k=0;k<5;k++){let f=lod(s*.25,px);let q=p/s+wd*t*(.9/sqrt(s));let a=nt(q,.17*f32(k)).z;g+=vec2f(nt(q+vec2f(.01,0),.17*f32(k)).z-a,nt(q+vec2f(0,.01),.17*f32(k)).z-a)*amp*22.*f;s*=.37;amp*=.82;}
+  for(var k=0;k<5;k++){let f=lod(s*.25,px);let q=wp/s+wd*t*(.9/sqrt(s));let a=nt(q,.17*f32(k)).z;g+=vec2f(nt(q+vec2f(.01,0),.17*f32(k)).z-a,nt(q+vec2f(0,.01),.17*f32(k)).z-a)*amp*22.*f;s*=.37;amp*=.82;}
   n=normalize(vec3f(-g.x,1.,-g.y));let lost=sat(px/40.);let a=.0012+.012*lost+.002;
   if(dot(n,-d)<.02){n=normalize(n-d*(.02+dot(n,d)));}
   let F=.02+.98*pow(1.-sat(dot(n,-d)),5.)*(1.-.35*lost);let rf=reflect(d,n);
-  let refl=skyL(normalize(vec3f(rf.x,abs(rf.y)+.02+.1*lost,rf.z)));
+  var refl=skyL(normalize(vec3f(rf.x,abs(rf.y)+.02+.1*lost,rf.z)));
+  if(riv){let r0=riverD(wp);let rl=max(length(rf.xz),1e-4);let g=(riverD(wp+rf.xz/rl*4.)-r0)/4.;let hb=(select(-85.,85.,g>0.)-r0)/select(g,1e-3,abs(g)<1e-3);
+   refl=mix(refl,vec3f(.17,.16,.14)*(U.sunC0.xyz*.12*sh+U.amb.xyz*.7),smoothstep(7.5,4.5,hb*abs(rf.y)/rl)*.85)*mix(1.,ush,.8);}
   let sea=mix(vec3f(.03,.20,.21),vec3f(.004,.024,.045),smoothstep(1.,30.,dp))*(.8+.5*a0.z)*select(vec3f(1.),vec3f(7.5,1.9,.62),riv);
   let foam=select(1.,0.,riv)*smoothstep(3.5,0.,dp)*smoothstep(.35,.6,a3.x)*.7;
   // the shock coming up through the water whips the surface white in a sharp-edged disc
@@ -346,7 +367,8 @@ fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,
   let body=mix(sea,vec3f(.85),max(max(foam,sat(slick)),wet*.4*smoothstep(.2,.7,a1.x+a2.z*.3)));
   let E=U.sunC0.xyz*sat(U.sunD.y)*sh+U.amb.xyz*PI+fireAt(i.p,up,0.);
   c=body/PI*E*(1.-F)+refl*F*(1.-.8*sat(slick));
-  let hv=normalize(U.sunD.xyz-d);let al=a*3.+.004;let nh=sat(dot(n,hv));c+=U.sunC0.xyz*sh*F*min(al/(PI*pow(nh*nh*(al-1.)+1.,2.)),60.)*.25;
+  if(riv){c*=mix(1.,ush,.75);}
+  let hv=normalize(U.sunD.xyz-d);let al=a*3.+.004;let nh=sat(dot(n,hv));c+=U.sunC0.xyz*sh*ush*F*min(al/(PI*pow(nh*nh*(al-1.)+1.,2.)),60.)*.25;
   for(var k=0;k<=i32(U.sim.w);k++){var lp=U.fire.xyz;var I=U.fire.w;var col=vec3f(1.,.45,.14);var sz=U.sim2.y;
    if(k<i32(U.sim.w)){lp=vec3f(U.det[k].p.x,max(U.det[k].p.y,U.det[k].d.x*.5),U.det[k].p.z);I=U.det[k].b.x;col=FC;sz=U.det[k].d.x;}
    if(I>0.){let lv=lp-i.p;let l2=dot(lv,lv);let h2=normalize(lv/sqrt(l2)-d);let al2=al*2.+min(sz*sz/l2*.12,.2);let nh2=sat(dot(n,h2));c+=col*I/l2*F*min(al2/(PI*pow(nh2*nh2*(al2-1.)+1.,2.)),50.)*.25;}}
@@ -372,7 +394,7 @@ fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a)
  let cc=vec2f(c.x*sg,c.y);
  if(ax==0u){n=vec3f(sg,0,0);q=vec3f(sg,cc.y,-cc.x);}else if(ax==1u){n=vec3f(0,sg,0);q=vec3f(cc.x,sg,-cc.y);}else{n=vec3f(0,0,sg);q=vec3f(cc.x,cc.y,sg);}
  let tree=J.s.w<0.;let sz=J.s.xyz*.5;var lc=q*sz;
- var wb=0.;if(tree&&U.obs2.x>.5&&distance(J.p.xz,U.cam.xz)<select(640.,150.,U.env.x==1.)){var N:V;N.q=vec4f(0,0,-1,0);return N;}
+ var wb=0.;if(tree&&U.obs2.x>.5&&distance(J.p.xz,U.cam.xz)<select(640.,103.,U.env.x==1.)){var N:V;N.q=vec4f(0,0,-1,0);return N;}
  if(tree){let tp=select(1.,select(.03,1.,U.env.x==1.),q.y>0.);lc.x*=tp;lc.z*=tp;}if(tree&&n.y==0.){n=normalize(n+vec3f(0,.35,0));}
  let hs=J.p.w<0.;var he=vec2f(0.,2.); // a house: the ends run up to the ridge and are trimmed to the gable later, the top face becomes two slopes with eaves
  if(hs){let ax0=sz.x>=sz.z;let lh=max(sz.x,sz.z);let sh=min(sz.x,sz.z);let rise=.72*sh;let ev=sz.y-rise;
@@ -414,6 +436,7 @@ fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a)
   if(hole<dm*.47-.03*sat(px*2.)){discard;}}
  if(!ff){n=-n;}
  if(i.m.w>1.5&&U.env.x==1.){let H=i.z.z;var tk=false;
+  if(U.obs2.x>.5&&h12(floor(i.q.xy)+.5)>=smoothstep(104.,121.,distance(i.p.xz-i.l.xz,U.cam.xz))){discard;} // the detailed tree takes over here
   if(dm<.02){let ce=vec3f(i.p.x-i.l.x,H*.64,i.p.z-i.l.z);let ra=vec3f(i.z.y*.5,H*.36,i.z.y*.5);let o=(U.cam.xyz-ce)/ra;let e=d/ra;let A=dot(e,e);let bb=dot(o,e);let h1=bb*bb-A*(dot(o,o)-1.);
    let ol=U.cam.xz-ce.xz;let dn=normalize(d.xz+vec2f(1e-6));let ds=abs(ol.x*dn.y-ol.y*dn.x);
    if(h1>0.){let hp=o+e*((-bb-sqrt(h1))/A);let w=hp*ra;let lv=vn3(w*.75+i.m.x*9.)*.55+vn3(w*1.9+i.m.x)*.45;let rim=h1/A;if(lv<.52-rim*.9*(1.+px*.4)){if(ds>.022*H||i.p.y>H*.6){discard;}tk=true;}n=normalize(hp/ra+(vec3f(vn3(w*1.1),vn3(w*1.1+7.),vn3(w*1.1+13.))-.5)*1.5);}
@@ -823,7 +846,11 @@ fn film(c0:vec3f)->vec3f{
  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);c=max(mat3x3f(1.19688,-.0528968,-.0529716,-.0980209,1.1519,-.0980435,-.0990297,-.0989611,1.15107)*c,vec3f(0));
  let l=dot(c,vec3f(.2126,.7152,.0722));c=clamp(mix(vec3f(l),c,1.04),vec3f(0),vec3f(1));return select(1.055*pow(c,vec3f(1./2.4))-.055,c*12.92,c<=vec3f(.0031308));}
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{
- let uv=q.xy/U.res.xy;let z=1./U.res.xy;var c=textureSampleLevel(t,s,uv,0.).xyz;
+ let uv=q.xy/vec2f(max(U.rb1.w,1.),max(U.gz.w,1.));let z=1./U.res.xy;var c=textureSampleLevel(t,s,uv,0.).xyz;
+ if(U.rb1.w>U.res.x*1.01){ // the picture was drawn smaller than the screen: bring it up with a bicubic (Catmull-Rom) filter, which keeps edges crisp
+  let sp=uv*U.res.xy;let t1=floor(sp-.5)+.5;let f=sp-t1;let w0=f*(-.5+f*(1.-.5*f));let w1=1.+f*f*(-2.5+1.5*f);let w2=f*(.5+f*(2.-1.5*f));let w3=f*f*(-.5+.5*f);let w12=w1+w2;let a=(t1-1.)*z;let b=(t1+w2/w12)*z;let e2=(t1+2.)*z;
+  // weigh by brightness, or the sun and fires would ring
+  var q0=vec3f(0);var qs=0.;for(var j=0;j<3;j++){for(var k=0;k<3;k++){let ww=array<vec2f,3>(w0,w12,w3);let pp=array<vec2f,3>(a,b,e2);let w=ww[k].x*ww[j].y;let x=textureSampleLevel(t,s,vec2f(pp[k].x,pp[j].y),0.).xyz;let g=w/(1.+dot(x,vec3f(.3,.5,.2))*e[0]);q0+=x*g;qs+=g;}}c=max(q0/max(qs,1e-4),vec3f(0));}
  let cq=U.obs2.z;if(cq>.004){let w=.010*cq*vec2f(sin(U.cam.w*2.7),cos(U.cam.w*2.1)*.6);c=c*.4+.3*textureSampleLevel(t,s,clamp(uv+w,vec2f(0),vec2f(1)),0.).xyz+.3*textureSampleLevel(t,s,clamp(uv-w*.8,vec2f(0),vec2f(1)),0.).xyz;}
  let b=textureSampleLevel(bl,s,uv,0.).xyz;
  var bx=vec3f(0);for(var k=0;k<4;k++){let o=vec2f(f32(k&1),f32(k>>1))*2.-1.;bx+=textureSampleLevel(t,s,uv+o*z*1.2,0.).xyz*.25;}c=max(c+clamp((c-bx)*.55,-c*.35,c*.35),vec3f(0));

@@ -70,8 +70,12 @@ fn subC(c:vec2f)->f32{let q=(c+.5)*110.;return step(2300.,length(q))*step(850.,d
 // 1 on a built block or on the street along one
 fn builtAt(p:vec2f)->f32{let c=floor(p/110.);let b=(fract(p/110.+.5)-.5)*110.;let n=vec2f(select(1.,-1.,b.x>0.),select(1.,-1.,b.y>0.));let k=step(abs(b),vec2f(13.5));
  var m=builtC(c);if(m<.5&&k.x>.5){m=builtC(c+vec2f(n.x,0.));}if(m<.5&&k.y>.5){m=builtC(c+vec2f(0.,n.y));}if(m<.5&&k.x*k.y>.5){m=builtC(c+n);}return m;}
+// the deck of a street bridge: every third street that runs along x carries on over the river
+fn onBr(p:vec2f)->bool{return abs((fract(p.y/330.+.5)-.5)*330.)<=13.&&builtAt(p)>.5;}
 // metres to the nearest of the six roads that leave town
 fn laneD(p:vec2f)->f32{let r=length(p);let a=atan2(p.y,p.x);var m=1e5;for(var k=0;k<6;k++){let d=a-(f32(k)*1.0471976+.35+.16*sin(r/2300.+f32(k)*2.));m=min(m,abs(d-6.2831853*round(d/6.2831853))*r);}return m;}
+// anything but open water: the banks, and whatever bridges the river
+fn landR(p:vec2f)->bool{return abs(riverD(p))>85.||onBr(p)||boulD(p)<17.||(dot(p,p)>2.7e7&&laneD(p)<6.);}
 // fires take hold in clusters and leave gaps between them
 fn roomF(id:vec2f,sd:f32,share:f32)->f32{let r=vn2(id*.33+sd)*.62+.38*h12(id+sd*.37);return smoothstep(share+.05,share-.05,r)*smoothstep(share-.62,share-.46,r);}
 fn burnF(p:vec2f)->f32{return smoothstep(.43,.66,vn2(p/340.+3.)*.62+vn2(p/115.+9.)*.38);}

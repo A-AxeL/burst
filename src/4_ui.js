@@ -110,7 +110,7 @@ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.datase
   if(k==='des'){refit(()=>setDesign(v));S.m=null;sync();return}
   if(/^(he|fa|ga|st|as|vo)[TCSM]$/.test(k)){S.m=null;refit(()=>{S.eff=0;S[k]=v});sync();return}
   if(k==='cam'){setCam(v);sync();return}
-  S[k]=v;if(k==='q'){save();reset();dyn=1}if(k==='env'){if(!S.placed)[S.lat,S.lon]=HOME[v];S.placed=S.placed&&true;reset();last.sun=null}if(b.dataset.v==='true')b.setAttribute('aria-pressed',S[k]);sync()});
+  S[k]=v;if(k==='q'){save();reset();dyn=dynV=1}if(k==='env'){if(!S.placed)[S.lat,S.lon]=HOME[v];S.placed=S.placed&&true;reset();last.sun=null}if(b.dataset.v==='true')b.setAttribute('aria-pressed',S[k]);sync()});
 // burst heights as people think of them. Airburst is the height that spreads 5 psi furthest
 const effW=()=>S.W*(S.fx?.blast??1);
 const n2=x=>+x.toPrecision(2),HOB={sub:()=>clamp(n2((S.env===2?-10:-40)*Math.cbrt(S.W)),S.env===2?-5e3:-2e4,-1),surf:()=>2,air:()=>Math.min(n2(bestHob(5).h*Math.cbrt(effW())),4e4),psi:()=>Math.min(n2(bestHob(+S.psi).h*Math.cbrt(effW())),4e4),high:()=>6e4};
@@ -180,7 +180,7 @@ $('#w-q').addEventListener('change',e=>{goTo(e.target.value);e.target.value='';e
 $('#w-g').onclick=()=>{setCam('planet');show(null);sync()};
 function pin(){const e=$('#pin'),on=last.c&&!S.bomb&&last.c.p[1]>4e5&&!S.dets.length,q=on&&pinAt();e.hidden=!q;if(q)e.style.transform=`translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`}
 const val=(id,v,why)=>{const e=$(id),k=v+'|'+(why||'');if(e.dataset.v===k)return;e.dataset.v=k;e.textContent=v;if(why){const s=document.createElement('small');s.textContent=why;e.append(s)}};
-function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#hud').hidden=!has||S.bomb;$('#h-f').textContent=Math.round(1000/ema)+' fps at '+R.w+' × '+R.h;
+function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#rs-n').textContent='Drawing '+R.w+' × '+R.h+(dyn<1?', made smaller to keep up.':dynV<1?'. Clouds are drawn softer to keep up.':'.');$('#hud').hidden=!has||S.bomb;$('#h-f').textContent=Math.round(1000/ema)+' fps at '+R.w+' × '+R.h;
   $('#h-t').textContent=fClk(t);if(S.speed==='auto'){const v=has?Math.max(rate,S.bomb?1e-9:.01):1;out('spd',fS(v));if(grip!==$('#spd'))$('#spd').value=Math.log10(v)}else{const w=+S.speed;out('spd',has&&rate<w*.8&&!S.paused?fS(Math.max(rate,.01))+' of '+fS(w):fS(w))}
   const s=has&&dirty()&&eT()>60&&FO.n>0||FO.ep.length>1;$('#f-d').hidden=!s;$('#rail [data-s=fo]').classList.toggle('on',s&&open!=='fo');$('#f-n').textContent=s?'Click the map to stand there.':has&&!dirty()||!has&&S.fx?.mk?.clean?'This kind leaves nothing radioactive.':has?'The first grains land about two minutes after the burst.':'Detonate something first. Bursts at the surface make the most fallout.';
   if(!has)return;

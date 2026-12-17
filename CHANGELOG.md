@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0 - 2026-12-16
+- Fixed: the picture was blurry even on Ultra. When the graphics card fell behind for a moment, the whole picture was drawn at down to half size, without a word, and often stayed that way. Ultra now always draws at full size. If it cannot keep up, only the clouds are drawn softer. High can go down to 85%, and comes back sooner.
+- Settings shows the size that is really being drawn. A smaller picture is brought up to the screen with a sharper filter.
+- Fixed: city trees vanished when you came within 150 m. They now have a trunk, boughs and single leaves there. They sway, scorch, lose their leaves and fall in the blast.
+- Fixed: cars parked on open water, and flat painted cars lying on the road among the real ones. The painted ones now start only where the real ones end, in the same places and colours.
+- Traffic drives. It keeps right, crosses junctions without collisions, and brakes at the flash.
+- The river lies below the streets between stone banks, and its bridges have piers, railings, pavements and lamps.
+
 ## 0.16.0 - 2026-12-16
 - Stems. A bomb on the ground leaves a crater of crushed rock, at sea the crushed reef it stood on, and the draught under the ball now carries that up. Ivy Mike, Castle Bravo and RDS-1 have full stems with a wide foot.
 - Clouds over the desert climb higher, nearer to what was measured in Nevada: the lowest five kilometres of desert air are well stirred and hold a cloud back less.
