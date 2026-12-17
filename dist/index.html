@@ -271,16 +271,16 @@ fn windP(y:f32,w:vec2f)->vec3f{let s=pow(clamp(max(y,0.)/1500.,0.02,6.),.35);let
 fn lateP(p:vec3f)->vec3f{if(U.lt.x<.5){return p;}let c=U.dom.xz+.5*U.dom.w*U.sim.z;let q=(p.xz-c-windP(p.y,U.lt2.xy).xz)/U.lt.y+c;return vec3f(q.x,p.y,q.y);}
 /* the air itself. Temperature falls 6.5 degrees a kilometre up to the tropopause (U.m1.x, high over the tropics and low near the poles) and hardly changes above.
    Water is counted in grams per kilogram of air */
-// how fast the air cools with height: 6.5 degrees a kilometre on average, more over a dry desert, where clouds climb further for it
-fn lapse()->f32{return select(6.5e-3,8.2e-3,U.env.x==0.);}
-fn airT(y:f32)->f32{let t=U.m1.x;return max(U.sim2.x-lapse()*min(y,t),196.)+1.1e-3*clamp(y-max(t,2e4),0.,27e3);}
+// how fast the air cools with height: 6.5 degrees a kilometre on average. Over a hot dry desert the lowest five kilometres are stirred by the ground and cool by 8.4, so clouds climb further through them
+fn dry(y:f32)->f32{return select(0.,1.9e-3,U.env.x==0.)*smoothstep(6000.,4800.,y);}
+fn airT(y:f32)->f32{let t=U.m1.x;return max(U.sim2.x-6.5e-3*min(y,t)-select(0.,1.9e-3,U.env.x==0.)*(min(y,5400.)-2700.),196.)+1.1e-3*clamp(y-max(t,2e4),0.,27e3);}
 fn airP(y:f32)->f32{return 1013.*exp(-y/7600.);}
 // how much vapour air can hold at this temperature (Bolton 1980)
 fn qsat(T:f32,p:f32)->f32{let e=6.112*exp(17.67*(T-273.15)/(T-29.65));return 622.*e/max(p-e,p*.05);}
 fn rhA(y:f32)->f32{let t=U.m1.x;return U.env.y*mix(1.,.45,sat(y/t))*mix(1.,.04,smoothstep(t-1200.,t+1500.,y));}
 fn qair(y:f32)->f32{return rhA(y)*qsat(airT(y),airP(y));}
 // how steeply it resists being lifted: share of its buoyancy a parcel loses per metre
-fn N2g(y:f32)->f32{return mix(9.76e-3-lapse(),9.76e-3,smoothstep(U.m1.x-1200.,U.m1.x+1500.,y))/airT(y);}
+fn N2g(y:f32)->f32{return mix(3.26e-3-dry(y),9.76e-3,smoothstep(U.m1.x-1200.,U.m1.x+1500.,y))/airT(y);}
 // vapour q and droplets c in air of temperature T (buoyancy b) at height y settle into balance. Condensing gives off heat, evaporating takes it back
 fn wet(b:f32,q:f32,c:f32,y:f32)->vec3f{let T0=airT(y);let T=T0/(1.-min(b,.6));let qs=qsat(min(T,372.),airP(y));
  let x=clamp((q-qs)/(1.+13.48e3*qs/(T*T)),-c,q);return vec3f(b+(1.-b)*2.49*x/T0,q-x,c+x);}
@@ -458,7 +458,7 @@ W_SIM.div=W_LD+/*wgsl*/`
  let i=vec3i(id);if(any(id>=vec3u(u32(U.sim.z)))){return;}
  let c=ld(tv,i);var yb=ld(tv,i-vec3i(0,1,0)).y;if(i.y==0&&U.dom.y<1.){yb=-c.y;}
  var d=.5*(ld(tv,i+vec3i(1,0,0)).x-ld(tv,i-vec3i(1,0,0)).x+ld(tv,i+vec3i(0,1,0)).y-yb+ld(tv,i+vec3i(0,0,1)).z-ld(tv,i-vec3i(0,0,1)).z);
- let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;d-=h*c.y/8500./(1.+(c.y*c.y/1.15e5)*(c.y*c.y/1.15e5))*smoothstep(80e3,35e3,py); // rising gas swells as the air round it thins out, but word of that travels at the speed of sound (330 m/s), and gas faster than that is simply thrown
+ let h=U.dom.w;let py=U.dom.y+(f32(id.y)+.5)*h;let wl=clamp(3.6e6/max(U.det[0].a.y,1.),330.,3000.);let mq=c.y*c.y/(wl*wl);d-=h*c.y/8500./(1.+mq)*smoothstep(80e3,35e3,py); // rising gas swells as the air round it thins out. It keeps up as long as sound, some 420 m/s once it has mixed a little, crosses the ball sooner than the ball climbs through a layer of the air. Faster than that it is simply thrown
  let p=U.dom.xyz+(vec3f(id)+.5)*h;
 
  if(id.y==0u&&U.dom.y<1.){for(var k=0;k<i32(U.sim.w);k++){if(U.det[k].b.y>1.5){d-=nozzle(p,k)*max(U.det[k].d.z-9.8*U.det[k].p.w,0.);}}}
