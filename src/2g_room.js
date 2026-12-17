@@ -94,9 +94,9 @@ const R_RSH=/*wgsl*/`
 fn smx(k:i32,p:vec3f)->vec3f{var c:vec4f;if(k==0){c=R.s0*vec4f(p,1.);}else if(k==1){c=R.s1*vec4f(p,1.);}else{c=R.s2*vec4f(p,1.);}return vec3f(c.x*.5+.5,.5-c.y*.5,c.z);}
 fn vog(i:i32,n:i32,a:f32)->vec2f{let r=sqrt((f32(i)+.5)/f32(n));let t=f32(i)*2.3999632+a;return vec2f(cos(t),sin(t))*r;}
 // how much of a light of half width tn (a tangent) is in sight. Edges start sharp at whatever throws the shadow and widen with distance
-fn soft(k:i32,p:vec3f,n:vec3f,l:vec3f,tn:f32,a:f32)->f32{let sc=R.lo.w;let c=smx(k,p+n*.006+l*.004);if(any(c.xy<vec2f(0.))||any(c.xy>vec2f(1.))){return 1.;}let dz=.0008;
+fn soft(k:i32,p:vec3f,n:vec3f,l:vec3f,tn:f32,a:f32)->f32{let sc=R.lo.w;let tx=sc/2048.;let gz=1.-sat(abs(dot(n,l)));let c=smx(k,p+n*max(.006,tx*(1.5+3.*gz))+l*max(.004,tx*1.5));if(any(c.xy<vec2f(0.))||any(c.xy>vec2f(1.))){return 1.;}let dz=.0008;
  let rs=clamp(tn*R.hi.w*.42,.012,.42)/sc;var zb=0.;var nb=0.;for(var i=0;i<10;i++){let u=c.xy+vog(i,10,a)*rs;let z=textureLoad(sT,vec2i(clamp(u,vec2f(0),vec2f(.9999))*2048.),k,0);if(z<c.z-dz){zb+=z;nb+=1.;}}
- if(nb<.5){return 1.;}if(nb>9.5&&tn>.02){return 0.;}let w=clamp((c.z-zb/nb)*R.hi.w*tn,.0022,.40)/sc;let m=select(16,36,w*sc>.05);var s=0.;for(var i=0;i<m;i++){s+=textureSampleCompareLevel(sT,sS,c.xy+vog(i,m,a)*w,k,c.z-dz);}return s/f32(m);}
+ if(nb<.5){return 1.;}if(nb>9.5&&tn>.02&&gz<.85){return 0.;}let w=clamp((c.z-zb/nb)*R.hi.w*tn,.0022,.40)/sc;let m=select(16,36,w*sc>.05);var s=0.;for(var i=0;i<m;i++){s+=textureSampleCompareLevel(sT,sS,c.xy+vog(i,m,a)*w,k,c.z-dz);}return s/f32(m);}
 fn one(k:i32,p:vec3f)->f32{let c=smx(k,p);if(any(c.xy<vec2f(0.))||any(c.xy>vec2f(1.))){return 1.;}return textureSampleCompareLevel(sT,sS,c.xy,k,c.z-.001);}
 `;
 // everything solid in the room
@@ -156,7 +156,7 @@ fn crk(p:vec2f,am:f32,f:f32)->f32{if(am<=0.){return 0.;}var m=0.;for(var i=0;i<2
  if(k==10){em=M.c.xyz*R.fy.x*M.d.z*max(1.-R.fl[0].w*step(.5,fract(R.fy.w*11.)),0.);A.a=vec3f(.7);}
  var ro=clamp(M.c.w+A.r,.06,1.);let a0=fract(52.9829189*fract(dot(i.q.xy+fract(U.pcam.w*.125)*44.7,vec2f(.06711056,.00583715))))*6.2832;
  // what the flash burned: only where it could shine, so whatever stood in the way leaves its shape behind
- var sc=0.;let rest=i.m.w<.5||i.m.w>=0.;if(R.fy.y>.5&&R.fx.y>2.&&M.d.w>0.){let pr=i.l;let nl=dot(normalize(i.n),R.bu.xyz);let q=R.fx.y*R.buC.w*(one(2,i.p+n*.01)+one(2,i.p+n*.01+vec3f(.011,.007,0.))+one(2,i.p+n*.01-vec3f(.009,.010,0.)))/3.*sat(select(dot(n,R.bu.xyz),abs(dot(n,R.bu.xyz)),thinS)-.03)+i.m.y;
+ var sc=0.;let rest=i.m.w<.5||i.m.w>=0.;if(R.fy.y>.5&&R.fx.y>2.&&M.d.w>0.){let pr=i.l;let nl=dot(normalize(i.n),R.bu.xyz);let ob=n*max(.012,R.lo.w/2048.*4.)+R.bu.xyz*R.lo.w/2048.*2.;let q=R.fx.y*R.buC.w*(one(2,i.p+ob)+one(2,i.p+ob+vec3f(.011,.007,0.))+one(2,i.p+ob-vec3f(.009,.010,0.)))/3.*sat(select(dot(n,R.bu.xyz),abs(dot(n,R.bu.xyz)),thinS)-.03)+i.m.y;
   let e=q*M.d.w*(.8+.4*vn3(pr*31.));sc=smoothstep(3.5,16.,e);A.a=mix(A.a,A.a*vec3f(.62,.44,.28),smoothstep(2.,6.,e));A.a=mix(A.a,vec3f(.016,.014,.013),sc);ro=mix(ro,.9,sc);
   em+=vec3f(1.,.22,.03)*smoothstep(.80,.95,vn3(pr*38.+vec3f(0.,R.fy.w*.2,0.)))*smoothstep(9.,15.,e)*1.6*R.fl[0].z*(.6+.4*sin(R.fy.w*5.+pr.x*90.));}
  if((R.fx.w>0.||i.m.z>0.)&&(k==4||k==12||k==0||k==5||k==18)){let am=max(R.fx.w,i.m.z);let c=crk(i.u,am,f);A.a*=1.-.86*c;}
@@ -233,11 +233,43 @@ fn r3(v:vec3f,a:vec3f)->vec3f{let t=length(a);if(t<1e-5){return v;}let k=a/t;ret
 // the air in the room: shafts of light through the dust
 W_I.air=W_R.fs+R_SKY+R_RU+R_GI+R_RSH+/*wgsl*/`
 @group(0) @binding(9) var dep:texture_depth_multisampled_2d;
-@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let nd=vec2f(q.x/U.res.x*2.-1.,1.-q.y/U.res.y*2.);let rd=toR(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y);let rl=length(rd);let d=rd/rl;let z=textureLoad(dep,vec2i(q.xy),0);let sd=select(99.,R.ro.w/max(z,1e-9)*rl,z>1e-9);
+@fragment fn fs(@builtin(position) q0:vec4f)->@location(0) vec4f{let q=vec4f(min(q0.xy*2.,U.res.xy-.5),0.,0.);let nd=vec2f(q.x/U.res.x*2.-1.,1.-q.y/U.res.y*2.);let rd=toR(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y);let rl=length(rd);let d=rd/rl;let z=textureLoad(dep,vec2i(q.xy),0);let sd=select(99.,R.ro.w/max(z,1e-9)*rl,z>1e-9);
  let iv=1./(d+vec3f(1e-6));let a=(R.lo.xyz-.15-R.ro.xyz)*iv;let b=(R.hi.xyz+.15-R.ro.xyz)*iv;let t1=min(mn3(max(a,b)),sd);let t0=max(mx3(min(a,b)),0.);if(t1<=t0){discard;}
- let ig=fract(52.9829189*fract(dot(q.xy+fract(U.pcam.w*.125)*44.7,vec2f(.06711056,.00583715))));let n=18;let st=(t1-t0)/f32(n);var L=vec3f(0);var T=1.;let D=R.fx.x;let ms=dot(d,R.sun.xyz);let mb=dot(d,R.bu.xyz);let ps=.05+.30*pow(sat(ms*.5+.5),6.);let pb=.030+.17*pow(sat(mb*.5+.5),6.);
+ let ig=fract(52.9829189*fract(dot(floor(q0.xy)+fract(U.pcam.w*.125)*44.7,vec2f(.06711056,.00583715))));let n=22;let st=(t1-t0)/f32(n);var L=vec3f(0);var T=1.;let D=R.fx.x;let ms=dot(d,R.sun.xyz);let mb=dot(d,R.bu.xyz);let ps=.05+.30*pow(sat(ms*.5+.5),6.);let pb=.030+.17*pow(sat(mb*.5+.5),6.);
  for(var i=0;i<n;i++){let p=R.ro.xyz+d*(t0+(f32(i)+ig)*st);let w=vn3(p*2.1+vec3f(R.fy.w*.13,-R.fy.w*.05,R.fy.w*.08))*.6+vn3(p*5.3-vec3f(0.,R.fy.w*.11,0.))*.4;let s=D*(.35+1.3*w)*(1.+.8*sat(D-.25)*smoothstep(1.2,-.2,p.y));let tr=exp(-s*st);
   var E=R.sunC.xyz*one(0,p)*ps+R.buC.xyz*one(1,p)*pb+(giS(gA,p,vec3f(0,1,0))+giS(gA,p,vec3f(0,-1,0))+R.buC.xyz*(giS(gB,p,vec3f(0,1,0))+giS(gB,p,vec3f(0,-1,0))))*.07;
   for(var j=0;j<4;j++){let l=R.lp[j];if(l.w>0.){let q=l.xyz-p;E+=R.lc[j].xyz/(dot(q,q)+.06)*.08;}}
   L+=T*(1.-tr)*E*vec3f(.97,.92,.85);T*=tr;}
  return vec4f(min(L,vec3f(3e4)),1.-T);}`;
+// the shafts are worked out at half size; this smooths them back up without bleeding over edges
+W_I.airU=W_R.fs+/*wgsl*/`
+@group(0) @binding(0) var dep:texture_depth_multisampled_2d;
+@group(0) @binding(1) var air:texture_2d<f32>;
+@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let sz=vec2i(textureDimensions(air));let ds=vec2i(textureDimensions(dep));let z=textureLoad(dep,vec2i(q.xy),0);let h=q.xy*.5-.5;let b=vec2i(floor(h+.5));var s=vec4f(0);var w=1e-5;
+ for(var j=-2;j<3;j++){for(var i=-2;i<3;i++){let c=clamp(b+vec2i(i,j),vec2i(0),sz-1);let d=textureLoad(dep,min(c*2+1,ds-1),0);let e=abs(d-z)/max(max(d,z),1e-7);let v=vec2f(c)-h;let k=exp(-dot(v,v)*.28)*(1./(1.+e*e*900.)+1e-4);s+=textureLoad(air,c,0)*k;w+=k;}}
+ return s/w;}`;
+// the wide soft shadows are sampled sparsely, differently every frame; this averages them over time, following the camera
+W_I.rta=W_R.fs+R_SKY+R_RU+/*wgsl*/`
+struct Pv{vp:mat4x4f,ro:vec4f};
+@group(0) @binding(4) var<uniform> Q:Pv;
+@group(0) @binding(9) var dep:texture_depth_multisampled_2d;
+@group(0) @binding(5) var cur:texture_2d<f32>;
+@group(0) @binding(6) var old:texture_2d<f32>;
+@group(0) @binding(11) var sL:sampler;
+@group(0) @binding(12) var<storage,read> EX:array<f32>;
+fn cmp(c:vec3f)->vec3f{return c/(1.+max(c.x,max(c.y,c.z))*EX[0]);}
+fn unc(c:vec3f)->vec3f{return c/max(1.-max(c.x,max(c.y,c.z))*EX[0],1e-3);}
+@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let px=vec2i(q.xy);let z=textureLoad(dep,px,0);if(z<1e-9){return vec4f(0);}
+ let nd=vec2f(q.x/U.res.x*2.-1.,1.-q.y/U.res.y*2.);let p=R.ro.xyz+toR(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y)*R.ro.w/z;
+ if(any(p<R.lo.xyz-.3)||any(p>R.hi.xyz+.3)){return vec4f(0);}
+ let sz=vec2i(U.res.xy);var m=vec3f(0);var s=vec3f(0);var c=vec3f(0);
+ for(var j=-1;j<2;j++){for(var i=-1;i<2;i++){let v=cmp(textureLoad(cur,clamp(px+vec2i(i,j),vec2i(0),sz-1),0).xyz);m+=v;s+=v*v;if(i==0&&j==0){c=v;}}}
+ m/=9.;s=sqrt(max(s/9.-m*m,vec3f(0)));
+ let h=Q.vp*vec4f(p-Q.ro.xyz,1.);let uv=vec2f(h.x/h.w*.5+.5,.5-h.y/h.w*.5);if(h.w<=0.||any(uv<vec2f(0.))||any(uv>vec2f(1.))){return vec4f(unc(c),1.);}
+ let o=textureSampleLevel(old,sL,uv,0.);if(o.w<.5){return vec4f(unc(c),1.);}
+ let mv=length(uv*U.res.xy-q.xy);let w=s*1.6+m*.015;let g=clamp(cmp(o.xyz/o.w),m-w,m+w);
+ return vec4f(unc(mix(g,c,mix(.10,.34,sat(mv*.6)))),1.);}`;
+W_I.rtb=W_R.fs+/*wgsl*/`
+@group(0) @binding(0) var a:texture_2d<f32>;
+@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let c=textureLoad(a,vec2i(q.xy),0);if(c.w<.5){discard;}return c;}`;
+

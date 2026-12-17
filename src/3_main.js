@@ -167,7 +167,7 @@ function resize(){
   const vw=Math.ceil(w*q),vh=Math.ceil(h*q);if(R.w===w&&R.h===h&&R.vw===vw)return;
   rt.forEach(t=>t.destroy());rt=[];cacheBG.clear();R={w,h,vw,vh};
   const T=(w,h,format,u,sampleCount=1)=>{const t=dev.createTexture({size:[w,h],format,usage:u,sampleCount});rt.push(t);return t.createView()},H='rgba16float',RA=GPUTextureUsage.RENDER_ATTACHMENT,TB=GPUTextureUsage.TEXTURE_BINDING,SB=GPUTextureUsage.STORAGE_BINDING;
-  R.ms=T(w,h,H,RA|TB,4);R.dep=T(w,h,'depth32float',RA|TB,4);R.sc=T(w,h,H,RA|TB);R.hdr=T(w,h,H,RA|TB);
+  R.ms=T(w,h,H,RA|TB,4);R.dep=T(w,h,'depth32float',RA|TB,4);R.sc=T(w,h,H,RA|TB);R.hdr=T(w,h,H,RA|TB);R.air=T(Math.ceil(w/2),Math.ceil(h/2),H,RA|TB);R.ta=[T(w,h,H,RA|TB),T(w,h,H,RA|TB)];R.tk=0;
   R.vo=T(vw,vh,H,TB|SB);R.vd=T(vw,vh,H,TB|SB);R.hi=[T(vw,vh,H,TB|SB),T(vw,vh,H,TB|SB)];
   R.bl=[];for(let i=0,a=w,b=h;i<6;i++){a=Math.max(1,a>>1);b=Math.max(1,b>>1);R.bl.push(T(a,b,H,RA|TB))}
   frame=0;}
