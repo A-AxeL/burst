@@ -73,6 +73,7 @@ fn builtAt(p:vec2f)->f32{let c=floor(p/110.);let b=(fract(p/110.+.5)-.5)*110.;le
 // metres to the nearest of the six roads that leave town
 fn laneD(p:vec2f)->f32{let r=length(p);let a=atan2(p.y,p.x);var m=1e5;for(var k=0;k<6;k++){let d=a-(f32(k)*1.0471976+.35+.16*sin(r/2300.+f32(k)*2.));m=min(m,abs(d-6.2831853*round(d/6.2831853))*r);}return m;}
 // fires take hold in clusters and leave gaps between them
+fn roomF(id:vec2f,sd:f32,share:f32)->f32{let r=vn2(id*.33+sd)*.62+.38*h12(id+sd*.37);return smoothstep(share+.05,share-.05,r)*smoothstep(share-.62,share-.46,r);}
 fn burnF(p:vec2f)->f32{return smoothstep(.43,.66,vn2(p/340.+3.)*.62+vn2(p/115.+9.)*.38);}
 fn emis(T:f32)->f32{return 2.2*pow(max(T,0.)/2.,5.)*smoothstep(.65,1.1,T);}
 fn bb(T:f32)->vec3f{

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0 - 2026-12-16
+- Stems. A bomb on the ground leaves a crater of crushed rock, at sea the crushed reef it stood on, and the draught under the ball now carries that up. Ivy Mike, Castle Bravo and RDS-1 have full stems with a wide foot.
+- Clouds over the desert climb about a fifth to a quarter higher, close to what was measured in Nevada, because dry desert air cools faster with height and holds a cloud back less.
+- Fire in buildings is inside them. It breaks out of one window after another, licks up the wall, leaves soot above, and burnt-out rooms go dark.
+- Blast damage takes out whole bays between floors instead of round holes.
+- A building stands or falls as one. Before, the top of a tower or a box on its roof could stay hanging in the air.
+- Deeper light and shade in the dust over a city when you are down in it.
+
 ## 0.15.0 - 2026-12-16
 - Calmer clouds, with nothing steering them. Measured against the orderly roll of the cloud, the random churn a minute in is down by about a third to a half.
 - Where the churn came from: the fireball started out too rough, and for big bombs far too rough, because that roughness grew with the size of the bomb (60 m/s of noise in Ivy Mike). Real fireballs are nearly smooth.

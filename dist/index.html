@@ -159,7 +159,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
 <dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 to 6</dt><dd>Orbit, ground, fly, bomb, planet, ISS</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
-<p class="note">Burst v0.15.0, <span id="h-f"></span></p></section>
+<p class="note">Burst v0.16.0, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
 <dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-m0">Ground shake</dt><dd id="h-m"></dd><dt id="h-k0">Lost to space</dt><dd id="h-k"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
@@ -250,6 +250,7 @@ fn builtAt(p:vec2f)->f32{let c=floor(p/110.);let b=(fract(p/110.+.5)-.5)*110.;le
 // metres to the nearest of the six roads that leave town
 fn laneD(p:vec2f)->f32{let r=length(p);let a=atan2(p.y,p.x);var m=1e5;for(var k=0;k<6;k++){let d=a-(f32(k)*1.0471976+.35+.16*sin(r/2300.+f32(k)*2.));m=min(m,abs(d-6.2831853*round(d/6.2831853))*r);}return m;}
 // fires take hold in clusters and leave gaps between them
+fn roomF(id:vec2f,sd:f32,share:f32)->f32{let r=vn2(id*.33+sd)*.62+.38*h12(id+sd*.37);return smoothstep(share+.05,share-.05,r)*smoothstep(share-.62,share-.46,r);}
 fn burnF(p:vec2f)->f32{return smoothstep(.43,.66,vn2(p/340.+3.)*.62+vn2(p/115.+9.)*.38);}
 fn emis(T:f32)->f32{return 2.2*pow(max(T,0.)/2.,5.)*smoothstep(.65,1.1,T);}
 fn bb(T:f32)->vec3f{
@@ -1014,7 +1015,8 @@ fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a)
  let ct=vec3f(J.p.x,J.p.y+sz.y,J.p.z);let sd=J.p.w;let H=abs(J.s.w);
  var P=ct+lc;var dmg=0.;var burn=0.;var off=step(.5,U.sim.w);
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.p.w<0.){continue;}
-  let r=distance(ct,D.p.xyz);let s=shkAt(i,r);let t0=D.p.w-s.x;
+  // a building stands or falls as one: every piece goes by what its foot is hit with
+  let r=distance(select(vec3f(ct.x,min(ct.y,12.),ct.z),ct,tree),D.p.xyz);let s=shkAt(i,r);let t0=D.p.w-s.x;
   burn=max(burn,smoothstep(D.d.z*1.05,D.d.z*.7,length(ct.xz-D.p.xz))*smoothstep(.1,1.5,D.p.w)*step(D.b.y,1.5));
   if(t0<=0.){continue;}
   let o=normalize(ct.xz-D.p.xz+vec2f(.01));let ra=h11(sd*91.7+.3);let rb=h11(sd*37.1+5.);let rc=h11(sd*53.3+9.);
@@ -1022,9 +1024,10 @@ fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a)
    let base=vec3f(J.p.x,0.,J.p.z);let kx=normalize(vec3f(o.y,0.,-o.x));P=base+rot(P-base,kx,a);n=rot(n,kx,a);dmg=max(dmg,g);
    if(length(ct.xz-D.p.xz)<D.a.y*1.3){P=base-vec3f(0,40,0);}continue;}
   wb=max(wb,smoothstep(.015,.07,s.y)*step(0.,t0));
-  let res=(.16+.28*h11(floor(J.p.x/55.)*7.1+floor(J.p.z/55.)*3.7)+.0012*H)*select(1.,.72,hs);let ov=s.y/res;
-  let hf=J.p.y/max(H,1.);dmg=max(dmg,smoothstep(.15,1.,ov));
-  let top=select(0.,1.,ov>1.||(ov>.45&&hf>.95-(ov-.35)*1.3*h11(J.p.x*1.31+J.p.z*.77)));if(top<.5){continue;}
+  let bid=select(h11(H*7.317+.13),h11(floor(J.p.x/55.)*7.1+floor(J.p.z/55.)*3.7),hs);
+  let res=(.16+.28*bid+.0012*H)*select(1.,.72,hs);let hf=J.p.y/max(H,1.);let ov=s.y/res*(1.+.08*min(hf,1.));
+  dmg=max(dmg,smoothstep(.15,1.,ov));
+  let top=select(0.,1.,ov>1.||(ov>.45&&hf>.95-(ov-.35)*1.3*select(fract(bid*57.3),h11(J.p.x*1.31+J.p.z*.77),hs))||(ov>.38&&hf>=1.));if(top<.5){continue;}
   let tt=max(t0-(1.-sat(ov-1.))*(.3+1.6*(1.-hf))*(.6+rb),0.);
   let push=min(s.y*45.,110.)*(.4+ra)*select(1.,.45,hs);let vy=min(s.y*7.,16.)*(rb-.3);
   let y0=ct.y;let yl=sz.y*.25+2.5*rc;let tl=(vy+sqrt(vy*vy+19.6*max(y0-yl,0.)))/9.8;let te=min(tt,tl);
@@ -1041,7 +1044,8 @@ fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a)
  let v=i.p-U.cam.xyz;let dist=length(v);let d=v/dist;var n=normalize(i.n);let px=dist*U.cr.w*2./U.res.x;
  var alb=vec3f(.1);var em=vec3f(0);var sp=0.;let dm=i.m.y;let hs=i.m.x<0.;if(i.e.y<abs(i.e.x)){discard;}
  if(i.m.w<=1.5&&dm>.02){ // chew the walls into ragged edges and holes as damage grows
-  let hole=vn3(i.l*.42+i.m.x*13.)*.55+vn3(i.l*1.3+i.m.x*7.)*.30+vn3(i.l*4.1)*.15;if(hole<dm*.47-.03*sat(px*2.)){discard;}}
+  let bay=vec3f(3.4,3.6,3.4);let lq=(floor(i.l/bay+vec3f(0.,.04,0.))+.5)*bay;let hole=vn3(lq*.21+i.m.x*13.)*.60+vn3(lq*.9+i.m.x*7.)*.18+vn3(i.l*1.5+i.m.x*7.)*.14+vn3(i.l*4.3)*.08; // whole bays go, with a torn edge
+  if(hole<dm*.47-.03*sat(px*2.)){discard;}}
  if(!ff){n=-n;}
  if(i.m.w>1.5&&U.env.x==1.){let H=i.z.z;var tk=false;
   if(dm<.02){let ce=vec3f(i.p.x-i.l.x,H*.64,i.p.z-i.l.z);let ra=vec3f(i.z.y*.5,H*.36,i.z.y*.5);let o=(U.cam.xyz-ce)/ra;let e=d/ra;let A=dot(e,e);let bb=dot(o,e);let h1=bb*bb-A*(dot(o,o)-1.);
@@ -1053,7 +1057,7 @@ fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a)
  if(i.m.w>1.5){if(alb.x!=.07){alb=mix(vec3f(.055,.085,.030),vec3f(.125,.145,.050),fract(i.m.x*7.7))*(.5+.9*sat(i.l.y/max(i.z.z,1.)))*select(1.,.62,U.env.x==1.);}let hz=fract(i.m.x*13.7);alb=mix(alb,mix(vec3f(.21,.115,.042)*(.6+.8*hz),vec3f(.024,.020,.018),smoothstep(.6,1.,i.m.z+.3*(hz-.5))),smoothstep(0.,.45,i.m.z));
   em=vec3f(1.,.28,.05)*i.m.z*step(.75,fract(i.m.x*31.+U.sim.y*.02))*.5*vn3(i.p*.4+vec3f(0,-U.sim.y*3.,0))*smoothstep(400.,60.,U.det[0].p.w);}
  else{
-  var wq=1.;let h=i.z.y;let pk=fract(h*23.7);let mech=i.hz.z>.5; // concrete, limestone, white render, red and tan brick, dark stone
+  var wq=1.;var pat=1.;let h=i.z.y;let pk=fract(h*23.7);let mech=i.hz.z>.5; // concrete, limestone, white render, red and tan brick, dark stone
   alb=array<vec3f,6>(vec3f(.33,.32,.305),vec3f(.43,.39,.32),vec3f(.55,.54,.51),vec3f(.185,.105,.078),vec3f(.285,.225,.165),vec3f(.13,.13,.135))[i32(min(pk*6.,5.))]*(.86+.28*fract(h*91.3));if(hs){alb=mix(alb,vec3f(.50,.48,.43),.45);}if(mech){alb=vec3f(.27,.275,.28)*(.7+.6*h11(i.m.x));}
   if(i.z.x!=1.){let u=select(i.l.xy,i.l.zy,i.z.x==0.);let g=u/vec2f(3.4,3.6);let id=floor(g);let f=fract(g);
    let fw=px/vec2f(3.4,3.6)/vec2f(max(abs(dot(n.xz,d.xz)),.10),max(sqrt(1.-d.y*d.y),.25))+1e-4;let aa=sat(1.5-max(fw.x,fw.y)*1.5);let gl=step(.62,fract(h*13.))*step(40.,i.z.z);
@@ -1088,6 +1092,17 @@ fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a)
    alb*=1.+.22*near*step(f.y,.045)*(1.-gl)-.16*near*smoothstep(.3,.0,f.y)*vn2(vec2f(u.x*5.,u.y*.35));
    let lit=mix(.38,step(.62,h12(id+i.m.x*77.+h*40.)),aa);
    if(U.sunC0.w>.5&&i.m.w<.5){em=mix(vec3f(1.,.68,.36),vec3f(.75,.86,1.),step(.75,h12(id+3.)))*lit*w*.28*(1.-gk);em+=vec3f(1.,.80,.55)*shopL*gk*.16*(.6+.4*vn2(u*3.));}
+   // fire lives in the rooms. It breaks out of one window after another, licks up the wall to the floor above and leaves soot there, and burnt-out rooms go dark
+   let fB=i.m.z*burnF(i.p.xz)*step(.45,fract(i.m.x*17.3));let age=U.det[0].p.w-2.-12.*fract(i.m.x*5.1);pat=0.;
+   if(fB>.02&&age>0.){let sh0=mix(.22,.80,smoothstep(0.,80.,age))*sat(fB*1.8);let sd=i.m.x*37.;let T=U.sim.y;
+    let on=roomF(id,sd,sh0);let ob=roomF(id-vec2f(0.,1.),sd,sh0);let oc=roomF(id-vec2f(0.,2.),sd,sh0);let dy=smoothstep(1500.,400.,U.det[0].p.w);
+    let fk=vn3(vec3f(u.x*.9,u.y*.55-T*1.6,T*.7+sd))*.55+vn3(vec3f(u.x*2.6,u.y*1.5-T*4.2,T*1.3+sd))*.45;
+    let hv=h12(id*3.7+sd);let v1=(f.y+.06)/(.35+.95*hv);let wob=(vn2(vec2f(u.y*1.6-T*3.1,id.x*7.+sd))-.5)*.34*v1;let hw=max(.5-wx,.15)*(1.-.72*v1);
+    let tg=ob*smoothstep(hw+.05,hw-.10,abs(f.x-.5+wob+(hv-.5)*.3*v1))*smoothstep(.36,.66,fk+.34-.55*v1)*step(1.,id.y);
+    let hot=on*W*(.45+1.1*fk)*mix(1.25,.55,f.y);let fine=sat(aa*1.4);
+    let st=sat(ob*smoothstep(1.15,.0,v1)*smoothstep(.56,.22,abs(f.x-.5))+oc*.55*smoothstep(1.,.2,f.y)*smoothstep(.6,.2,abs(f.x-.5))+.35*on);alb*=1.-.85*st*fine;sp*=1.-max(on,st)*fine;
+    let av=sh0*(.45+.9*vn2(id*.33+sd))*.34;
+    em+=dy*(mix(vec3f(1.,.24,.035),vec3f(1.,.52,.17),sat(fk*1.6-.35))*mix(av,max(hot*.95,tg*1.35),fine));}
   }else{ // roofs: white or grey sheet, gravel, tar, each with its own age
    let rk=fract(h*57.3);alb=select(select(select(vec3f(.47,.47,.455),vec3f(.085,.085,.09),rk<.80),vec3f(.245,.225,.195),rk<.52),vec3f(.335,.335,.33),rk<.28)*(.82+.36*fract(h*19.1));if(mech){alb=vec3f(.30,.305,.31);}
    if(i.z.z<14.){let rh=h11(i.m.x*7.7);alb=mix(vec3f(.215,.105,.070),vec3f(.135,.130,.130),step(.34,rh));alb=mix(alb,vec3f(.150,.112,.085),step(.60,rh));alb=mix(alb,vec3f(.30,.29,.27),step(.84,rh));alb*=.85+.3*h11(i.m.x*3.1);}
@@ -1102,7 +1117,7 @@ fn pul(f:f32,a:f32,b:f32,w:f32)->f32{return mix(sat((min(f+w*.5,b)-max(f-w*.5,a)
   if(!ff){let fl=fract(i.l.y/3.6);alb=mix(vec3f(.16,.15,.14),vec3f(.34,.33,.31),step(fl,.09))*(.5+.5*vn3(i.l*.8));sp=0.;em*=.3;}
   alb*=.82+.3*vn3(i.l*.35+i.m.x*50.);let soot=smoothstep(.25,.75,vn3(vec3f(i.l.x*.22,i.l.y*.09,i.l.z*.22)+i.m.x*11.)*.7+vn3(i.l*.9)*.3+i.m.z*.12);alb=mix(alb,alb*.22,max(i.m.z*(.25+.75*soot),dm*.40));
   let fl=i.m.z*burnF(i.p.xz)*step(.45,fract(i.m.x*17.3))*smoothstep(1.,8.,U.det[0].p.w-9.*fract(i.m.x*5.1))*smoothstep(1400.,300.,U.det[0].p.w);
-  let fq=vec3f(i.p.x,i.p.y*.55,i.p.z);let fnz=vn3(fq*.55+vec3f(0,-U.sim.y*1.1,0))*.45+vn3(fq*1.9+vec3f(0,-U.sim.y*3.2,0))*.33+vn3(fq*5.7+vec3f(0,-U.sim.y*7.,0))*.22;let fa=smoothstep(.6,3.,px);em+=mix(vec3f(1.,.20,.03),vec3f(1.,.46,.13),smoothstep(.55,.8,fnz))*fl*mix(2.4*wq*smoothstep(.45,.78,fnz),.95*smoothstep(.52,.74,vn3(vec3f(i.p.x*.045,i.p.y*.05-U.sim.y*.25,i.p.z*.045)+i.m.x)),fa);
+  let fq=vec3f(i.p.x,i.p.y*.55,i.p.z);let fnz=vn3(fq*.55+vec3f(0,-U.sim.y*1.1,0))*.45+vn3(fq*1.9+vec3f(0,-U.sim.y*3.2,0))*.33+vn3(fq*5.7+vec3f(0,-U.sim.y*7.,0))*.22;let fa=smoothstep(.6,3.,px);em+=mix(vec3f(1.,.20,.03),vec3f(1.,.46,.13),smoothstep(.55,.8,fnz))*fl*pat*smoothstep(.50,.72,vn3(i.l*.13+i.m.x*5.))*mix(2.4*wq*smoothstep(.45,.78,fnz),.95*smoothstep(.52,.74,vn3(vec3f(i.p.x*.045,i.p.y*.05-U.sim.y*.25,i.p.z*.045)+i.m.x)),fa);
  }
  let sh=shadow(i.p);let ao=.55+.45*sat(i.p.y/22.);
  let sm=sunMap(i.p+n*.06);let E=U.sunC0.xyz*max(U.sunD.y,0.)*(.5-.5*n.y)*.46*(.3+.7*sh)+U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh*sm+U.amb.xyz*PI*(.78+.22*n.y)*ao*(.4+.6*sh)+fireAt(i.p,n,0.)*burstMap(i.p+n*.06);
@@ -1175,7 +1190,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=
       let n0=nzl(s).x*.48+nzl(s.zyx*2.9+.37).x*.32+nzl(s*8.3).x*.20;let n=(n0-.5)*1.35+.5;
       let b0=(1.-smoothstep(.05,1.2,y))*cov*smoothstep(.3,.2,p.y/Rd)*smoothstep(0.,.03,w)*D.c.y;
       let dn=(erode(b0*.62,n)*smoothstep(0.,.12,b0)*46.*(.35+.65*smoothstep(.2,.6,n))+b0*b0*(mix(.5,.15,up)+.35*(1.-exp(-age*.9))))*left*mix(1.,.55,1.-exp(-age*.7))*U.dom.w*U.sim.z/(U.m0.w*Rd);
-      r.h=max(r.h,H*.55);r.o+=dn*max(H*1.1-p.y,0.)*.5/max(U.sunD.y,.2);r.v+=dn*sat(y*.8+.10)*mix(1.,.25+.95*smoothstep(.34,.64,n),up);r.d+=dn;r.alb+=dn*select(dustCol()*(.86+.28*b1)*mix(1.,1.14,up),vec3f(.92),U.env.x==2.);}}}
+      r.h=max(r.h,H*.55);r.o+=dn*max(H*1.1-p.y,0.)*.5/max(U.sunD.y,.2);r.v+=dn*sat(y*.8+.10)*mix(1.,.16+1.04*smoothstep(.34,.64,n),max(up,.75));r.d+=dn;r.alb+=dn*select(dustCol()*(.86+.28*b1)*mix(1.,1.14,up),vec3f(.92),U.env.x==2.);}}}
    if(D.a.w>0.&&D.b.y<1.5&&D.c.y>.05){let Ro=sqrt(max(R*R-D.p.y*D.p.y,0.));let Rf=D.a.w*4.2;let hm=bankH(D.a.w,dt);
     if(left>.002&&rr<min(Ro,Rf)&&p.y<hm){let x=Ro-rr;let ag=x/345.;let s=pow(sat(1.22-rr/Rf),1.4);
      let hang=select(select(.0085,.004,U.env.x==3.),0.,U.env.x==2.);let fast=(1.-hang)*exp(-ag/(8.+16.*s));let slow=hang*left*(1.+1.5*exp(-ag/240.));let am0=s*D.c.y*(1.+1.6*exp(-x/45.))*mix(1.,.05+.42*s*s,up);
