@@ -141,18 +141,18 @@ const BUILD={
   for(let i=0;i<5;i++)for(let k=0;k<4;k++)loose(mix(xl,xr,(i+.5)/5),H,mix(zf,zb,(k+.5)/4),{lock:.24+.10*Math.random()+.10*k/4,w:.03,px:[.8,.79,.77],wall:1},()=>{box(0,0,0,W/5+.004,.022+.0007*((i+k)%2),D/4+.004,'ceil',{r:0});box(0,.016,0,.05,.14,D/4,'pine',{r:0})});
   loose(0,H+.17,0,{lock:.27,w:.01,roof:1},()=>{for(const s of[-1,1])sheet((u,v)=>[(u-.5)*(W+.7),1.5*(1-v),s*v*(D/2+.5)],1,1,'brick',{w:W,h:3});box(0,0,0,W+.4,.03,D+.4,'pine',{r:0})});
   // skirting, cornice, casings
-  for(const[x,z,l,ry]of[[0,zb-.008,W,0],[xl+.008,0,D,1],[xr-.008,0,D,1]])at(x,0,z,()=>{box(0,0,0,l,.12,.016,'trim',{px:false,solid:false});box(0,H-.07,0,l,.07,.035,'trim',{r:.015,px:false,solid:false})},ry?Math.PI/2:0);box(.75,0,zf+.008,W-1.55,.12,.016,'trim',{px:false,solid:false});box(0,H-.07,zf+.016,W,.07,.035,'trim',{r:.015,px:false,solid:false});
-  at(0,0,zf-.01,()=>{casing(-1.35,1.75,.72,2.15,.085,.024,'trim');at(0,0,-.07,()=>bars(-1.35,1.75,.72,2.15,3,1,.055,.05,'white'));casing(-2.85,-1.95,0,2.08,.09,.024,'trim',{door:1})});
+  const TR={lock:.27,w:.02};for(const[x,z,l,ry]of[[0,zb-.008,W,0],[xl+.008,0,D,1],[xr-.008,0,D,1]])loose(x,0,z,TR,()=>{box(0,0,0,l,.12,.016,'trim',{px:false,solid:false});box(0,H-.07,0,l,.07,.035,'trim',{r:.015,px:false,solid:false})},ry?Math.PI/2:0);loose(0,0,0,TR,()=>{box(.75,0,zf+.008,W-1.55,.12,.016,'trim',{px:false,solid:false});box(0,H-.07,zf+.016,W,.07,.035,'trim',{r:.015,px:false,solid:false})});
+  loose(0,0,zf-.01,TR,()=>{casing(-1.35,1.75,.72,2.15,.085,.024,'trim');at(0,0,-.07,()=>bars(-1.35,1.75,.72,2.15,3,1,.055,.05,'white'));casing(-2.85,-1.95,0,2.08,.09,.024,'trim',{door:1})});
   for(let i=0;i<3;i++)pane([-1.30+i*1.018,.775,zf-.08],[.985,0,0],[0,1.32,0],0,.030+.02*Math.random());
-  at(xr+.01,0,0,()=>{at(0,0,0,()=>{casing(-.35,.95,.85,2.1,.085,.024,'trim');at(0,0,-.07,()=>bars(-.35,.95,.85,2.1,2,2,.05,.05,'white'));pane([-.30,.90,-.08],[1.2,0,0],[0,1.15,0],0,.045)},-Math.PI/2)});
-  at(0,0,zf-.13,()=>{box(-2.84,0,0,.06,2.08,.03,'trim',{px:false,solid:false});box(-1.96,0,0,.06,2.08,.03,'trim',{px:false,solid:false});box(-2.4,2.02,0,.9,.07,.03,'trim',{px:false,solid:false});box(-2.4,0,0,.9,.03,.05,'trim',{px:false,solid:false})});
+  loose(xr+.01,0,0,TR,()=>{casing(-.35,.95,.85,2.1,.085,.024,'trim');at(0,0,-.07,()=>bars(-.35,.95,.85,2.1,2,2,.05,.05,'white'))},-Math.PI/2);at(xr+.01,0,0,()=>pane([-.30,.90,-.08],[1.2,0,0],[0,1.15,0],0,.045),-Math.PI/2);
+  loose(0,0,zf-.13,TR,()=>{box(-2.84,0,0,.06,2.08,.03,'trim',{px:false,solid:false});box(-1.96,0,0,.06,2.08,.03,'trim',{px:false,solid:false});box(-2.4,2.02,0,.9,.07,.03,'trim',{px:false,solid:false});box(-2.4,0,0,.9,.03,.05,'trim',{px:false,solid:false})});
   // the front door, with three small lights in it
   loose(-2.85,.004,zf-.06,{w:.03,hinge:1,at:.11,px:[.17,.06,.04],snd:'door'},()=>{box(.45,0,0,.89,2.06,.044,'red',{r:.004,skip:[]});for(const y of[.22,.80])for(const x of[.25,.65])box(x,y,.023,.28,.46,.012,'red',{r:.006});box(.82,.98,.03,.05,.16,.012,'brass',{r:.004});ball(.82,1.04,.075,.028,'brass')});
   // door to the hall, shut
-  at(1.675,0,zb+.01,()=>{casing(-.475,.475,0,2.06,.09,.024,'trim',{door:1});box(0,0,-.05,.95,2.06,.044,'white',{r:.003});for(const y of[.18,1.02])for(const x of[-.2,.2])box(x,y,-.026,.28,.74,.012,'white',{r:.006,px:false});ball(-.39,1.0,.03,.028,'brass')},Math.PI);
+  loose(1.675,0,zb+.01,{lock:.40,w:.02},()=>{casing(-.475,.475,0,2.06,.09,.024,'trim',{door:1});box(0,0,-.05,.95,2.06,.044,'white',{r:.003});for(const y of[.18,1.02])for(const x of[-.2,.2])box(x,y,-.026,.28,.74,.012,'white',{r:.006,px:false});ball(-.39,1.0,.03,.028,'brass')},Math.PI);
   // curtains on a pole
-  tube([[-1.75,2.31,zf+.075],[2.15,2.31,zf+.075]],.014,'brass',10);ball(-1.77,2.31,zf+.075,.026,'brass');ball(2.17,2.31,zf+.075,.026,'brass');RB.cloth=1;drape(-1.72,-1.16,.28,2.30,zf+.085,'curt',5);drape(1.56,2.12,.28,2.30,zf+.085,'curt',5);
-  at(xr-.085,0,0,()=>{tube([[-.6,2.24,0],[1.2,2.24,0]],.012,'brass',8);sheet((u,v)=>[-.52+u*.36+.01*Math.sin(v*5),2.23-v*1.48,.01+.035*Math.sin(u*22)*(.6+.4*v)],40,12,'curt',{w:.4,h:1.5});sheet((u,v)=>[.76+u*.36+.01*Math.sin(v*5),2.23-v*1.48,.01+.035*Math.sin(u*22)*(.6+.4*v)],40,12,'curt',{w:.4,h:1.5})},-Math.PI/2);
+  loose(0,0,0,{lock:.25,w:.1},()=>{tube([[-1.75,2.31,zf+.075],[2.15,2.31,zf+.075]],.014,'brass',10);ball(-1.77,2.31,zf+.075,.026,'brass');ball(2.17,2.31,zf+.075,.026,'brass');RB.cloth=1;drape(-1.72,-1.16,.28,2.30,zf+.085,'curt',5);drape(1.56,2.12,.28,2.30,zf+.085,'curt',5)});
+  loose(xr-.085,0,0,{lock:.25,w:.1},()=>{tube([[-.6,2.24,0],[1.2,2.24,0]],.012,'brass',8);sheet((u,v)=>[-.52+u*.36+.01*Math.sin(v*5),2.23-v*1.48,.01+.035*Math.sin(u*22)*(.6+.4*v)],40,12,'curt',{w:.4,h:1.5});sheet((u,v)=>[.76+u*.36+.01*Math.sin(v*5),2.23-v*1.48,.01+.035*Math.sin(u*22)*(.6+.4*v)],40,12,'curt',{w:.4,h:1.5})},-Math.PI/2);
   // radiator under the window
   for(let i=0;i<16;i++)box(-.42+i*.078,.12,zf+.085,.060,.50,.075,'white',{r:.022,k:3,px:false,solid:false});prox(.17,.37,zf+.085,1.25,.5,.08,[.78,.77,.74]);tube([[-.55,.16,zf+.08],[-.55,.02,zf+.08]],.011,'chrome',8);
   flat(.2,.006,-.35,2.9,1.95,'rug',0);box(.2,0,-.35,2.9,.005,1.95,'page',{r:0,px:false,solid:false});
@@ -314,7 +314,7 @@ function roomBuild(k){const r=Math.random;Math.random=rng(k.length*77+k.charCode
     if(S.env===2&&k!=='office')sheet((u,v)=>{const a=u*6.2832,q=RB.ext.d*.9+v**1.6*75;return[Math.cos(a)*q,(RB.sunk||0)-.04-3.4*v**1.2+.12*Math.sin(a*7)*v,Math.sin(a)*q]},64,14,'ground',{uv:(u,v)=>[Math.cos(u*6.2832)*v*70,Math.sin(u*6.2832)*v*70],flip:1})}finally{Math.random=r}
   const n=RB.v.length/8,ab=new ArrayBuffer(n*32),f=new Float32Array(ab),q=new Uint32Array(ab);for(let i=0;i<n;i++){const o=i*8,v=RB.v;f[o]=v[o];f[o+1]=v[o+1];f[o+2]=v[o+2];q[o+3]=v[o+3];f[o+4]=v[o+4];f[o+5]=v[o+5];q[o+6]=v[o+6];f[o+7]=v[o+7]}
   RB.n=n;RB.data=f;RB.v=null;for(const b of RB.dyn){const M=b.M0,c=b.c0;b.p0=[0,1,2].map(i=>M[i*4]*c[0]+M[i*4+1]*c[1]+M[i*4+2]*c[2]+M[i*4+3]);b.R0=[M[0],M[1],M[2],M[4],M[5],M[6],M[8],M[9],M[10]];b.r=V.len(b.h)}return RB}
-const bodyReset=b=>Object.assign(b,{p:b.p0.slice(),R:b.R0.slice(),v:[0,0,0],om:[0,0,0],on:false,slp:0,ax:0,az:0,vx:0,vz:0,an:0,av:0,gone:0,hit:0,dirty:true});
+const bodyReset=b=>Object.assign(b,{p:b.p0.slice(),R:b.R0.slice(),v:[0,0,0],om:[0,0,0],on:false,slp:0,ax:0,az:0,vx:0,vz:0,an:0,av:0,gone:0,freed:0,hit:0,dirty:true});
 function roomReset(){if(!RM.b)return;for(const b of RM.b.dyn){bodyReset(b);if(b.bx)b.bx.off=0}for(const p of RM.b.panes)p.st=0;Object.assign(RM,{pw:1,dust:RM.k==='base'||RM.k==='bunk'?.035:.018,set:0,crack:0,cw:0,cv:0,cr:0,hitT:-1,open:0,sway:[0,0,0],sv:[0,0,0],slide:[0,0,0],slv:[0,0,0],fall:0,fv:0,bits:[],puf:[],fires:[],scor:0,Q:0,vb:RM.vs,flick:0,down:0,jolt:0,dp:0,gen2:0});RM.gi=Math.min(RM.gi,12);RM.bxD=true;roomPose()}
 // bring the room that is asked for into being, or take it away
 function roomSync(){const want=S.cam==='ground'&&S.shel!=='out'&&BUILD[S.shel]&&!S.bomb&&G.P&&G.insEnv===S.env+S.q;if(!want){RM.on=false;return}
@@ -339,7 +339,7 @@ const ortho=R=>{const x=V.norm([R[0],R[3],R[6]]);let y=[R[1],R[4],R[7]];y=V.norm
 // the wind in the room at a place: strongest in the openings, spent a few metres further in
 function wIn(p){const b=RM.b,k=RM.open*Math.exp(-Math.max(p[2]-b.lo[2],0)/(RM.down?9:2.6))*(RM.k==='bunk'?.12:1);return[RM.w[0]*k,RM.w[1]*k,RM.w[2]*k]}
 function bodies(dt){const b=RM.b,floor=b.car?.24:0,gone=RM.down,S_=b.sol,gr=toRm([0,-9.8,0]);
-  for(const o of b.dyn){if(o.hang){ // a lamp on its cord
+  for(const o of b.dyn){if(o.hang&&!o.freed){ // a lamp on its cord
       const c=.35,L=Math.max(o.hang,.12),F=wIn(o.p0),q=Math.hypot(F[0],F[2])*.35*(o.w*8),sh=OB.seis*9+RM.jolt*14;o.vx+=(-9.8/L*Math.sin(o.ax)-c*o.vx+(F[0]*q+sh*(Math.random()-.5)*4)/L)*dt;o.vz+=(-9.8/L*Math.sin(o.az)-c*o.vz+(F[2]*q+sh*(Math.random()-.5)*4)/L)*dt;o.ax=clamp(o.ax+o.vx*dt,-1.5,1.5);o.az=clamp(o.az+o.vz*dt,-1.5,1.5);if(Math.abs(o.ax)+Math.abs(o.az)+Math.abs(o.vx)+Math.abs(o.vz)>1e-4)o.dirty=true;continue}
     if(o.hinge){if(o.on){o.av+=(wIn([o.p0[0],1,b.lo[2]])[2]*.8*(1-Math.abs(o.an)/1.9)-o.av*1.6)*dt;o.an=clamp(o.an+o.av*dt,-.2,1.75);if(o.an>=1.75&&o.av>0){if(o.av>2)roomSound('thud',Math.min(o.av/9,1),o.p0);o.av*=-.25}o.dirty=true}continue}
     if(!o.on)continue;if(o.slp>.5&&OB.seis<.16&&RM.jolt<.01&&V.len(wIn(o.p))<2+3/Math.sqrt(o.w*20))continue;
@@ -357,7 +357,7 @@ function bodies(dt){const b=RM.b,floor=b.car?.24:0,gone=RM.down,S_=b.sol,gr=toRm
 // let go of everything a shock of this strength shakes loose
 function unpin(dp,o,q=1){const b=RM.b,d=o;for(const x of b.dyn){if(x.on||x.hang)continue;const lim=x.lock??x.nail??x.at??.012*(.6+.8*Math.random());if(dp*q<lim)continue;x.on=true;x.slp=0;const near=Math.exp(-Math.max(x.p[2]-b.lo[2],0)/3),u=Math.min(Math.sqrt(dp)*30,24)*near*(x.lock?.5:Math.min(x.w*9,1.2));
     x.v=[d[0]*u+(Math.random()-.5)*dp*8,(x.nail||x.lock?0:Math.random()*Math.min(dp*9,2.2)),Math.max(d[2],.2)*u+(Math.random()-.5)*dp*8];x.om=[0,0,0].map(()=>(Math.random()-.5)*Math.min(dp*40,9));if(x.nail&&!x.lite&&!x.tile)x.v[2]+=x.p[2]<0?.3:-.3;
-    if(x.roof)x.gone=1;if(x.lock){RM.down=1;if(x.bx)x.bx.off=1;RM.bxD=true}}}
+    if(x.roof)x.gone=1;if(x.lock){if(!RM.down){RM.down=1;for(const p of b.panes)p.st=3;for(const y of b.dyn)if(y.hang){y.freed=1;y.on=true}}if(x.bx)x.bx.off=1;RM.bxD=true}}}
 // the shock gets to the house. dp: strength in atmospheres, o: which way it runs, in the world
 function roomHit(dp,o){if(!RM.on)return;const b=RM.b,d=toRm([o[0],0,o[1]]),jet=Math.min(Math.sqrt(dp)*95,130);RM.hitT=0;RM.dp=dp;RM.jolt=Math.min(dp*2.2,1.2);let br=0,n=0;
   for(const p of b.panes){if(p.st>1)continue;const c=V.add(p.o,V.mul(V.add(p.x,p.y),.5)),lee=p.k===3||c[2]<b.lo[2]+.3?1:p.k===1?1:.72,f=dp*lee*(b.car?1:1.25);if(p.k===1&&f>p.at&&f<.55){p.st=Math.max(p.st,1);br+=.4;continue}if(f<p.at){if(f>p.at*.6&&p.k!==2)p.st=Math.max(p.st,1);continue}
@@ -365,7 +365,7 @@ function roomHit(dp,o){if(!RM.on)return;const b=RM.b,d=toRm([o[0],0,o[1]]),jet=M
     for(let i=0;i<cnt&&RM.bits.length<BITN-500;i++){const u=Math.random(),v=Math.random(),s=p.k===2||p.k===1?.0035+.003*Math.random():.006+.034*Math.random()**2.4,sp=jet*(.05+.30*Math.random())*(p.k===3?.5:1);RM.bits.push({p:V.add(p.o,V.add(V.mul(p.x,u),V.mul(p.y,v))),v:[inw[0]*sp+d[0]*sp*.3+(Math.random()-.5)*sp*.6,(Math.random()-.45)*sp*.35,inw[2]*sp+d[2]*sp*.3+(Math.random()-.5)*sp*.6],a:[Math.random()*6,Math.random()*6,Math.random()*6],w:[0,0,0].map(()=>(Math.random()-.5)*50),s,k:0,c:[.5,.6,.56],al:1,lf:1e9})}}
   RM.open=b.panes.filter(p=>p.st>1).reduce((a,p)=>a+V.len(p.x)*V.len(p.y),0);const all=b.panes.reduce((a,p)=>a+V.len(p.x)*V.len(p.y),0)||1;RM.open=clamp(RM.open/all*1.15,0,1);if(dp>.28&&!b.hard&&!b.car)RM.open=1;
   unpin(dp*(b.hard?.10+.12*Math.min(dp,3):RM.open?1:.5),d);
-  RM.dust=Math.min(RM.dust+Math.min(dp,.5)*(b.hard?.35:1.0)+(n?.05:.02),.75);RM.crack=Math.max(RM.crack,b.car||RM.k==='office'?sstep(.10,.5,dp)*.6:b.hard?sstep(.25,4,dp):sstep(.08,.45,dp));fallOut(clamp(dp*(b.hard?.6:2.5)+.06,0,1));
+  RM.dust=Math.min(RM.dust+Math.min(dp,.5)*(b.hard?.22:1.0)+(n?.05:.02),.75);RM.crack=Math.max(RM.crack,b.car||RM.k==='office'?sstep(.10,.5,dp)*.6:b.hard?sstep(.25,4,dp):sstep(.08,.45,dp));fallOut(clamp(dp*(b.hard?.6:2.5)+.06,0,1));
   if(b.drip||b.hard||RM.k==='house')for(let i=0;i<clamp(dp*260,8,90);i++)puff([mix(b.lo[0],b.hi[0],Math.random()),b.hi[1]-.03,mix(b.lo[2],b.hi[2],Math.random())],[0,-.35-Math.random()*.5,0],.10+.18*Math.random(),.10+.25*Math.min(dp*4,1),3);
   for(let i=0;i<clamp(dp*200*RM.open,0,70);i++){const p=b.panes[Math.random()*b.panes.length|0];if(p.st>1)puff(V.add(p.o,V.add(V.mul(p.x,Math.random()),V.mul(p.y,Math.random()))),[d[0]*jet*.10,Math.random(),Math.max(d[2],.2)*jet*.10*(.4+Math.random())],.16+.2*Math.random(),.25,2.5)}
   if(!b.car&&dp>.025||dp>.4)RM.flick=b.hard?3.2:99;
@@ -392,7 +392,7 @@ function roomStep(dt,dtR){const b=RM.b;RM.t+=dtR;const on=S.dets.length>0;if(!on
       if(q.p[1]<y+.002&&q.v[1]<0){q.p[1]=y+.002+Math.random()*.003;if(Math.abs(q.v[1])<.8){q.rest=true;q.a=[Math.PI/2+(Math.random()-.5)*.35,0,q.a[2]]}else{q.v=[q.v[0]*.45,-q.v[1]*.22,q.v[2]*.45];q.w=V.mul(q.w,.4)}}}
     for(const q of RM.puf){q.t+=dt;const w=wIn(q.p),k=1-Math.exp(-dt*2.2);q.v=[q.v[0]+(w[0]*.5-q.v[0])*k,q.v[1]+((q.k===5?.55:-.05)-q.v[1])*k*.5,q.v[2]+(w[2]*.5-q.v[2])*k];q.p=V.add(q.p,V.mul(q.v,dt));q.s+=dt*(q.k===5?.16:.22)*Math.exp(-q.t*.5);if(q.p[1]>b.hi[1]-.08)q.p[1]=b.hi[1]-.08}RM.puf=RM.puf.filter(q=>q.t<q.lf);
     // what the heat sets alight, close to the window
-    if(RM.Q>9&&!b.hard&&RM.buV>.2&&RM.fires.length<(b.car?1:2)&&Math.random()<dt*(RM.Q-8)*.25&&RM.hitT<0)RM.fires.push({p:b.car?[.35,.62,.95]:[[-1.45,.55,b.lo[2]+.12],[1.85,.55,b.lo[2]+.12]][RM.fires.length],g:.1});
+    if(RM.Q>9&&/^(house|office|car)$/.test(RM.k)&&RM.buV>.2&&RM.fires.length<(b.car?1:2)&&Math.random()<dt*(RM.Q-8)*.25&&RM.hitT<0)RM.fires.push({p:b.car?[.35,.62,.95]:[[-1.45,.55,b.lo[2]+.12],[1.85,.55,b.lo[2]+.12]][RM.fires.length],g:.1});
     for(const f of RM.fires){f.g=Math.min(f.g+dt*.035*(RM.down?.3:1),1);if(Math.random()<dt*9)puff(V.add(f.p,[(Math.random()-.5)*.3,.5+f.g*.8,.05]),[(Math.random()-.5)*.2,.9,.1],.10+.1*f.g,.22,4,5,[.05,.045,.04])}if(RM.fires.length)RM.dust=Math.min(RM.dust+dt*.004*RM.fires.length,1.6)}
   const base=RM.k==='base'||b.hard?.03:.016;RM.dust=base+(RM.dust-base)*Math.exp(-dt/(RM.down?22:45+100*(1-RM.open))-dt*Math.min(OB.wind*RM.open,40)*.004);RM.set=Math.min(RM.set+Math.max(RM.dust-.08,0)*dt*.012,.85);roomPose()}
 
@@ -419,11 +419,11 @@ function roomU(dt){const U=RM.u,b=RM.b,c=last.c,L=roomLight(),lr=V.norm(c.r),lu=
   const D=S.dets[0];RM.scN=false;if(D&&D.type<2&&!D.X.vol){if(!RM.scor||D.t<D.tmax*2.2&&RM.hitT<0){RM.sdir=L.bu;RM.scor=1;RM.scN=true}cam3(RM.sdir||L.bu,136)}
   U.set([...RM.g,S.q==='Low'?24:S.q==='Ultra'?64:40],152);const dc=b.hard?[.40,.39,.36]:b.car?[.36,.31,.25]:[.56,.53,.48];U.set([RM.fires.length,0,S.t<240?1:Math.max(0,1-(S.t-240)/300),RM.flick>0&&b.hard?1:0, RM.set,...dc],156);RM.fires.slice(0,2).forEach((f,i)=>U.set([f.p[0],f.p[1]+.3*f.g,f.p[2]+.15,f.g*1.6],164+i*4));
   RM.L=L;dev.queue.writeBuffer(G.RU,0,U)}
-function hangAt(o,p){if(!o)return p;const q=hangM(o),T=o.M0,l=[p[0]-T[3],p[1]-T[7],p[2]-T[11]];return[q[0]*l[0]+q[1]*l[1]+q[2]*l[2]+T[3],q[3]*l[0]+q[4]*l[1]+q[5]*l[2]+T[7],q[6]*l[0]+q[7]*l[1]+q[8]*l[2]+T[11]]}
+function hangAt(o,p){if(!o)return p;if(o.freed)return V.add(o.p,[0,-.1,0]);const q=hangM(o),T=o.M0,l=[p[0]-T[3],p[1]-T[7],p[2]-T[11]];return[q[0]*l[0]+q[1]*l[1]+q[2]*l[2]+T[3],q[3]*l[0]+q[4]*l[1]+q[5]*l[2]+T[7],q[6]*l[0]+q[7]*l[1]+q[8]*l[2]+T[11]]}
 // swung by ax along x and az along z
 const hangM=o=>{const a=Math.hypot(o.ax,o.az);return a<1e-5?[1,0,0,0,1,0,0,0,1]:rotBy([1,0,0,0,1,0,0,0,1],[-o.az/a,0,o.ax/a],a)};
 function roomUpload(){const b=RM.b;RM.pf??=new Float32Array(0);if(RM.pf.length!==b.parts.length*16||RM.pk!==RM.key){RM.pk=RM.key;RM.pf=new Float32Array(b.parts.length*16);RM.pf.set([1,0,0,0,0,1,0,0,0,0,1,0],0);for(const o of b.dyn)o.dirty=true}let ch=false;
-  for(const o of b.dyn){if(!o.dirty)continue;o.dirty=false;ch=true;let R=o.R,t;if(o.hang){const q=hangM(o),T=o.R0;R=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)R.push(q[i*3]*T[j]+q[i*3+1]*T[3+j]+q[i*3+2]*T[6+j]);t=[o.M0[3],o.M0[7],o.M0[11]]}else if(o.hinge){R=rotBy(o.R0,[0,1,0],-o.an);t=[o.M0[3],o.M0[7],o.M0[11]]}else t=V.sub(o.p,[0,1,2].map(i=>R[i*3]*o.c0[0]+R[i*3+1]*o.c0[1]+R[i*3+2]*o.c0[2]));
+  for(const o of b.dyn){if(!o.dirty)continue;o.dirty=false;ch=true;let R=o.R,t;if(o.hang&&!o.freed){const q=hangM(o),T=o.R0;R=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)R.push(q[i*3]*T[j]+q[i*3+1]*T[3+j]+q[i*3+2]*T[6+j]);t=[o.M0[3],o.M0[7],o.M0[11]]}else if(o.hinge){R=rotBy(o.R0,[0,1,0],-o.an);t=[o.M0[3],o.M0[7],o.M0[11]]}else t=V.sub(o.p,[0,1,2].map(i=>R[i*3]*o.c0[0]+R[i*3+1]*o.c0[1]+R[i*3+2]*o.c0[2]));
     RM.pf.set([R[0],R[1],R[2],t[0],R[3],R[4],R[5],t[1],R[6],R[7],R[8],t[2],o.gone,0,0,0],o.id*16)}RM.moved=ch||RM.gi<3||Math.abs(RM.cw)+RM.cr>.004;if(ch||RM.gi===0)dev.queue.writeBuffer(RM.pbB,0,RM.pf);
   if(RM.bxD||RM.gi===0){RM.bxD=false;const l=b.bx.filter(x=>!x.off),a=new Float32Array(Math.max(l.length,1)*12);l.forEach((x,i)=>a.set([...x.c,x.cs,...x.h,x.sn,...x.a,x.g],i*12));RM.nb=l.length;dev.queue.writeBuffer(RM.bbB,0,a);RM.bake=2}
   {const a=new Float32Array(Math.max(b.panes.length,1)*16);b.panes.forEach((p,i)=>a.set([...p.o,p.k,...p.x,p.sd,...p.y,p.sd*.37%1,p.st,0,0,0],i*16));dev.queue.writeBuffer(RM.pnB,0,a)}

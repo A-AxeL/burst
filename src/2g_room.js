@@ -118,7 +118,7 @@ fn pat(k:i32,c:vec3f,u:vec2f,l:vec3f,s:f32,f:f32)->Pa{var o=Pa(c,0.,0.);let fine
   let v=u*s;let row=floor(v.y/.095);let x=v.x+h11(row)*3.7;let b=floor(x/1.15);let id=h12(vec2f(row,b));let e=min(abs(fract(v.y/.095)-.5)*-.095+.0475,(.575-abs(fract(x/1.15)-.5)*1.15));let w=fb2(vec2f(x*1.6+id*50.,v.y*11.));let g=vn2(vec2f(x*6.+id*9.,v.y*210.));let rg=fract((v.y+w*.05)*38.+id*7.);
   o.a=c*(.58+.42*id)*(.68+.50*w)*(1.-.22*smoothstep(.2,0.,abs(rg-.5))*mid)*(1.-.24*g*fine);let gap=smoothstep(.0016+f,.0004,e);o.a*=1.-.78*gap*mid;o.h=-gap*.0012*mid-g*.00008*fine;o.r=.10*w;}
  else if(k==3){ // woven cloth
-  let v=u/(.0035*s);let t=abs(fract(v)-.5)*2.;let ck=step(.5,fract(floor(v.x)*.5+floor(v.y)*.5));let th=mix(1.-t.x*t.x,1.-t.y*t.y,ck);let w=fb3(l*7.);o.a=c*(.80+.34*w)*mix(1.,.62+.50*th,fine);o.h=th*.0007*fine+w*.002;}
+  let v=u/(.0035*s);let t=abs(fract(v)-.5)*2.;let ck=step(.5,fract(floor(v.x)*.5+floor(v.y)*.5));let th=mix(1.-t.x*t.x,1.-t.y*t.y,ck);let fc=smoothstep(.45,.14,f/(.0035*s));let w=fb3(l*7.);o.a=c*(.80+.34*w)*mix(1.,.62+.50*th,fc);o.h=th*.0007*fc+w*.002;}
  else if(k==4){ // concrete cast against boards
   let bd=u.y/.16;let id=h11(floor(bd)+s*7.);let e=abs(fract(bd)-.5)*.16;let w=fb3(l*2.2+s);let w2=fb3(l*9.);let hole=smoothstep(.90,.96,vn3(l*vec3f(90.,120.,90.)))*smoothstep(.45,.6,w2)*.8*mid;let gr=vn2(vec2f(u.x*3.,u.y*90.)+id*30.);let st=smoothstep(.55,.8,fb2(vec2f(u.x*1.9+s,u.y*.25)))*.30;
   o.a=c*(.70+.22*id*.5+.42*w+.16*(w2-.5))*(1.-.45*hole)*(1.-st)*(1.-.10*gr*mid);o.h=-hole*.003+ln(e-.08,.0015,f)*.0018*mid+id*.0012+(w2-.5)*.0016+gr*.0005*mid;o.r=-.1*st;}
@@ -156,7 +156,7 @@ fn crk(p:vec2f,am:f32,f:f32)->f32{if(am<=0.){return 0.;}var m=0.;for(var i=0;i<2
  if(k==10){em=M.c.xyz*R.fy.x*M.d.z*max(1.-R.fl[0].w*step(.5,fract(R.fy.w*11.)),0.);A.a=vec3f(.7);}
  var ro=clamp(M.c.w+A.r,.06,1.);let a0=fract(52.9829189*fract(dot(i.q.xy+fract(U.pcam.w*.125)*44.7,vec2f(.06711056,.00583715))))*6.2832;
  // what the flash burned: only where it could shine, so whatever stood in the way leaves its shape behind
- var sc=0.;let rest=i.m.w<.5||i.m.w>=0.;if(R.fy.y>.5&&R.fx.y>2.&&M.d.w>0.){let pr=i.l;let nl=dot(normalize(i.n),R.bu.xyz);let q=R.fx.y*R.buC.w*(one(2,i.p+n*.01)+one(2,i.p+n*.01+vec3f(.011,.007,0.))+one(2,i.p+n*.01-vec3f(.009,.010,0.)))/3.*sat(select(dot(n,R.bu.xyz),abs(dot(n,R.bu.xyz)),thinS)+.05)+i.m.y;
+ var sc=0.;let rest=i.m.w<.5||i.m.w>=0.;if(R.fy.y>.5&&R.fx.y>2.&&M.d.w>0.){let pr=i.l;let nl=dot(normalize(i.n),R.bu.xyz);let q=R.fx.y*R.buC.w*(one(2,i.p+n*.01)+one(2,i.p+n*.01+vec3f(.011,.007,0.))+one(2,i.p+n*.01-vec3f(.009,.010,0.)))/3.*sat(select(dot(n,R.bu.xyz),abs(dot(n,R.bu.xyz)),thinS)-.03)+i.m.y;
   let e=q*M.d.w*(.8+.4*vn3(pr*31.));sc=smoothstep(3.5,16.,e);A.a=mix(A.a,A.a*vec3f(.62,.44,.28),smoothstep(2.,6.,e));A.a=mix(A.a,vec3f(.016,.014,.013),sc);ro=mix(ro,.9,sc);
   em+=vec3f(1.,.22,.03)*smoothstep(.80,.95,vn3(pr*38.+vec3f(0.,R.fy.w*.2,0.)))*smoothstep(9.,15.,e)*1.6*R.fl[0].z*(.6+.4*sin(R.fy.w*5.+pr.x*90.));}
  if((R.fx.w>0.||i.m.z>0.)&&(k==4||k==12||k==0||k==5||k==18)){let am=max(R.fx.w,i.m.z);let c=crk(i.u,am,f);A.a*=1.-.86*c;}
@@ -193,7 +193,7 @@ struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) u:vec2f,@l
 fn vor(p:vec2f)->vec3f{let c=floor(p);var a=9.;var b=9.;var id=0.;for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let g=vec2f(f32(x),f32(y));let h=g+vec2f(h12(c+g),h12(c+g+17.3))-(p-c);let d=dot(h,h);if(d<a){b=a;a=d;id=h12(c+g+5.1);}else if(d<b){b=d;}}}return vec3f(sqrt(b)-sqrt(a),id,sqrt(a));}
 @fragment fn fs(i:V)->@location(0) vec4f{let P=PN[i.i];let z=textureLoad(dep,vec2i(i.q.xy),0);if(i.q.z<z*.9999){discard;}
  let v=i.p-R.ro.xyz;let dist=length(v);let d=v/dist;let X=P.x.xyz;let Y=P.y.xyz;var n=normalize(cross(X,Y));if(dot(n,d)>0.){n=-n;}let sz=vec2f(length(X),length(Y));let m=i.u*sz;let k=P.o.w;let sd=P.x.w;let f=dist*U.cr.w*2./U.res.x;
- let e=min(min(m.x,sz.x-m.x),min(m.y,sz.y-m.y));let st=P.s.x;var al=0.;var c=vec3f(0);var cr=0.;var tint=vec3f(1.);
+ let e=min(min(m.x,sz.x-m.x),min(m.y,sz.y-m.y));let st=P.s.x;if(st>2.5){discard;}var al=0.;var c=vec3f(0);var cr=0.;var tint=vec3f(1.);
  let hitp=vec2f(P.y.w,fract(P.y.w*7.3))*sz*.6+sz*.2;
  if(st>1.5){ // gone, but for the teeth left in the frame
   if(k>1.5&&k<2.5){discard;}let a=atan2(m.y-sz.y*.5,(m.x-sz.x*.5)*sz.y/sz.x);let t=vn2(vec2f(a*6.+sd*9.,sd))*.65+abs(fract(a*4.3+sd*3.)-.5)*.9;let len=.02+.26*min(sz.x,sz.y)*pow(t,2.6)*(.4+.6*h11(floor(a*4.3+sd*3.)+sd));if(e>len){discard;}cr=smoothstep(len-.006-f,len,e)*.8;}
@@ -235,7 +235,7 @@ W_I.air=W_R.fs+R_SKY+R_RU+R_GI+R_RSH+/*wgsl*/`
 @group(0) @binding(9) var dep:texture_depth_multisampled_2d;
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let nd=vec2f(q.x/U.res.x*2.-1.,1.-q.y/U.res.y*2.);let rd=toR(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y);let rl=length(rd);let d=rd/rl;let z=textureLoad(dep,vec2i(q.xy),0);let sd=select(99.,R.ro.w/max(z,1e-9)*rl,z>1e-9);
  let iv=1./(d+vec3f(1e-6));let a=(R.lo.xyz-.15-R.ro.xyz)*iv;let b=(R.hi.xyz+.15-R.ro.xyz)*iv;let t1=min(mn3(max(a,b)),sd);let t0=max(mx3(min(a,b)),0.);if(t1<=t0){discard;}
- let ig=fract(52.9829189*fract(dot(q.xy+fract(U.pcam.w*.125)*44.7,vec2f(.06711056,.00583715))));let n=18;let st=(t1-t0)/f32(n);var L=vec3f(0);var T=1.;let D=R.fx.x;let ms=dot(d,R.sun.xyz);let mb=dot(d,R.bu.xyz);let ps=.05+.30*pow(sat(ms*.5+.5),6.);let pb=.05+.30*pow(sat(mb*.5+.5),6.);
+ let ig=fract(52.9829189*fract(dot(q.xy+fract(U.pcam.w*.125)*44.7,vec2f(.06711056,.00583715))));let n=18;let st=(t1-t0)/f32(n);var L=vec3f(0);var T=1.;let D=R.fx.x;let ms=dot(d,R.sun.xyz);let mb=dot(d,R.bu.xyz);let ps=.05+.30*pow(sat(ms*.5+.5),6.);let pb=.030+.17*pow(sat(mb*.5+.5),6.);
  for(var i=0;i<n;i++){let p=R.ro.xyz+d*(t0+(f32(i)+ig)*st);let w=vn3(p*2.1+vec3f(R.fy.w*.13,-R.fy.w*.05,R.fy.w*.08))*.6+vn3(p*5.3-vec3f(0.,R.fy.w*.11,0.))*.4;let s=D*(.35+1.3*w)*(1.+.8*sat(D-.25)*smoothstep(1.2,-.2,p.y));let tr=exp(-s*st);
   var E=R.sunC.xyz*one(0,p)*ps+R.buC.xyz*one(1,p)*pb+(giS(gA,p,vec3f(0,1,0))+giS(gA,p,vec3f(0,-1,0))+R.buC.xyz*(giS(gB,p,vec3f(0,1,0))+giS(gB,p,vec3f(0,-1,0))))*.07;
   for(var j=0;j<4;j++){let l=R.lp[j];if(l.w>0.){let q=l.xyz-p;E+=R.lc[j].xyz/(dot(q,q)+.06)*.08;}}
