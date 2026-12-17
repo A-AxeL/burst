@@ -5,7 +5,7 @@
 - Fixed: the horizon, the sky and the sun showed through thick clouds. The haze in front of a cloud now holds only the light of the air between you and the cloud.
 - Fixed: above 40 km the air was taken to hold more than a kilo of water per kilo of air. Any stir up there grew a white drum out of nothing.
 - Fixed: mixing could make dust out of nothing in fast flows and on coarse grids.
-- Clouds climb higher: Tsar Bomba 67 km, Castle Bravo 32, Ivy Mike 28, Hood 11, Trinity 10. The strength of the small eddies is now the textbook value (Lilly's 0.17, it was 0.23), and desert air cools with height as it does over Nevada.
+- Clouds climb higher: after ten minutes Tsar Bomba is at about 63 km, Castle Bravo 35, Ivy Mike 28, Hood 12, Trinity 10. No two runs are quite the same. The strength of the small eddies is now the textbook value (Lilly's 0.17, it was 0.23), and desert air cools with height as it does over Nevada.
 - Sounds made on the ground fade as you climb, also those already playing, and things stop falling down ten minutes after the shock.
 - Fixed: once the air had calmed down the solver took steps of minutes, too long to follow air that bobs up and down, and the swing fed on itself. Clouds of a gigaton and more came apart hours later.
 - Fixed: the smoke over a burning city never ended. Each fire now burns out, most within the hour.
