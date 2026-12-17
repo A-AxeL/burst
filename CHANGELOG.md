@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.0 - 2026-12-16
+- Calmer clouds, with nothing steering them. Measured against the orderly roll of the cloud, the random churn a minute in is down by about a third to a half.
+- Where the churn came from: the fireball started out too rough, and for big bombs far too rough, because that roughness grew with the size of the bomb (60 m/s of noise in Ivy Mike). Real fireballs are nearly smooth.
+- The lightest gas was pushed up about 40% too hard, which drove a jet through the top of the cloud. The kick from the ground is half as strong.
+- Eddies now trade momentum and not speed, so a wisp of hot gas cannot shove cold air about, and each side loses exactly what the other gains. Glowing gas evens out by its own light. Calm air at dawn and at night is calm.
+- Fixed: gigaton bursts grew into a flat white drum. Gas thrown above 35 km thins out no faster than sound lets it, what is flung into near-vacuum falls back, and smoke up there is as faint as it would be.
+- Fixed: after a huge burst the wind tore dust off untouched ground all the way to the edge of the simulated box, which showed as a square slab.
+- Fixed: at 16x speed and more, eruption columns collapsed because each step was too long. Fast time now takes several shorter steps.
+- High, icy parts of a cloud look dirtier and less like cotton wool.
+
 ## 0.14.0 - 2026-12-16
 - Mushroom clouds form by themselves. Four helpers that shaped them are gone: smoothing the cap round its axis, holding back its middle, a ready-made roll, and a stem whose width and dust were looked up in a table. So is the swirl booster.
 - In their place: the shock that comes back off the ground and throws the fireball up, eddies too small for the grid (Smagorinsky), gusts of every size in the air, hot gas that is as light as it really is, dust torn loose by the blast and by whatever wind really blows over the ground, and ground heated by the flash.

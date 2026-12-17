@@ -321,7 +321,8 @@ function advance(dt){tick(dt);if(!S.dets.length)return;if(broken()||inSpace()){f
 
   if(late()){flush();debt=0;solved=S.t;fire.to=null;fire.I*=Math.exp(-dt/60);if(fire.I<1)fire.I=0;lateStep(dt);return}
   const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
-  if(debt>=due*4||due<=dt*1.2){flush();begin(debt);flush();return}
+  // when time runs fast one step would carry the gas many cells at once, and updraughts come apart. Take several shorter ones, as far as the graphics card can afford
+  if(debt>=due*4||due<=dt*1.2){const d=debt,n=clamp(Math.ceil(d*umax/(h*2.2)),1,ema>30?2:S.kind==='vol'?4:3);flush();for(let i=0;i<n;i++){begin(d/n);flush()}return}
   if(fx)for(let n=clamp(Math.ceil(8.5*dt/Math.max(due,1e-6)),1,8);n&&fx;n--)slice();
   else if(debt>=due){begin(debt);slice()}}
 function begin(dt){

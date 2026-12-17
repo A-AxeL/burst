@@ -180,9 +180,10 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
    // and gas hot enough to glow evens out by its own light as well
    let B2=9.8*((dyp.x-dym.x)/(2.*hO)+N2g(p.y));let nu=U.gy.w*sqrt(clamp(S2-B2*2.5,0.,9.*S2))*dt;let kv=min(nu,.11);let ks=min(nu*2.5+min(dt*.6,.08)*smoothstep(1.5,4.,d0.w),.13);
    // what is traded is momentum, not speed: a wisp of thin hot gas cannot shove dense cold air about, the cold air stops it
-   let ri=1.-clamp(d0.x,0.,.94);let rj=.5*(ri+1.)-.5*clamp(vec4f(dxp.x,dxm.x,dyp.x,dym.x),vec4f(0.),vec4f(.94));let rk=.5*(ri+1.)-.5*clamp(vec2f(dzp.x,dzm.x),vec2f(0.),vec2f(.94));
-   let m6=kv*(dot(rj,vec4f(1.))+rk.x+rk.y);let dm=(rj.x*(xp-c0)+rj.y*(xm-c0)+rj.z*(yp-c0)+rj.w*(ym-c0)+rk.x*(zp-c0)+rk.y*(zm-c0)).xyz;
-   v+=kv*dm/(ri*(1.-6.*kv)+m6);qx+=ks*(xp+xm+yp+ym+zp+zm-6.*c0).w;let ds=ks*(dxp+dxm+dyp+dym+dzp+dzm-6.*d0);s=vec4f(s.x+ds.x,max((s+ds).yzw,vec3f(0.)));}}}
+   // what one side gains the other loses, so each face carries the same amount both ways, never more than the lighter side can bear
+   let ri=1.-clamp(d0.x,0.,.94);let r1=1.-clamp(vec4f(dxp.x,dxm.x,dyp.x,dym.x),vec4f(0.),vec4f(.94));let r2=1.-clamp(vec2f(dzp.x,dzm.x),vec2f(0.),vec2f(.94));
+   let k1=min(kv*.5*(r1+ri),.11*min(r1,vec4f(ri)))/ri;let k2=min(kv*.5*(r2+ri),.11*min(r2,vec2f(ri)))/ri;
+   v+=(k1.x*(xp-c0)+k1.y*(xm-c0)+k1.z*(yp-c0)+k1.w*(ym-c0)+k2.x*(zp-c0)+k2.y*(zm-c0)).xyz;qx+=ks*(xp+xm+yp+ym+zp+zm-6.*c0).w;let ds=ks*(dxp+dxm+dyp+dym+dzp+dzm-6.*d0);s=vec4f(s.x+ds.x,max((s+ds).yzw,vec3f(0.)));}}}
  // where a fast flow along the ground lifts damp air, water condenses and the heat of it drives updraughts that grow quickest at the size of one cell. Real eddies would mix that away, so mix it
  if(U.det[0].g.y<0.){let u1=(p-U.domO.xyz)/LO;let y0=max(U.vo.x,U.det[0].a.y);let k=max(max(smoothstep(-.01,-.08,s.x),smoothstep(40.,110.,length(v.xz-wnd.xz))),.75*smoothstep(3.*y0,1.8*y0,p.y));
   if(k>0.&&all(u1>vec3f(.02))&&all(u1<vec3f(.98))){let a=wide(tv,u1,1.15/N)-textureSampleLevel(tv,smp,u1,0.);v+=k*a.xyz;qx+=k*a.w;let b=wide(ts,u1,1.15/N)-textureSampleLevel(ts,smp,u1,0.);s=vec4f(s.x+k*b.x,max((s+k*b).yzw,vec3f(0.)));}}
@@ -215,7 +216,8 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
     let dir=normalize(rv+vec3f(.001));
     let n=vn3(dir*3.+D.c.w)*.35+vn3(dir*7.+D.c.w*2.)*.35+vn3(dir*15.+D.c.w*3.)*.30;
     let R=max(D.d.x*select(.99+.02*n,.78+.40*n,D.e.x<4.5),min(1.,h));let dd=length(rv*vec3f(1.,D.g.y,1.));let m=smoothstep(R+h,R-h,dd);
-    s.x=mix(s.x,max(s.x,.91-.04*n),m);s.w=max(s.w,m*D.e.x*(1.+.31*n)*mix(1.,.52,smoothstep(.15,.9,t/D.c.z)*step(2e4,D.a.y))); // a ball this size takes minutes to swell and cools as it does
+    let free=(1.-smoothstep(.05,.35,D.b.z))*step(4.5,D.e.x); // in open air the ball is hottest in the middle and fades into the air the shock has warmed (Sedov). One full of torn-up soil keeps a sharp edge
+    s.x=mix(mix(s.x,max(s.x,.91-.04*n),smoothstep(R+3.5*h,R-3.5*h,dd)),max(s.x,.95-.95*pow(min(dd/(1.126*R),1.),7.)-.03*n*m),free);s.w=max(s.w,m*D.e.x*(1.+.31*n)*mix(1.,.52,smoothstep(.15,.9,t/D.c.z)*step(2e4,D.a.y))); // a ball this size takes minutes to swell and cools as it does
     let gnd=D.b.z;
     // a shock heats the air it runs through for good, less and less with distance. That warm shell holds about half as much heat again as the ball, and the ball climbs inside it
     if(D.p.y<3e4){let x=dd/R;s.x=max(s.x,U.nB.w*exp(-(x-1.)/.6)*smoothstep(3.4,2.4,x)*smoothstep(.5,.9,t/D.c.z));}

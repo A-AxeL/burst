@@ -159,7 +159,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
 <dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 to 6</dt><dd>Orbit, ground, fly, bomb, planet, ISS</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
-<p class="note">Burst v0.14.0, <span id="h-f"></span></p></section>
+<p class="note">Burst v0.15.0, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
 <dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-m0">Ground shake</dt><dd id="h-m"></dd><dt id="h-k0">Lost to space</dt><dd id="h-k"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
@@ -357,9 +357,10 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
    // and gas hot enough to glow evens out by its own light as well
    let B2=9.8*((dyp.x-dym.x)/(2.*hO)+N2g(p.y));let nu=U.gy.w*sqrt(clamp(S2-B2*2.5,0.,9.*S2))*dt;let kv=min(nu,.11);let ks=min(nu*2.5+min(dt*.6,.08)*smoothstep(1.5,4.,d0.w),.13);
    // what is traded is momentum, not speed: a wisp of thin hot gas cannot shove dense cold air about, the cold air stops it
-   let ri=1.-clamp(d0.x,0.,.94);let rj=.5*(ri+1.)-.5*clamp(vec4f(dxp.x,dxm.x,dyp.x,dym.x),vec4f(0.),vec4f(.94));let rk=.5*(ri+1.)-.5*clamp(vec2f(dzp.x,dzm.x),vec2f(0.),vec2f(.94));
-   let m6=kv*(dot(rj,vec4f(1.))+rk.x+rk.y);let dm=(rj.x*(xp-c0)+rj.y*(xm-c0)+rj.z*(yp-c0)+rj.w*(ym-c0)+rk.x*(zp-c0)+rk.y*(zm-c0)).xyz;
-   v+=kv*dm/(ri*(1.-6.*kv)+m6);qx+=ks*(xp+xm+yp+ym+zp+zm-6.*c0).w;let ds=ks*(dxp+dxm+dyp+dym+dzp+dzm-6.*d0);s=vec4f(s.x+ds.x,max((s+ds).yzw,vec3f(0.)));}}}
+   // what one side gains the other loses, so each face carries the same amount both ways, never more than the lighter side can bear
+   let ri=1.-clamp(d0.x,0.,.94);let r1=1.-clamp(vec4f(dxp.x,dxm.x,dyp.x,dym.x),vec4f(0.),vec4f(.94));let r2=1.-clamp(vec2f(dzp.x,dzm.x),vec2f(0.),vec2f(.94));
+   let k1=min(kv*.5*(r1+ri),.11*min(r1,vec4f(ri)))/ri;let k2=min(kv*.5*(r2+ri),.11*min(r2,vec2f(ri)))/ri;
+   v+=(k1.x*(xp-c0)+k1.y*(xm-c0)+k1.z*(yp-c0)+k1.w*(ym-c0)+k2.x*(zp-c0)+k2.y*(zm-c0)).xyz;qx+=ks*(xp+xm+yp+ym+zp+zm-6.*c0).w;let ds=ks*(dxp+dxm+dyp+dym+dzp+dzm-6.*d0);s=vec4f(s.x+ds.x,max((s+ds).yzw,vec3f(0.)));}}}
  // where a fast flow along the ground lifts damp air, water condenses and the heat of it drives updraughts that grow quickest at the size of one cell. Real eddies would mix that away, so mix it
  if(U.det[0].g.y<0.){let u1=(p-U.domO.xyz)/LO;let y0=max(U.vo.x,U.det[0].a.y);let k=max(max(smoothstep(-.01,-.08,s.x),smoothstep(40.,110.,length(v.xz-wnd.xz))),.75*smoothstep(3.*y0,1.8*y0,p.y));
   if(k>0.&&all(u1>vec3f(.02))&&all(u1<vec3f(.98))){let a=wide(tv,u1,1.15/N)-textureSampleLevel(tv,smp,u1,0.);v+=k*a.xyz;qx+=k*a.w;let b=wide(ts,u1,1.15/N)-textureSampleLevel(ts,smp,u1,0.);s=vec4f(s.x+k*b.x,max((s+k*b).yzw,vec3f(0.)));}}
@@ -392,7 +393,8 @@ fn wide(t:texture_3d<f32>,u:vec3f,r:f32)->vec4f{return .5*textureSampleLevel(t,s
     let dir=normalize(rv+vec3f(.001));
     let n=vn3(dir*3.+D.c.w)*.35+vn3(dir*7.+D.c.w*2.)*.35+vn3(dir*15.+D.c.w*3.)*.30;
     let R=max(D.d.x*select(.99+.02*n,.78+.40*n,D.e.x<4.5),min(1.,h));let dd=length(rv*vec3f(1.,D.g.y,1.));let m=smoothstep(R+h,R-h,dd);
-    s.x=mix(s.x,max(s.x,.91-.04*n),m);s.w=max(s.w,m*D.e.x*(1.+.31*n)*mix(1.,.52,smoothstep(.15,.9,t/D.c.z)*step(2e4,D.a.y))); // a ball this size takes minutes to swell and cools as it does
+    let free=(1.-smoothstep(.05,.35,D.b.z))*step(4.5,D.e.x); // in open air the ball is hottest in the middle and fades into the air the shock has warmed (Sedov). One full of torn-up soil keeps a sharp edge
+    s.x=mix(mix(s.x,max(s.x,.91-.04*n),smoothstep(R+3.5*h,R-3.5*h,dd)),max(s.x,.95-.95*pow(min(dd/(1.126*R),1.),7.)-.03*n*m),free);s.w=max(s.w,m*D.e.x*(1.+.31*n)*mix(1.,.52,smoothstep(.15,.9,t/D.c.z)*step(2e4,D.a.y))); // a ball this size takes minutes to swell and cools as it does
     let gnd=D.b.z;
     // a shock heats the air it runs through for good, less and less with distance. That warm shell holds about half as much heat again as the ball, and the ball climbs inside it
     if(D.p.y<3e4){let x=dd/R;s.x=max(s.x,U.nB.w*exp(-(x-1.)/.6)*smoothstep(3.4,2.4,x)*smoothstep(.5,.9,t/D.c.z));}
@@ -2654,7 +2656,8 @@ function advance(dt){tick(dt);if(!S.dets.length)return;if(broken()||inSpace()){f
 
   if(late()){flush();debt=0;solved=S.t;fire.to=null;fire.I*=Math.exp(-dt/60);if(fire.I<1)fire.I=0;lateStep(dt);return}
   const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young);
-  if(debt>=due*4||due<=dt*1.2){flush();begin(debt);flush();return}
+  // when time runs fast one step would carry the gas many cells at once, and updraughts come apart. Take several shorter ones, as far as the graphics card can afford
+  if(debt>=due*4||due<=dt*1.2){const d=debt,n=clamp(Math.ceil(d*umax/(h*2.2)),1,ema>30?2:S.kind==='vol'?4:3);flush();for(let i=0;i<n;i++){begin(d/n);flush()}return}
   if(fx)for(let n=clamp(Math.ceil(8.5*dt/Math.max(due,1e-6)),1,8);n&&fx;n--)slice();
   else if(debt>=due){begin(debt);slice()}}
 function begin(dt){
