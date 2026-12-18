@@ -144,8 +144,11 @@ fn pat(k:i32,c:vec3f,u:vec2f,l:vec3f,s:f32,f:f32)->Pa{var o=Pa(c,0.,0.);let fine
  return o;}
 fn ggx(n:vec3f,v:vec3f,l:vec3f,ro:f32,f0:vec3f,wd:f32)->vec3f{let h=normalize(v+l);let a0=ro*ro;let a=sat(a0+wd*.5);let a2=a*a;let nh=sat(dot(n,h));let nl=sat(dot(n,l));let nv=max(dot(n,v),.02);let d=a2/(PI*pow(nh*nh*(a2-1.)+1.,2.))*(a0*a0/max(a2,1e-5)*.5+.5);let k=(ro+1.)*(ro+1.)/8.;let g=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));return (f0+(1.-f0)*pow(1.-sat(dot(h,v)),5.))*min(d*g,200.)*nl;}
 // cracks run out from where the load was, forking
-fn crk(p:vec2f,am:f32,f:f32)->f32{if(am<=0.){return 0.;}var m=0.;for(var i=0;i<2;i++){let s=1.1+f32(i)*2.3;let q=p*s+vec2f(vn2(p*3.1*s+9.),vn2(p*3.1*s+31.))*.55;let c=floor(q);var a=9.;var b=9.;for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let g=vec2f(f32(x),f32(y));let h=g+vec2f(h12(c+g),h12(c+g+17.3))-(q-c);let d=dot(h,h);if(d<a){b=a;a=d;}else if(d<b){b=d;}}}
-  let e=(sqrt(b)-sqrt(a))/s;let on=smoothstep(1.-am*(1.05-.35*f32(i)),1.15-am*(.9-.35*f32(i)),vn2(p*.9+f32(i)*5.)*.75+.25);m=max(m,smoothstep(.0022*am+f*.8,.0004,e)*on);}return m;}
+// cracks: lines along some of the edges between cells, so they run and branch instead of closing into a net. Wider strokes where the wall took more
+fn crk(p:vec2f,am:f32,f:f32)->f32{if(am<=0.){return 0.;}var m=0.;for(var i=0;i<2;i++){let s=.9+f32(i)*2.1;let q=p*s+vec2f(vn2(p*2.3*s+9.),vn2(p*2.3*s+31.))*.7;let c=floor(q);var a=9.;var b=9.;var ca=vec2f(0);var cb=vec2f(0);
+  for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let g=vec2f(f32(x),f32(y));let h=g+vec2f(h12(c+g),h12(c+g+17.3))-(q-c);let d=dot(h,h);if(d<a){b=a;cb=ca;a=d;ca=c+g;}else if(d<b){b=d;cb=c+g;}}}
+  let e=(sqrt(b)-sqrt(a))/s;let pr=h12(ca+cb*1.618+f32(i)*7.);let reg=sat(vn2(p*.35+f32(i)*3.)*1.6-.25);let keep=step(pr,am*(.55-.2*f32(i))*reg+.02*am);
+  m=max(m,smoothstep((.0009+.0011*am*(1.-f32(i)*.5))+f*.7,.0002,e)*keep);}return m;}
 @fragment fn fs(i:V,@builtin(front_facing) ff:bool)->@location(0) vec4f{
  let M=MT[u32(i.m.x+.5)];let k=i32(M.d.y+.5);let v=i.p-R.ro.xyz;let dist=length(v);let d=v/dist;var n=normalize(i.n);let thinS=k==19||k==15;if(thinS&&dot(n,d)>0.){n=-n;}
  let f=dist*U.cr.w*2./U.res.x/max(abs(dot(n,d)),.15);let ux=dpdx(i.u);let uy=dpdy(i.u);let px=dpdx(i.l);let py=dpdy(i.l);let wx=dpdx(i.p);let wy=dpdy(i.p);
@@ -159,7 +162,7 @@ fn crk(p:vec2f,am:f32,f:f32)->f32{if(am<=0.){return 0.;}var m=0.;for(var i=0;i<2
  var sc=0.;let rest=i.m.w<.5||i.m.w>=0.;if(R.fy.y>.5&&R.fx.y>2.&&M.d.w>0.){let pr=i.l;let nl=dot(normalize(i.n),R.bu.xyz);let ob=n*max(.012,R.lo.w/2048.*4.)+R.bu.xyz*R.lo.w/2048.*2.;let q=R.fx.y*R.buC.w*(one(2,i.p+ob)+one(2,i.p+ob+vec3f(.011,.007,0.))+one(2,i.p+ob-vec3f(.009,.010,0.)))/3.*sat(select(dot(n,R.bu.xyz),abs(dot(n,R.bu.xyz)),thinS)-.03)+i.m.y;
   let e=q*M.d.w*(.8+.4*vn3(pr*31.));sc=smoothstep(3.5,16.,e);A.a=mix(A.a,A.a*vec3f(.62,.44,.28),smoothstep(2.,6.,e));A.a=mix(A.a,vec3f(.016,.014,.013),sc);ro=mix(ro,.9,sc);
   em+=vec3f(1.,.22,.03)*smoothstep(.80,.95,vn3(pr*38.+vec3f(0.,R.fy.w*.2,0.)))*smoothstep(9.,15.,e)*1.6*R.fl[0].z*(.6+.4*sin(R.fy.w*5.+pr.x*90.));}
- if((R.fx.w>0.||i.m.z>0.)&&(k==4||k==12||k==0||k==5||k==18)){let am=max(R.fx.w,i.m.z);let c=crk(i.u,am,f);A.a*=1.-.86*c;}
+ if((R.fx.w>0.||i.m.z>0.)&&(k==4||k==12||k==0||k==5||k==18)){let am=max(R.fx.w,i.m.z);let c=crk(i.u,am,f);A.a*=1.-.72*c;}
  // dust that came down settles on whatever faces up
  if(R.fl[1].x>.004&&n.y>.35){let s=R.fl[1].x*smoothstep(.35,.9,n.y)*(.45+.75*fb3(i.p*4.));let dc=R.fl[1].yzw;A.a=mix(A.a,dc*(.8+.35*vn3(i.p*60.)),sat(s));ro=mix(ro,.95,sat(s));}
  let metal=step(.5,M.d.x);let f0=mix(vec3f(M.d.x),A.a,metal);let df=A.a*(1.-metal);let V0=-d;
@@ -236,7 +239,7 @@ W_I.air=W_R.fs+R_SKY+R_RU+R_GI+R_RSH+/*wgsl*/`
 @fragment fn fs(@builtin(position) q0:vec4f)->@location(0) vec4f{let q=vec4f(min(q0.xy*2.,U.res.xy-.5),0.,0.);let nd=vec2f(q.x/U.res.x*2.-1.,1.-q.y/U.res.y*2.);let rd=toR(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y);let rl=length(rd);let d=rd/rl;let z=textureLoad(dep,vec2i(q.xy),0);let sd=select(99.,R.ro.w/max(z,1e-9)*rl,z>1e-9);
  let iv=1./(d+vec3f(1e-6));let a=(R.lo.xyz-.15-R.ro.xyz)*iv;let b=(R.hi.xyz+.15-R.ro.xyz)*iv;let t1=min(mn3(max(a,b)),sd);let t0=max(mx3(min(a,b)),0.);if(t1<=t0){discard;}
  let ig=fract(52.9829189*fract(dot(floor(q0.xy)+fract(U.pcam.w*.125)*44.7,vec2f(.06711056,.00583715))));let n=22;let st=(t1-t0)/f32(n);var L=vec3f(0);var T=1.;let D=R.fx.x;let ms=dot(d,R.sun.xyz);let mb=dot(d,R.bu.xyz);let ps=.05+.30*pow(sat(ms*.5+.5),6.);let pb=.030+.17*pow(sat(mb*.5+.5),6.);
- for(var i=0;i<n;i++){let p=R.ro.xyz+d*(t0+(f32(i)+ig)*st);let w=vn3(p*2.1+vec3f(R.fy.w*.13,-R.fy.w*.05,R.fy.w*.08))*.6+vn3(p*5.3-vec3f(0.,R.fy.w*.11,0.))*.4;let s=D*(.35+1.3*w)*(1.+.8*sat(D-.25)*smoothstep(1.2,-.2,p.y));let tr=exp(-s*st);
+ for(var i=0;i<n;i++){let p=R.ro.xyz+d*(t0+(f32(i)+ig)*st);let w=vn3(p*2.1+vec3f(R.fy.w*.13,-R.fy.w*.05,R.fy.w*.08))*.6+vn3(p*5.3-vec3f(0.,R.fy.w*.11,0.))*.4;let s=D*.55*(.35+1.3*w)*(1.+.8*sat(D-.25)*smoothstep(1.2,-.2,p.y));let tr=exp(-s*st);
   var E=R.sunC.xyz*one(0,p)*ps+R.buC.xyz*one(1,p)*pb+(giS(gA,p,vec3f(0,1,0))+giS(gA,p,vec3f(0,-1,0))+R.buC.xyz*(giS(gB,p,vec3f(0,1,0))+giS(gB,p,vec3f(0,-1,0))))*.07;
   for(var j=0;j<4;j++){let l=R.lp[j];if(l.w>0.){let q=l.xyz-p;E+=R.lc[j].xyz/(dot(q,q)+.06)*.08;}}
   L+=T*(1.-tr)*E*vec3f(.97,.92,.85);T*=tr;}
