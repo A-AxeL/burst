@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0 - 2026-12-17
+- Fixed: walking inside a room went wrong whenever the room did not face the same way as the world. W could walk you backwards or sideways, and D to the left. Walking now always follows where you look.
+- Fixed: when the blast knocked you over inside a room, the whole room could jump to a new spot in the street.
+- Walls break in pieces. The house walls are courses of plaster and brick, about half a metre each, over studs. They hold hardest at the corners, the floor and the top, and give first in the middle of a span and at the corners of the window and door. A moderate blast punches a ragged hole in the wall facing it. A stronger one brings most of the walls in.
+- Damage comes in order. The wall facing the blast goes first and flies in at up to 30 m/s, the side walls a moment later, and the back wall falls outward. The ceiling sags and comes down over the next second or so, in 70 pieces that swing down from one edge. The roof is torn off and thrown, instead of vanishing.
+- Doors are torn off their hinges in a strong blast.
+- The office's side and back partitions break up too. In the basement, the boards of the floor above give way between the joists. The car has a bag, a phone, a can and papers that fly about.
+- Debris and furniture come to rest instead of trembling on the floor.
+- Cracks run and branch along a few lines instead of covering every wall in a net.
+- The dust after a collapse is thinner and clears in seconds, so you can see what happened.
+
 ## 0.20.0 - 2026-12-17
 - Five rooms to live through a blast in, under Camera: a living room, a car stuck in traffic, a high-rise office, a basement and an observation bunker. Each has its own scene under Scenes > Inside, and each can be placed anywhere on any ground.
 - What is inside them is modelled and lit, not painted on: daylight and the flash cast soft shadows from the window frame, the curtains and the furniture. Light bounces off walls and floors, the flash included, and lamps shine and cast shadows of their own. Floors, tiles and glass mirror the room. Dust hangs in the air and shows the light shafts.
