@@ -1,5 +1,9 @@
 /* ---------- controls ---------- */
 const K={};
+// a finger: the stick moves you in ground, fly and room views; it is shown on touch screens only
+const TOUCH=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1&&!matchMedia('(pointer:fine)').matches,STK={x:0,y:0,up:0};
+const TOUCHH={orbit:'Drag to turn, pinch to zoom, two fingers to pan.',ground:'Drag to look, the stick to walk, pinch to zoom the lens.',fly:'Drag to look, the stick to fly, the arrows to climb and sink.',in:'Drag to look, the stick to walk about the room.',car:'Drag to look round. You stay in your seat.'};
+function pad(){const p=$('#pad');if(!p)return;const on=TOUCH&&(S.cam==='ground'&&S.shel!=='car'||S.cam==='fly')&&!S.bomb;p.hidden=!on;$('#ud').hidden=S.cam!=='fly';if(!on){STK.x=STK.y=STK.up=0}}
 const n3=(x,d=3)=>(+x.toPrecision(d)).toLocaleString('en',{maximumFractionDigits:6});
 // big numbers in words, and past those as a power of ten
 const WORD=[[1e24,'septillion'],[1e21,'sextillion'],[1e18,'quintillion'],[1e15,'quadrillion'],[1e12,'trillion'],[1e9,'billion'],[1e6,'million']];
@@ -132,7 +136,7 @@ $('#pre-t').onclick=e=>{const b=e.target.closest('button');if(b)showGrp(+b.datas
 let tab='what';const showTab=t=>{tab=t;document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);document.querySelectorAll('#wep-t button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$('#draw').scrollTop=0};
 $('#wep-t').onclick=e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t)};showTab('what');
 $('#x').onclick=()=>show(null);$('#now').onclick=()=>show(open?null:curPre>=0?'pre':'wep');
-let camWas='',hintT=0;const hint=()=>{const k=S.cam==='ground'&&S.shel!=='out'?S.shel:S.cam;$('#rooms').hidden=S.cam!=='ground'||!!S.bomb;if(camWas===k)return;camWas=k;$('#help').textContent=HELP[k]||HELP.in;$('#help').classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>$('#help').classList.remove('on'),7000)};
+let camWas='',hintT=0;const hint=()=>{const k=S.cam==='ground'&&S.shel!=='out'?S.shel:S.cam;$('#rooms').hidden=S.cam!=='ground'||!!S.bomb;if(camWas===k)return;camWas=k;$('#help').textContent=(TOUCH&&TOUCHH[k])||HELP[k]||HELP.in;pad();$('#help').classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>$('#help').classList.remove('on'),7000)};
 // the bomb view: stand next to it, let time run by powers of ten, then fall back to the wide shot
 function seeBomb(on=!S.bomb){if(on&&S.kind==='vol')return;if(on){if(S.dets.length||S.queue.length)$('#rst').click();setCam('orbit');S.bomb=true;S.speed='auto';cam.bl=0;cam.bz=cam.gbz=1;const k=bombKind();cam.yaw=cam.gyaw=k===4||k===6?.45:k===5?.5:.75;cam.pitch=cam.gpitch=[.02,.05,.05,-.12,.10,.10,.10,.05,-.05,.10,.10,.14,-.08,.05,.10,.05,.22,.04,.10,.16,.10,.05,.12][k];show(null)}else setCam('orbit');sync()}
 $('#bomb').onclick=()=>seeBomb();$('#see').onclick=()=>seeBomb(true);
@@ -199,3 +203,15 @@ function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#rs-n').textContent='Drawing '
 $('#map').onclick=e=>{const r=e.target.getBoundingClientRect();if(!FO.mc)return;const x=FO.mc[0]+((e.clientX-r.left)/r.width-.5)*mapW,z=FO.mc[1]+((e.clientY-r.top)/r.height-.5)*mapW;S.dist=clamp(Math.hypot(x,z)/1000,.01,1e6);setCam('ground');cam.gp=[x,z];sync()};
 function fail(m){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.textContent=m}
 (async()=>{try{await initGPU();camera(0.01);preset(0);if(innerWidth>640)show('pre');$('#load').hidden=true;window.__ready=1;if(!window.__manual)requestAnimationFrame(loop)}catch(e){console.error(e);window.__fail=String(e);fail(String(e).includes('nogpu')?'This needs WebGPU. Open it in current Chrome or Edge on a PC with graphics acceleration turned on.':'Could not start the renderer: '+(e.message||e))}})();
+// the stick: how far the knob is pushed sets the speed; let go and it springs back
+{const st=$('#stick'),kn=st.querySelector('i');let id=null,c=[0,0];const R=46;
+ const mv=e=>{let dx=e.clientX-c[0],dy=e.clientY-c[1];const l=Math.hypot(dx,dy);if(l>R){dx*=R/l;dy*=R/l}kn.style.transform=`translate(${dx}px,${dy}px)`;const m=Math.min(l/R,1),a=m<.15?0:(m-.15)/.85;STK.x=dx/R*a/Math.max(m,1e-3);STK.y=-dy/R*a/Math.max(m,1e-3)};
+ st.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();id=e.pointerId;st.setPointerCapture(id);const r=st.getBoundingClientRect();c=[r.left+r.width/2,r.top+r.height/2];mv(e)});
+ st.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});
+ const up=e=>{if(e.pointerId!==id)return;id=null;STK.x=STK.y=0;kn.style.transform=''};st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
+ for(const[b,v]of[['#up',1],['#dn',-1]]){const el=$(b);el.addEventListener('pointerdown',e=>{e.preventDefault();STK.up=v;el.setPointerCapture(e.pointerId)});for(const t of['pointerup','pointercancel','lostpointercapture'])el.addEventListener(t,()=>{if(STK.up===v)STK.up=0})}}
+// keep the readings clear of the bars, whatever they wrap to
+{const fit=()=>{const r=document.documentElement.style;r.setProperty('--camh',$('#cams').offsetHeight+'px');r.setProperty('--acth',$('#act').offsetHeight+'px');const rl=$('#rail'),wide=getComputedStyle(rl).gridAutoFlow==='column';r.setProperty('--railh',wide?rl.offsetHeight+8+'px':'0px')};
+ const ro=new ResizeObserver(fit);for(const e of['#cams','#act','#rail'])ro.observe($(e));addEventListener('resize',fit);fit()}
+if(TOUCH)document.body.classList.add('touch');
+

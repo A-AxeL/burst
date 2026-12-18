@@ -83,14 +83,16 @@ const bombKind=()=>S.m??kindModel()??(S.h<-.5?S.env===2?10:11:S.W<1?9:S.h<12?S.e
 const bombAt=k=>k===10||k===11||k===14||k>15&&k<20||k===22?[0,0,0]:k===20?[0,Math.max(S.h,modelS(k)*.75),0]:k===21?[0,5*modelS(k),0]:[0,S.h,0];
 // the newer models come in any size
 const bombBox=k=>{const B=BOMB[k],s=modelS(k);return s===1?B:{b:B.b.map(x=>x*s),v:B.v*s,up:(B.up||0)*s}};
-const QUAL={Low:{N:96,v:.4,st:150},Medium:{N:128,v:.5,st:210},High:{N:160,v:.7,st:320},Ultra:{N:224,v:.85,st:440}};
+// Low is for phones: a coarser grid, fewer steps through the cloud, fewer pixels
+const QUAL={Low:{N:64,v:.34,st:110},Medium:{N:128,v:.5,st:210},High:{N:160,v:.7,st:320},Ultra:{N:224,v:.85,st:440}};
 const S={W:21,h:30,env:0,lat:33.677,lon:-106.475,tod:7.6,rh:.35,wind:6,num:1,spread:3000,speed:'auto',paused:false,follow:true,fly:1,cam:'orbit',dist:9,rings:false,sound:true,q:'High',rs:1,ev:0,
  dets:[],queue:[],t:0,cirrus:.35};
 const FOV={orbit:46,ground:68,room:76,fly:60,planet:38,iss:52};
 const away=()=>S.cam==='orbit'||S.cam==='planet'||S.cam==='iss';
 // yaw/pitch/zoom/pan drive orbit, fy/fp drive ground and fly; g* are the goals the view eases toward
 const cam={yaw:.6,pitch:.07,zoom:1,pan:[0,0,0],gyaw:.6,gpitch:.07,gzoom:1,gpan:[0,0,0],fy:0,fp:0,gfy:0,gfp:0,aim:true,p:[0,50,9000],vel:[0,0,0],gp:[0,0],bz:1,gbz:1,nr:.5,fov:46,scale:9000,ty:800,tx:0,tz:0,shake:0,bl:0,bd:.7,bp:[0,0,0],bf:[0,0,1],br:null,pl:{la:20,lo:0,alt:1.4e7,gla:20,glo:0,galt:1.4e7}};
-try{const s=JSON.parse(localStorage.getItem('burst')||'{}');if(QUAL[s.q])S.q=s.q;if(s.rs)S.rs=clamp(+s.rs,.4,1)}catch{}
+const PHONE=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=900;
+try{const s=JSON.parse(localStorage.getItem('burst')||'{}');if(QUAL[s.q])S.q=s.q;else if(PHONE)S.q='Low';if(s.rs)S.rs=clamp(+s.rs,.4,1)}catch{}
 const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const save=()=>{try{localStorage.setItem('burst',JSON.stringify({q:S.q,rs:S.rs}))}catch{}};
 
@@ -100,7 +102,7 @@ const DF=32; // numbers per burst in the uniforms
 const ubuf=new Float32Array(4*(33+MAXD*DF/4+44));
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
-function mod(code,label){return dev.createShaderModule({code:W_COMMON+code,label});}
+function mod(code,label){return dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});}
 function cp(code,label,constants){return dev.createComputePipelineAsync({layout:'auto',label,compute:{module:mod(code,label),entryPoint:'main',constants}});}
 function bg(pipe,map){const k=key(pipe)+'|'+Object.entries(map).map(([a,b])=>a+':'+key(b)).join(',');let g=cacheBG.get(k);if(!g){
   g=dev.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:Object.entries(map).map(([b,r])=>({binding:+b,resource:r instanceof GPUBuffer?{buffer:r}:r}))});cacheBG.set(k,g);}return g;}
@@ -120,7 +122,7 @@ async function initGPU(){
   const ti=new Uint32Array(512*326*6);for(let r=0,n=0;r<326;r++)for(let a=0;a<512;a++){const b=(a+1)%512,p=r*512+a,q=p+512,u=r*512+b,v=u+512;ti.set([p,q,u,u,q,v],n);n+=6}G.ibT=ib(ti);
   G.US=dev.createBuffer({size:ubuf.byteLength,usage:72});
   G.SU=[0,1,2].map(()=>dev.createBuffer({size:ubuf.byteLength,usage:72}));
-  const smt=dev.createTexture({size:[2048,2048,3],format:'depth32float',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});G.smT=smt.createView({dimension:'2d-array'});G.smL=[0,1,2].map(i=>smt.createView({dimension:'2d',baseArrayLayer:i,arrayLayerCount:1}));
+  G.smN=S.q==='Low'?1024:2048;const smt=dev.createTexture({size:[G.smN,G.smN,3],format:'depth32float',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});G.smT=smt.createView({dimension:'2d-array'});G.smL=[0,1,2].map(i=>smt.createView({dimension:'2d',baseArrayLayer:i,arrayLayerCount:1}));
   G.smS=dev.createSampler({compare:'less-equal',magFilter:'linear',minFilter:'linear'});
   G.red=dev.createBuffer({size:64,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC|GPUBufferUsage.COPY_DST});
   G.exp=dev.createBuffer({size:16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC});
@@ -150,7 +152,7 @@ async function initGPU(){
   G.skyT=dev.createTexture({size:[192,192],format:H,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING}).createView();
   const nt=tex3(128,'rgba8unorm');G.nz=nt.createView();
   const e=dev.createCommandEncoder();const c=e.beginComputePass();run(c,P.noise,{0:G.U,1:G.nz},32,32,32);c.end();dev.queue.submit([e.finish()]);
-  G.np={Low:40000,Medium:80000,High:140000,Ultra:260000};G.prt=dev.createBuffer({size:260000*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+  G.np={Low:18000,Medium:80000,High:140000,Ultra:260000};G.prt=dev.createBuffer({size:260000*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   G.foT=dev.createTexture({size:[FG,FG,3],format:'rg8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});G.foV=G.foT.createView({dimension:'2d-array'});G.crB=dev.createBuffer({size:CR.max*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   allocSim();}
 let simTex=[];
@@ -162,7 +164,7 @@ function allocSim(){
 }
 let R={w:0,h:0},rt=[];
 function resize(){
-  const d0=Math.min(devicePixelRatio||1,2),dpr=d0*S.rs*dyn,ow=Math.max(16,Math.round(cv.clientWidth*d0)),oh=Math.max(16,Math.round(cv.clientHeight*d0)),w=Math.max(16,Math.round(cv.clientWidth*dpr)),h=Math.max(16,Math.round(cv.clientHeight*dpr)),q=QUAL[S.q].v*dynV;
+  const d0=Math.min(devicePixelRatio||1,S.q==='Low'?1.25:2),dpr=d0*S.rs*dyn,ow=Math.max(16,Math.round(cv.clientWidth*d0)),oh=Math.max(16,Math.round(cv.clientHeight*d0)),w=Math.max(16,Math.round(cv.clientWidth*dpr)),h=Math.max(16,Math.round(cv.clientHeight*dpr)),q=QUAL[S.q].v*dynV;
   if(cv.width!==ow||cv.height!==oh){cv.width=ow;cv.height=oh}
   const vw=Math.ceil(w*q),vh=Math.ceil(h*q);if(R.w===w&&R.h===h&&R.vw===vw)return;
   rt.forEach(t=>t.destroy());rt=[];cacheBG.clear();R={w,h,vw,vh};
@@ -492,7 +494,7 @@ const SHL=[0,0,0];
 function shadowCams(u,sd){
   const c=last.c,o=132+MAXD*DF,nr=near(),p=c.p,f=c.f;SHL.fill(0);u.fill(0,o,o+52);
   if(S.env!==1&&!(S.env===4&&nr))return;
-  const put=(i,d,q,r,bias)=>{const a=V.norm(V.cross(Math.abs(d[1])>.95?[1,0,0]:[0,1,0],d)),b=V.cross(d,a),tx=2*r/2048,x=Math.round(V.dot(a,q)/tx)*tx,y=Math.round(V.dot(b,q)/tx)*tx,Z=Math.max(12000,2.4*r/Math.max(d[1],.06)); // deep enough for a low sun raking across the whole square
+  const put=(i,d,q,r,bias)=>{const a=V.norm(V.cross(Math.abs(d[1])>.95?[1,0,0]:[0,1,0],d)),b=V.cross(d,a),tx=2*r/G.smN,x=Math.round(V.dot(a,q)/tx)*tx,y=Math.round(V.dot(b,q)/tx)*tx,Z=Math.max(12000,2.4*r/Math.max(d[1],.06)); // deep enough for a low sun raking across the whole square
     u.set([a[0]/r,b[0]/r,-d[0]/Z,0,a[1]/r,b[1]/r,-d[1]/Z,0,a[2]/r,b[2]/r,-d[2]/Z,0,-x/r,-y/r,.5+V.dot(d,q)/Z,1],o+i*16);u[o+48+i]=bias*12000/Z;SHL[i]=1};
   const fl=V.norm([f[0],0,f[2]]),at=k=>[p[0]+fl[0]*k,0,p[2]+fl[2]*k],gy=groundY(p[0],p[2]),H=p[1]-gy,forest=S.env===4;
   if(sd[1]>.02){
@@ -533,7 +535,7 @@ function camera(dt){
     cam.scale+=(want-cam.scale)*k;
     const ty=broken()?-RE*.8:D?Math.max(b?b.y1*.46:0,Math.max(D.h,0)*.8):Math.max(S.h,0)*.6+S.dist*35;cam.ty+=(ty-cam.ty)*k;
     if(b){cam.tx+=((b.x0+b.x1)/2-cam.tx)*k;cam.tz+=((b.z0+b.z1)/2-cam.tz)*k}else if(!D){cam.tx*=1-k;cam.tz*=1-k}}
-  const ax=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0),az=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),ay=(K.KeyE?1:0)-(K.KeyQ?1:0),fast=K.ShiftLeft||K.ShiftRight?5:K.ControlLeft?.2:1;
+  const ax=clamp((K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+STK.x,-1,1),az=clamp((K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)+STK.y,-1,1),ay=clamp((K.KeyE?1:0)-(K.KeyQ?1:0)+STK.up,-1,1),fast=K.ShiftLeft||K.ShiftRight?5:K.ControlLeft?.2:1;
   let p,f,rr=null;
   if(S.bomb){ // close to the bomb, then backing away at the pace of the fireball
     const k=bombKind(),B=bombBox(k),q=bombAt(k),R_=D&&D.type<2?D.Rf*ballF(D):0;cam.yaw+=(cam.gyaw-cam.yaw)*e;cam.pitch+=(cam.gpitch-cam.pitch)*e;cam.bz+=(cam.gbz-cam.bz)*ez(9);

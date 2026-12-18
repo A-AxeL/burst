@@ -1,5 +1,5 @@
 const MAXD=6;
-const W_COMMON=/*wgsl*/`
+const W_COMMON=/*wgsl*/`/*SMN*/
 // p: place, age. a: yield kt, ball radius, shock radius, dust radius. b: light, type, how much ground it took in, vapour. c: crater, dust, growth time, seed
 // d: ball radius now, its surface temperature, burn radius or jet speed, jet radius. e: gas temperature, cooling, smoke made, heat given off (1 = like a nuclear burst)
 // f: smoke colour, how much of it. g: length of the heat pulse, flatness, sparks, kind of sparks

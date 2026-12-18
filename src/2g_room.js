@@ -90,12 +90,13 @@ override K:i32=0;
 @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let v=VX[i];_=BX[0].c.x;_=U.res.x;if(PT[v.m>>8u].x.x>.5||(v.m&255u)==0u){return vec4f(0,0,-1,0);}let p=place(v).p;if(K==0){return R.s0*vec4f(p,1.);}if(K==1){return R.s1*vec4f(p,1.);}return R.s2*vec4f(p,1.);}`;
 const R_RSH=/*wgsl*/`
 @group(0) @binding(7) var sT:texture_depth_2d_array;
+const SMD=f32(SMN);
 @group(0) @binding(8) var sS:sampler_comparison;
 fn smx(k:i32,p:vec3f)->vec3f{var c:vec4f;if(k==0){c=R.s0*vec4f(p,1.);}else if(k==1){c=R.s1*vec4f(p,1.);}else{c=R.s2*vec4f(p,1.);}return vec3f(c.x*.5+.5,.5-c.y*.5,c.z);}
 fn vog(i:i32,n:i32,a:f32)->vec2f{let r=sqrt((f32(i)+.5)/f32(n));let t=f32(i)*2.3999632+a;return vec2f(cos(t),sin(t))*r;}
 // how much of a light of half width tn (a tangent) is in sight. Edges start sharp at whatever throws the shadow and widen with distance
-fn soft(k:i32,p:vec3f,n:vec3f,l:vec3f,tn:f32,a:f32)->f32{let sc=R.lo.w;let tx=sc/2048.;let gz=1.-sat(abs(dot(n,l)));let c=smx(k,p+n*max(.006,tx*(1.5+3.*gz))+l*max(.004,tx*1.5));if(any(c.xy<vec2f(0.))||any(c.xy>vec2f(1.))){return 1.;}let dz=.0008;
- let rs=clamp(tn*R.hi.w*.42,.012,.42)/sc;var zb=0.;var nb=0.;for(var i=0;i<10;i++){let u=c.xy+vog(i,10,a)*rs;let z=textureLoad(sT,vec2i(clamp(u,vec2f(0),vec2f(.9999))*2048.),k,0);if(z<c.z-dz){zb+=z;nb+=1.;}}
+fn soft(k:i32,p:vec3f,n:vec3f,l:vec3f,tn:f32,a:f32)->f32{let sc=R.lo.w;let tx=sc/SMD;let gz=1.-sat(abs(dot(n,l)));let c=smx(k,p+n*max(.006,tx*(1.5+3.*gz))+l*max(.004,tx*1.5));if(any(c.xy<vec2f(0.))||any(c.xy>vec2f(1.))){return 1.;}let dz=.0008;
+ let rs=clamp(tn*R.hi.w*.42,.012,.42)/sc;var zb=0.;var nb=0.;for(var i=0;i<10;i++){let u=c.xy+vog(i,10,a)*rs;let z=textureLoad(sT,vec2i(clamp(u,vec2f(0),vec2f(.9999))*SMD),k,0);if(z<c.z-dz){zb+=z;nb+=1.;}}
  if(nb<.5){return 1.;}if(nb>9.5&&tn>.02&&gz<.85){return 0.;}let w=clamp((c.z-zb/nb)*R.hi.w*tn,.0022,.40)/sc;let m=select(16,36,w*sc>.05);var s=0.;for(var i=0;i<m;i++){s+=textureSampleCompareLevel(sT,sS,c.xy+vog(i,m,a)*w,k,c.z-dz);}return s/f32(m);}
 fn one(k:i32,p:vec3f)->f32{let c=smx(k,p);if(any(c.xy<vec2f(0.))||any(c.xy>vec2f(1.))){return 1.;}return textureSampleCompareLevel(sT,sS,c.xy,k,c.z-.001);}
 `;
@@ -159,7 +160,7 @@ fn crk(p:vec2f,am:f32,f:f32)->f32{if(am<=0.){return 0.;}var m=0.;for(var i=0;i<2
  if(k==10){em=M.c.xyz*R.fy.x*M.d.z*max(1.-R.fl[0].w*step(.5,fract(R.fy.w*11.)),0.);A.a=vec3f(.7);}
  var ro=clamp(M.c.w+A.r,.06,1.);let a0=fract(52.9829189*fract(dot(i.q.xy+fract(U.pcam.w*.125)*44.7,vec2f(.06711056,.00583715))))*6.2832;
  // what the flash burned: only where it could shine, so whatever stood in the way leaves its shape behind
- var sc=0.;let rest=i.m.w<.5||i.m.w>=0.;if(R.fy.y>.5&&R.fx.y>2.&&M.d.w>0.){let pr=i.l;let nl=dot(normalize(i.n),R.bu.xyz);let ob=n*max(.012,R.lo.w/2048.*4.)+R.bu.xyz*R.lo.w/2048.*2.;let q=R.fx.y*R.buC.w*(one(2,i.p+ob)+one(2,i.p+ob+vec3f(.011,.007,0.))+one(2,i.p+ob-vec3f(.009,.010,0.)))/3.*sat(select(dot(n,R.bu.xyz),abs(dot(n,R.bu.xyz)),thinS)-.03)+i.m.y;
+ var sc=0.;let rest=i.m.w<.5||i.m.w>=0.;if(R.fy.y>.5&&R.fx.y>2.&&M.d.w>0.){let pr=i.l;let nl=dot(normalize(i.n),R.bu.xyz);let ob=n*max(.012,R.lo.w/SMD*4.)+R.bu.xyz*R.lo.w/SMD*2.;let q=R.fx.y*R.buC.w*(one(2,i.p+ob)+one(2,i.p+ob+vec3f(.011,.007,0.))+one(2,i.p+ob-vec3f(.009,.010,0.)))/3.*sat(select(dot(n,R.bu.xyz),abs(dot(n,R.bu.xyz)),thinS)-.03)+i.m.y;
   let e=q*M.d.w*(.8+.4*vn3(pr*31.));sc=smoothstep(3.5,16.,e);A.a=mix(A.a,A.a*vec3f(.62,.44,.28),smoothstep(2.,6.,e));A.a=mix(A.a,vec3f(.016,.014,.013),sc);ro=mix(ro,.9,sc);
   em+=vec3f(1.,.22,.03)*smoothstep(.80,.95,vn3(pr*38.+vec3f(0.,R.fy.w*.2,0.)))*smoothstep(9.,15.,e)*1.6*R.fl[0].z*(.6+.4*sin(R.fy.w*5.+pr.x*90.));}
  if((R.fx.w>0.||i.m.z>0.)&&(k==4||k==12||k==0||k==5||k==18)){let am=max(R.fx.w,i.m.z);let c=crk(i.u,am,f);A.a*=1.-.72*c;}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0 - 2026-12-17
+- Low is now the phone setting, and phones start on it. It uses a coarser grid for the blast (64 cells a side instead of 96), fewer steps through the cloud, at most 1.25 screen pixels per point, smaller shadow maps (1024 instead of 2048) and fewer particles.
+- A thumb stick on touch screens, for walking in Ground view and in the rooms and for flying, with arrows to climb and sink in Fly view. The hints say what to do with your fingers instead of the keys.
+- A phone on its side gets its own layout: icon-only buttons down the left, panels the full height of the screen, a compact bottom bar beside the open panel, the camera bar hidden while a panel is open, and the readings on the right.
+- Upright on a phone, the camera bar is more compact, and the row of rooms scrolls instead of wrapping. The readings move down to stay clear of the bars, however many rows those take.
+- On touch screens, a button you have just tapped no longer stays greyed out (the hover look stuck after a tap) and shows as selected.
+
 ## 0.21.0 - 2026-12-17
 - Fixed: walking inside a room went wrong whenever the room did not face the same way as the world. W could walk you backwards or sideways, and D to the left. Walking now always follows where you look.
 - Fixed: when the blast knocked you over inside a room, the whole room could jump to a new spot in the street.
