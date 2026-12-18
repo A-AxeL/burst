@@ -594,7 +594,7 @@ fn aux(p:vec3f)->S{var r:S;r.d=0.;r.alb=vec3f(0);r.e=vec3f(0);r.h=0.;r.v=0.;r.o=
       let dn=(erode(b0*.62,n)*smoothstep(0.,.12,b0)*46.*(.35+.65*smoothstep(.2,.6,n))+b0*b0*(mix(.5,.15,up)+.35*(1.-exp(-age*.9))))*left*mix(1.,.55,1.-exp(-age*.7))*U.dom.w*U.sim.z/(U.m0.w*Rd);
       r.h=max(r.h,H*.55);r.o+=dn*max(H*1.1-p.y,0.)*.5/max(U.sunD.y,.2);r.v+=dn*sat(y*.8+.10)*mix(1.,.16+1.04*smoothstep(.34,.64,n),max(up,.75));r.d+=dn;r.alb+=dn*select(dustCol()*(.86+.28*b1)*mix(1.,1.14,up),vec3f(.92),U.env.x==2.);}}}
    if(D.a.w>0.&&D.b.y<1.5&&D.c.y>.05){let Ro=sqrt(max(R*R-D.p.y*D.p.y,0.));let Rf=D.a.w*4.2;let hm=bankH(D.a.w,dt);
-    if(left>.002&&rr<min(Ro,Rf)&&p.y<hm){let x=Ro-rr;let ag=x/345.;let s=pow(sat(1.22-rr/Rf),1.4);
+    if(left>.002&&rr<min(Ro,Rf)&&p.y<hm){let x=Ro-rr;let ag=x/345.;let s=pow(sat(1.22-rr/Rf),1.4)*smoothstep(1.,.8,rr/Rf);
      let hang=select(select(.0085,.004,U.env.x==3.),0.,U.env.x==2.);let fast=(1.-hang)*exp(-ag/(8.+16.*s));let slow=hang*left*(1.+1.5*exp(-ag/240.));let am0=s*D.c.y*(1.+1.6*exp(-x/45.))*mix(1.,.05+.42*s*s,up);
      if(am0*(fast+slow)>.0003){let dir=q/max(rr,1.);let lq=q-dir*s*75.*(1.-exp(-ag*.8));let sc=48.+D.a.w*.012;
       // broad drifts first: where the dust is deep, where the ground shows through
@@ -807,10 +807,10 @@ struct UP{v:vec4f,m:f32};
 // depth aware upsample of the clouds and dust for a surface at distance sd
 fn ups(uv:vec2f,sd:f32)->UP{let vp=uv*U.res.zw-.5;let bi=vec2i(floor(vp));let f=fract(vp);var a=vec4f(0);var w=0.;var md=0.;let S=vec2i(U.res.zw)-1;
  for(var k=0;k<16;k++){let o=vec2i(k&3,k>>2)-1;let j=clamp(bi+o,vec2i(0),S);let l=max(1.-abs(vec2f(o)-f)*.72,vec2f(0));let g=textureLoad(dp,j,0);
-  let s=min(sd,6e4*DSC())/DSC();let rd2=abs(g.y-s)/(min(g.y,s)+.004);let ww=(l.x*l.x*l.y*l.y+.00002)/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}
+  let s=min(sd,6e4*DSC())/DSC();let rd2=select(abs(g.y-s)/(min(g.y,s)+.004),0.,g.x<.8*min(g.y,s));let ww=(l.x*l.x*l.y*l.y+.00002)/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}
  // a gap between leaves can have nothing but leaves around it: look further out for haze that reaches as far as this does
  if(w<.012){for(var k=0;k<32;k++){let an=f32(k)*2.39996;let o=vec2i(round(vec2f(cos(an),sin(an))*(2.+.42*f32(k))));let j=clamp(bi+o,vec2i(0),S);let g=textureLoad(dp,j,0);
-  let s=min(sd,6e4*DSC())/DSC();let rd2=abs(g.y-s)/(min(g.y,s)+.004);let ww=.06/(1.+.15*f32(k))/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}}
+  let s=min(sd,6e4*DSC())/DSC();let rd2=select(abs(g.y-s)/(min(g.y,s)+.004),0.,g.x<.8*min(g.y,s));let ww=.06/(1.+.15*f32(k))/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}}
  return UP(a/w,md/w*DSC());}
 fn air(d:vec3f,m:f32,lp:vec3f,r:f32)->f32{let v=bend(lp)-U.ce.xyz;let b=dot(v,d);let h=sqrt(max(dot(v,v)-b*b,0.)+r*r);return (atan((m-b)/h)+atan(b/h))/h;}
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{

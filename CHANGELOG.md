@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.1 - 2026-12-17
+- Fixed: rooms drew nothing on some phones. The room is drawn twice, first for depth and then in colour where the depth matches exactly. Some phone graphics drivers compute those depths a hair apart, so nothing matched. The colour pass now allows for that.
+- The noise that gives clouds, dust and vapour their texture is made in sixteen small pieces at load, checked, and made again if it came out blank. A phone can cut short one long graphics job without reporting it. This is the likeliest cause of the smooth white fireball with a cut-off bottom, and of flat vapour.
+- The sheet of dust and vapour the shock drags along the ground thins out toward its outer edge, instead of ending in a hard circle at large yields.
+- Where a cloud stands in front of both sea and sky, the step that sharpens cloud edges no longer breaks it into blocks along the horizon.
+- Low goes back to 96 cells across the blast: 64 was too coarse for the thin vapour shell. The cloud is computed at slightly fewer pixels instead.
+
 ## 0.22.0 - 2026-12-17
 - Low is now the phone setting, and phones start on it. It uses a coarser grid for the blast (64 cells a side instead of 96), fewer steps through the cloud, at most 1.25 screen pixels per point, smaller shadow maps (1024 instead of 2048) and fewer particles.
 - A thumb stick on touch screens, for walking in Ground view and in the rooms and for flying, with arrows to climb and sink in Fly view. The hints say what to do with your fingers instead of the keys.

@@ -439,13 +439,14 @@ fn g(p:vec3i,n:i32)->vec3f{if(any(p<vec3i(0))||any(p>=vec3i(n))){return vec3f(0)
  textureStore(o,id,vec4f(a*tr+e*.16,0));}`;
 W_SIM.noise=/*wgsl*/`
 @group(0) @binding(1) var o:texture_storage_3d<rgba8unorm,write>;
+@group(0) @binding(2) var<uniform> Z0:vec4u;
 fn hv(p:vec3f,f:f32)->vec3f{let q=p-floor(p/f)*f;return vec3f(h13(q+3.1),h13(q*1.7+11.3),h13(q*2.3+27.9));}
 fn wor(p:vec3f,f:f32)->f32{let x=p*f;let i=floor(x);let r=x-i;var d=9.;
  for(var k=0;k<27;k++){let c=vec3f(f32(k%3),f32((k/3)%3),f32(k/9))-1.;let q=c+hv(i+c,f)-r;d=min(d,dot(q,q));}return 1.-sqrt(d);}
 fn per(p:vec3f,f:f32)->f32{let x=p*f;let i=floor(x);let r=x-i;let w=r*r*r*(r*(r*6.-15.)+10.);var a=0.;
  for(var k=0;k<8;k++){let c=vec3f(f32(k&1),f32((k>>1)&1),f32(k>>2));let g=hv(i+c,f)*2.-1.;let m=mix(1.-w,w,c);a+=m.x*m.y*m.z*dot(g,r-c);}return a;}
-@compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id:vec3u){
- let n=f32(textureDimensions(o).x);if(any(vec3f(id)>=vec3f(n))){return;}
+@compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id0:vec3u){
+ let id=id0+vec3u(0,0,Z0.x);let n=f32(textureDimensions(o).x);if(any(vec3f(id)>=vec3f(n))){return;}
  let p=(vec3f(id)+.5+U.sim.x*0.)/n;
  let a=wor(p,4.);let b=wor(p,8.);let c=wor(p,16.);let d=wor(p,30.);
  let f=per(p,4.)+.5*per(p,8.)+.25*per(p,16.)+.12*per(p,32.);

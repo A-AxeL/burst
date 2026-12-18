@@ -84,7 +84,7 @@ const bombAt=k=>k===10||k===11||k===14||k>15&&k<20||k===22?[0,0,0]:k===20?[0,Mat
 // the newer models come in any size
 const bombBox=k=>{const B=BOMB[k],s=modelS(k);return s===1?B:{b:B.b.map(x=>x*s),v:B.v*s,up:(B.up||0)*s}};
 // Low is for phones: a coarser grid, fewer steps through the cloud, fewer pixels
-const QUAL={Low:{N:64,v:.34,st:110},Medium:{N:128,v:.5,st:210},High:{N:160,v:.7,st:320},Ultra:{N:224,v:.85,st:440}};
+const QUAL={Low:{N:96,v:.32,st:110},Medium:{N:128,v:.5,st:210},High:{N:160,v:.7,st:320},Ultra:{N:224,v:.85,st:440}};
 const S={W:21,h:30,env:0,lat:33.677,lon:-106.475,tod:7.6,rh:.35,wind:6,num:1,spread:3000,speed:'auto',paused:false,follow:true,fly:1,cam:'orbit',dist:9,rings:false,sound:true,q:'High',rs:1,ev:0,
  dets:[],queue:[],t:0,cirrus:.35};
 const FOV={orbit:46,ground:68,room:76,fly:60,planet:38,iss:52};
@@ -150,8 +150,11 @@ async function initGPU(){
   let d=0;jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));
   jobs.push(loadEarth());await Promise.all(jobs);G.P=P;
   G.skyT=dev.createTexture({size:[192,192],format:H,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING}).createView();
-  const nt=tex3(128,'rgba8unorm');G.nz=nt.createView();
-  const e=dev.createCommandEncoder();const c=e.beginComputePass();run(c,P.noise,{0:G.U,1:G.nz},32,32,32);c.end();dev.queue.submit([e.finish()]);
+  const nt=tex3(128,'rgba8unorm',GPUTextureUsage.COPY_SRC);G.nz=nt.createView();
+  // made in sixteen small pieces: a phone's graphics chip can cut short one long job and leave the texture blank without saying so. Checked, and made again if it came out empty
+  const noise=async()=>{for(let z=0;z<128;z+=8){const b=dev.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(b,0,new Uint32Array([z,0,0,0]));const e=dev.createCommandEncoder(),c=e.beginComputePass();run(c,P.noise,{0:G.U,1:G.nz,2:b},32,32,2);c.end();dev.queue.submit([e.finish()]);await dev.queue.onSubmittedWorkDone()}
+    const rb=dev.createBuffer({size:512*4,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder();e.copyTextureToBuffer({texture:nt,origin:[0,64,100]},{buffer:rb,bytesPerRow:512},[128,4,1]);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);const a=new Uint8Array(rb.getMappedRange());let s=0;for(const v of a)s+=v;rb.destroy();return s>0};
+  for(let i=0;i<3&&!await noise();i++)console.error('noise texture came out empty, making it again');
   G.np={Low:18000,Medium:80000,High:140000,Ultra:260000};G.prt=dev.createBuffer({size:260000*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   G.foT=dev.createTexture({size:[FG,FG,3],format:'rg8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});G.foV=G.foT.createView({dimension:'2d-array'});G.crB=dev.createBuffer({size:CR.max*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   allocSim();}
