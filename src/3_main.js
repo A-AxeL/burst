@@ -555,7 +555,7 @@ function camera(dt){
     const walk=S.cam==='ground',rm=inRoom(),f0=dirOf(cam.fy,cam.fp),fl=walk?V.norm([f0[0],0,f0[2]]):f0,r=V.norm(V.cross(f0,[0,1,0]));
     const base=walk?5:(25+Math.max(cam.p[1]-groundY(cam.p[0],cam.p[2]),0)*.8)*S.fly;
     let m=V.add(V.mul(fl,az),V.mul(r,ax));if(!walk)m[1]+=ay;const n=V.len(m);m=n>1?V.mul(m,1/n):m;
-    const gv=V.mul(m,base*fast),a=ez(n?7:10);cam.vel=cam.vel.map((x,i)=>x+(gv[i]-x)*a);if(!n&&V.len(cam.vel)<.02)cam.vel=[0,0,0]; // come to a real stop
+    if(!rm){const gv=V.mul(m,base*fast),a=ez(n?7:10);cam.vel=cam.vel.map((x,i)=>x+(gv[i]-x)*a);if(!n&&V.len(cam.vel)<.02)cam.vel=[0,0,0]} // come to a real stop. In a room the walk is worked out in the room's own directions
     if(rm){cam.nr=.035;p=roomWalk(dt,f0,r,az,ax,fast)}
     else if(walk){cam.gp[0]+=cam.vel[0]*dt;cam.gp[1]+=cam.vel[2]*dt;const q=n&&bump(cam.gp[0],1,cam.gp[1],.45);if(q)cam.gp=q;if(n){S.dist=clamp(Math.hypot(...cam.gp)/1000,.01,1e6);show1('dist')}p=[cam.gp[0],groundY(...cam.gp)+eyeH()+(n>.1?Math.abs(Math.sin(performance.now()/190))*.05:0),cam.gp[1]]}
     else if(S.cam==='iss'){cam.vel=[0,0,0];if(!S.paused)cam.iss+=dt;p=issAt(cam.iss)}
@@ -572,7 +572,7 @@ function camera(dt){
     const buf=away()?0:clamp(OB.wind/90,0,1.2)*(inRoom()?RM.open*.4:1),q=cam.shake+buf*.9+OB.seis*.22*(S.cam==='fly'?.2:1),sh=q*.026;
     f=V.norm(V.add(f,[n1(31,0)*sh,n1(37,1)*sh,n1(29,2)*sh]));roll=n1(19,3)*sh*1.6;
     if(!away()){const qk=inRoom()?.35:1;p=V.add(p,[n1(23,4)*q*.10*qk,n1(27,5)*q*.07*qk,n1(21,6)*q*.10*qk]);
-      if(gs){cam.gp[0]+=OB.kv[0]*dt;cam.gp[1]+=OB.kv[1]*dt;OB.kv=OB.kv.map(x=>x*Math.exp(-dt*3.2));
+      if(gs){if(inRoom()){const k=toRm([OB.kv[0],0,OB.kv[1]]);RM.kx[0]+=k[0]*dt*2.2;RM.kx[1]+=k[2]*dt*2.2}else{cam.gp[0]+=OB.kv[0]*dt;cam.gp[1]+=OB.kv[1]*dt}OB.kv=OB.kv.map(x=>x*Math.exp(-dt*3.2));
         // thrown to the ground, then back up
         if(OB.kd>0){const x=OB.kt-OB.kd,dn=sstep(0,.45,x)*sstep(0,1.6,OB.kd),side=Math.sin(OB.kt*7)>0?1:-1;p[1]-=((inRoom()?RM.b.h||.6:eyeH())-.38)*dn;roll+=side*.95*dn;f=V.norm(V.add(f,[0,.42*dn+.5*Math.sin(Math.min(x*5,Math.PI))*Math.exp(-x),0]))}}}
   }

@@ -88,7 +88,7 @@ function sheet(f,nu,nv,m,o={}){m=MI[m];const P=[],N=[],e=1e-3,q=(a,b)=>f(clamp(a
 function box(x,y,z,w,h,d,m,o={}){const r=Math.min(o.r??.004,w/2,h/2,d/2),k=r<=0?0:o.k??(r>.02?3:1),H=[w/2,h/2,d/2],id=MI[m],cx=x,cy=y+h/2,cz=z,S3=[w,h,d],lg=S3.indexOf(Math.max(...S3));
   const ax=a=>{const t=[];if(!k)return[-H[a],H[a]];for(let i=k;i>=0;i--)t.push(-(H[a]-r)-r*Math.tan(Math.PI/4*i/k));for(let i=0;i<=k;i++)t.push(H[a]-r+r*Math.tan(Math.PI/4*i/k));return t},G=[0,1,2].map(ax);
   for(let f=0;f<6;f++){const a=f>>1,s=f&1?1:-1,b=(a+1)%3,c=(a+2)%3;if(o.skip?.includes(f))continue;const pt=(i,j)=>{const p=[0,0,0];p[a]=s*H[a];p[b]=G[b][i];p[c]=G[c][j];const q=p.map((v,n)=>clamp(v,-(H[n]-r),H[n]-r));let n=r?V.norm(V.sub(p,q)):[0,0,0];if(!r)n[a]=s;const e=r?V.add(q,V.mul(n,r)):p;
-      const u0=a===0?2:0,v0=a===1?2:1;let u=e[u0],v=e[v0];if(lg===v0&&!o.nog)[u,v]=[v,u];return[[e[0]+cx,e[1]+cy,e[2]+cz],n,u+cx*.37+cz*.71,v+(a===1?0:cy)*(o.abs?1:.43)]};
+      const u0=a===0?2:0,v0=a===1?2:1;let u=e[u0],v=e[v0];if(lg===v0&&!o.nog)[u,v]=[v,u];return o.uo?[[e[0]+cx,e[1]+cy,e[2]+cz],n,u+o.uo[0],v+(a===1?o.uo[2]??0:o.uo[1]+H[1])]:[[e[0]+cx,e[1]+cy,e[2]+cz],n,u+cx*.37+cz*.71,v+(a===1?0:cy)*(o.abs?1:.43)]};
     for(let i=0;i<G[b].length-1;i++)for(let j=0;j<G[c].length-1;j++){if(G[b][i+1]-G[b][i]<1e-7||G[c][j+1]-G[c][j]<1e-7)continue;const A=pt(i,j),B=pt(i+1,j),C=pt(i,j+1),D=pt(i+1,j+1);for(const q of[A,B,C,C,B,D])vx(q[0],q[1],q[2],q[3],id)}}
   if(o.px!==false&&w*h+h*d+w*d>(o.pmin??.10)&&!RB.part)prox(x,cy,z,w,h,d,MT[id].slice(0,3),o.gl||0,o.solid!==false);else if(!RB.part&&o.solid!==false&&w*d>.004)RB.sol.push({c:[...apply(x,cy,z)],h:[w/2,h/2,d/2],cs:RB.T[0],sn:RB.T[2]})}
 const apply=(x,y,z)=>{const T=RB.T;return[T[0]*x+T[1]*y+T[2]*z+T[3],T[4]*x+T[5]*y+T[6]*z+T[7],T[8]*x+T[9]*y+T[10]*z+T[11]]};
@@ -110,7 +110,19 @@ function loose(x,y,z,o,f,ry=0,rx=0,rz=0){const id=RB.parts.length,T=RB.T,p=RB.pa
 // an opening filled with glass. k: 0 window 1 windscreen 2 car side 3 armour. at: what pressure breaks it
 const pane=(o,x,y,k,at_,s={})=>RB.panes.push({o:apply(...o),x:V.sub(apply(...V.add(o,x)),apply(...o)),y:V.sub(apply(...V.add(o,y)),apply(...o)),k,at:at_,st:0,sd:Math.random()*9+1,...s});
 // a wall in the plane across z (or x with ry) with openings cut out of it: [x0,x1,y0,y1]
-function wallH(x0,x1,y0,y1,t,holes,m,o={}){const xs=[...new Set([x0,x1,...holes.flatMap(h=>[h[0],h[1]])])].sort((a,b)=>a-b);for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1],c=(a+b)/2,H=holes.filter(h=>h[0]<c&&h[1]>c).sort((p,q)=>p[2]-q[2]);let y=y0;for(const h of[...H,[0,0,y1,y1]]){if(h[2]-y>1e-4){const n=o.pw?Math.max(1,Math.round((b-a)/o.pw)):1;for(let k=0;k<n;k++){const u=mix(a,b,k/n),v=mix(a,b,(k+1)/n),g=()=>box(0,0,0,v-u,h[2]-y,t,m,{r:0,abs:1,nog:1});if(o.lock)loose((u+v)/2,y,0,{lock:o.lock*(.85+.3*Math.random()),w:.02,px:MT[MI[m]].slice(0,3),wall:1},()=>{g();if(o.back)o.back(v-u,h[2]-y)});else box((u+v)/2,y,0,v-u,h[2]-y,t,m,{r:0,abs:1,nog:1})}}y=h[3]}}}
+function wallH(x0,x1,y0,y1,t,holes,m,o={}){o={...o,wx:[x0,x1],wy:[y0,y1],holes};const xs=[...new Set([x0,x1,...holes.flatMap(h=>[h[0],h[1]])])].sort((a,b)=>a-b);for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1],c=(a+b)/2,H=holes.filter(h=>h[0]<c&&h[1]>c).sort((p,q)=>p[2]-q[2]);let y=y0;for(const h of[...H,[0,0,y1,y1]]){if(h[2]-y>1e-4&&o.frac)fracWall(a,b,y,h[2],t,m,o);else if(h[2]-y>1e-4){const n=o.pw?Math.max(1,Math.round((b-a)/o.pw)):1;for(let k=0;k<n;k++){const u=mix(a,b,k/n),v=mix(a,b,(k+1)/n),g=()=>box(0,0,0,v-u,h[2]-y,t,m,{r:0,abs:1,nog:1});if(o.lock)loose((u+v)/2,y,0,{lock:o.lock*(.85+.3*Math.random()),w:.02,px:MT[MI[m]].slice(0,3),wall:1},()=>{g();if(o.back)o.back(v-u,h[2]-y)});else box((u+v)/2,y,0,v-u,h[2]-y,t,m,{r:0,abs:1,nog:1})}}y=h[3]}}}
+// a wall that breaks where it is weakest: courses of pieces, held hardest at the corners, floor and top, weakest in the middle of a span and at the corners of openings.
+// One shadow-and-light box stands for the whole stretch until most of it is gone
+function fracWall(a,b,y0,y1,t,m,o){const sz=o.frac,c=MT[MI[m]].slice(0,3),seg={n:0,out:0,bx:prox((a+b)/2,(y0+y1)/2,0,b-a,y1-y0,t,c,0,false)},[X0,X1]=o.wx,[Y0,Y1]=o.wy;let y=y0,row=0;
+  while(y<y1-1e-4){let rh=sz*(.62+.5*Math.random());if(y1-y-rh<sz*.4)rh=y1-y;let x=a,first=true;
+    while(x<b-1e-4){let pw=sz*(.75+.9*Math.random());if(first){pw=sz*(.3+.6*Math.random())+(row&1)*sz*.25;first=false}pw=Math.min(pw,b-x);if(b-x-pw<sz*.35)pw=b-x;const cx=x+pw/2,cy=y+rh/2;
+      const sx=Math.min(cx-X0,X1-cx),sy=Math.min(cy-Y0,Y1-cy),near=(o.holes||[]).some(h=>Math.abs(cx-h[0])<.3||Math.abs(cx-h[1])<.3)&&(Math.abs(cy-h_(o.holes,cx,0))<.35||Math.abs(cy-h_(o.holes,cx,1))<.35);
+      const f=(.72+.75*Math.exp(-sx/.7)+.45*Math.exp(-sy/.35))*(near?.8:1)*(.82+.4*Math.random());seg.n++;const px=x,py=y;
+      loose(cx,y,0,{lock:o.lock*f,w:.025,wall:1,chunk:1,seg,face:o.face??0,snd:'thud'},()=>box(0,0,0,pw,rh,t,m,{r:0,abs:1,nog:1,px:false,uo:[px+pw/2,py,0]}));x+=pw}
+    y+=rh;row++}
+  if(o.studs)for(let x=a+.3;x<b-.1;x+=.6){if((o.holes||[]).some(h=>x>h[0]-.05&&x<h[1]+.05))continue;seg.n++;loose(x,y0,-t/2-.05,{lock:o.lock*1.7,w:.02,wall:1,chunk:1,seg,face:o.face??0,stud:1,snd:'thud'},()=>box(0,0,0,.045,y1-y0,.09,'pine',{r:0,px:false}))}}
+// the nearest edge of an opening above or below a point
+const h_=(H,x,k)=>{for(const h of H)if(x>h[0]-.3&&x<h[1]+.3)return k?h[3]:h[2];return -9};
 // casing round a window or door, on the room side (+z)
 function casing(x0,x1,y0,y1,w,t,m,o={}){for(const x of[x0-w/2,x1+w/2])box(x,y0-(o.door?0:w),0,w,y1-y0+w*(o.door?1:2),t,m,{px:false,solid:false});box((x0+x1)/2,y1,0,x1-x0+2*w+.03,w,t*1.15,m,{px:false,solid:false});if(!o.door)box((x0+x1)/2,y0-w*.45,t*.7,x1-x0+2*w+.08,w*.45,t*2.6,m,{px:false,solid:false})}
 const bars=(x0,x1,y0,y1,nx,ny,w,t,m)=>{for(const x of[x0+w/2,x1-w/2])box(x,y0,0,w,y1-y0,t,m,{px:false,solid:false});for(const y of[y0,y1-w])box((x0+x1)/2,y,0,x1-x0-2*w,w,t,m,{px:false,solid:false});for(let i=1;i<nx;i++)box(mix(x0,x1,i/nx),y0+w,0,w*.5,y1-y0-2*w,t*.8,m,{px:false,solid:false});for(let i=1;i<ny;i++)box((x0+x1)/2,mix(y0,y1,i/ny)-w*.25,0,x1-x0-2*w,w*.5,t*.8,m,{px:false,solid:false})};
@@ -133,13 +145,13 @@ const BUILD={
  house(){const W=6.4,D=5.2,H=2.55,zf=-D/2,zb=D/2,xl=-W/2,xr=W/2;
   Object.assign(RB,{lo:[xl,0,zf],hi:[xr,H,zb],eye:[.55,1.62,1.25],h:1.62,walk:[xl+.35,xr-.35,zf+.45,zb-.35],ext:{w:W/2+.2,d:D/2+.25,y:4.4},tm:1.15});
   box(0,-.12,0,W,.12,D,'floor',{r:0,abs:1,nog:1});
-  const st={lock:.30,pw:1.3,back:(w,h)=>{for(const x of[-w/2+.03,w/2-.03])box(x,0,-.10,.045,h,.09,'pine',{r:0})}};
+  const st={lock:.30,frac:.46,face:1,studs:1};
   at(0,0,zf-.10,()=>{wallH(xl-.2,xr+.2,0,H+.16,.16,[[-1.35,1.75,.72,2.15],[-2.85,-1.95,0,2.08]],'wall',st)});
-  at(xr+.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[[-.35,.95,.85,2.1]],'wall',{...st,lock:.42}),-Math.PI/2); // seen from inside this wall runs from the window side to the back
-  at(xl-.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[],'wall',{...st,lock:.42}),Math.PI/2);
-  at(0,0,zb+.10,()=>wallH(xl-.2,xr+.2,0,H+.16,.16,[[-2.15,-1.2,0,2.06]],'wall',{...st,lock:.55}),Math.PI);
-  for(let i=0;i<5;i++)for(let k=0;k<4;k++)loose(mix(xl,xr,(i+.5)/5),H,mix(zf,zb,(k+.5)/4),{lock:.24+.10*Math.random()+.10*k/4,w:.03,px:[.8,.79,.77],wall:1},()=>{box(0,0,0,W/5+.004,.022+.0007*((i+k)%2),D/4+.004,'ceil',{r:0});box(0,.016,0,.05,.14,D/4,'pine',{r:0})});
-  loose(0,H+.17,0,{lock:.27,w:.01,roof:1},()=>{for(const s of[-1,1])sheet((u,v)=>[(u-.5)*(W+.7),1.5*(1-v),s*v*(D/2+.5)],1,1,'brick',{w:W,h:3});box(0,0,0,W+.4,.03,D+.4,'pine',{r:0})});
+  at(xr+.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[[-.35,.95,.85,2.1]],'wall',{...st,lock:.40,face:0}),-Math.PI/2); // seen from inside this wall runs from the window side to the back
+  at(xl-.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[],'wall',{...st,lock:.40,face:0}),Math.PI/2);
+  at(0,0,zb+.10,()=>wallH(xl-.2,xr+.2,0,H+.16,.16,[[-2.15,-1.2,0,2.06]],'wall',{...st,lock:.50,face:-1}),Math.PI);
+  {const cs={n:0,out:0,bx:prox(0,H+.011,0,W,.022,D,[.8,.79,.77],0,false)},NX=10,NZ=7;for(let i=0;i<NX;i++)for(let k=0;k<NZ;k++){cs.n++;const w=W/NX,d=D/NZ,x=mix(xl,xr,(i+.5)/NX),z=mix(zf,zb,(k+.5)/NZ);loose(x,H,z,{lock:.22+.10*Math.random()+.12*k/NZ+.06*Math.exp(-Math.min(i,NX-1-i)),w:.035,wall:1,ceil:1,seg:cs,snd:'tile'},()=>{box(0,0,0,w,.022,d,'ceil',{r:0,px:false,uo:[x,0,z]});if(i%2===0)box(w/2,.022,0,.05,.14,d,'pine',{r:0,px:false})})}}
+  loose(0,H+.17,0,{lock:.27,w:.006,roof:1,wall:1},()=>{for(const s of[-1,1])sheet((u,v)=>[(u-.5)*(W+.7),1.5*(1-v),s*v*(D/2+.5)],1,1,'brick',{w:W,h:3});box(0,0,0,W+.4,.03,D+.4,'pine',{r:0})});
   // skirting, cornice, casings
   const TR={lock:.27,w:.02};for(const[x,z,l,ry]of[[0,zb-.008,W,0],[xl+.008,0,D,1],[xr-.008,0,D,1]])loose(x,0,z,TR,()=>{box(0,0,0,l,.12,.016,'trim',{px:false,solid:false});box(0,H-.07,0,l,.07,.035,'trim',{r:.015,px:false,solid:false})},ry?Math.PI/2:0);loose(0,0,0,TR,()=>{box(.75,0,zf+.008,W-1.55,.12,.016,'trim',{px:false,solid:false});box(0,H-.07,zf+.016,W,.07,.035,'trim',{r:.015,px:false,solid:false})});
   loose(0,0,zf-.01,TR,()=>{casing(-1.35,1.75,.72,2.15,.085,.024,'trim');at(0,0,-.07,()=>bars(-1.35,1.75,.72,2.15,3,1,.055,.05,'white'));casing(-2.85,-1.95,0,2.08,.09,.024,'trim',{door:1})});
@@ -314,8 +326,8 @@ function roomBuild(k){const r=Math.random;Math.random=rng(k.length*77+k.charCode
     if(S.env===2&&k!=='office')sheet((u,v)=>{const a=u*6.2832,q=RB.ext.d*.9+v**1.6*75;return[Math.cos(a)*q,(RB.sunk||0)-.04-3.4*v**1.2+.12*Math.sin(a*7)*v,Math.sin(a)*q]},64,14,'ground',{uv:(u,v)=>[Math.cos(u*6.2832)*v*70,Math.sin(u*6.2832)*v*70],flip:1})}finally{Math.random=r}
   const n=RB.v.length/8,ab=new ArrayBuffer(n*32),f=new Float32Array(ab),q=new Uint32Array(ab);for(let i=0;i<n;i++){const o=i*8,v=RB.v;f[o]=v[o];f[o+1]=v[o+1];f[o+2]=v[o+2];q[o+3]=v[o+3];f[o+4]=v[o+4];f[o+5]=v[o+5];q[o+6]=v[o+6];f[o+7]=v[o+7]}
   RB.n=n;RB.data=f;RB.v=null;for(const b of RB.dyn){const M=b.M0,c=b.c0;b.p0=[0,1,2].map(i=>M[i*4]*c[0]+M[i*4+1]*c[1]+M[i*4+2]*c[2]+M[i*4+3]);b.R0=[M[0],M[1],M[2],M[4],M[5],M[6],M[8],M[9],M[10]];b.r=V.len(b.h)}return RB}
-const bodyReset=b=>Object.assign(b,{p:b.p0.slice(),R:b.R0.slice(),v:[0,0,0],om:[0,0,0],on:false,slp:0,ax:0,az:0,vx:0,vz:0,an:0,av:0,gone:0,freed:0,hit:0,dirty:true});
-function roomReset(){if(!RM.b)return;for(const b of RM.b.dyn){bodyReset(b);if(b.bx)b.bx.off=0}for(const p of RM.b.panes)p.st=0;Object.assign(RM,{pw:1,dust:RM.k==='base'||RM.k==='bunk'?.035:.018,set:0,crack:0,cw:0,cv:0,cr:0,hitT:-1,open:0,sway:[0,0,0],sv:[0,0,0],slide:[0,0,0],slv:[0,0,0],fall:0,fv:0,bits:[],puf:[],fires:[],scor:0,Q:0,vb:RM.vs,flick:0,down:0,jolt:0,dp:0,gen2:0});RM.gi=Math.min(RM.gi,12);RM.bxD=true;roomPose()}
+const bodyReset=b=>Object.assign(b,{p:b.p0.slice(),R:b.R0.slice(),v:[0,0,0],om:[0,0,0],on:false,slp:0,ax:0,az:0,vx:0,vz:0,an:0,av:0,gone:0,freed:0,pend:0,die:0,hit:0,dirty:true});
+function roomReset(){if(!RM.b)return;for(const b of RM.b.dyn){bodyReset(b);if(b.bx)b.bx.off=0;if(b.seg)b.seg.out=0}for(const p of RM.b.panes)p.st=0;for(const x of RM.b.bx)if(x.part===undefined||x.part===0)x.off=0;Object.assign(RM,{q:[],wn:0,pw:1,dust:RM.k==='base'||RM.k==='bunk'?.035:.018,set:0,crack:0,cw:0,cv:0,cr:0,hitT:-1,open:0,sway:[0,0,0],sv:[0,0,0],slide:[0,0,0],slv:[0,0,0],fall:0,fv:0,bits:[],puf:[],fires:[],scor:0,Q:0,vb:RM.vs,flick:0,down:0,jolt:0,dp:0,gen2:0});RM.gi=Math.min(RM.gi,12);RM.bxD=true;roomPose()}
 // bring the room that is asked for into being, or take it away
 function roomSync(){const want=S.cam==='ground'&&S.shel!=='out'&&BUILD[S.shel]&&!S.bomb&&G.P&&G.insEnv===S.env+S.q;if(!want){RM.on=false;return}
   const key=S.shel+S.env;if(RM.key!==key){RM.key=key;RM.k=S.shel;const b=RM.list[key]??=roomBuild(S.shel);RM.b=b;
@@ -354,10 +366,22 @@ function bodies(dt){const b=RM.b,floor=b.car?.24:0,gone=RM.down,S_=b.sol,gr=toRm
       if(q[1]<floor)hit([0,1,0],floor-q[1]);else for(const s of near_){const dx=q[0]-s.c[0],dy=q[1]-s.c[1],dz=q[2]-s.c[2],u=dx*s.cs-dz*s.sn,v=dx*s.sn+dz*s.cs,ox=s.h[0]-Math.abs(u),oy=s.h[1]-Math.abs(dy),oz=s.h[2]-Math.abs(v);if(ox<=0||oy<=0||oz<=0)continue;if(oy<=ox&&oy<=oz||dy>0&&oy<.03)hit([0,Math.sign(dy||1),0],oy);else if(ox<oz)hit([s.cs*Math.sign(u),0,-s.sn*Math.sign(u)],ox);else hit([s.sn*Math.sign(v),0,s.cs*Math.sign(v)],oz);break}
       if(!gone&&!o.wall){if(q[0]<x0)hit([1,0,0],x0-q[0]);else if(q[0]>x1)hit([-1,0,0],q[0]-x1);if(q[2]>z1)hit([0,0,-1],q[2]-z1);else if(q[2]<z0&&q[2]>z0-.1&&!RM.open)hit([0,0,1],z0-q[2])}}
     if(touch>2){const d=Math.exp(-dt*5);o.om=V.mul(o.om,d);o.v=[o.v[0]*Math.exp(-dt*1.6),o.v[1],o.v[2]*Math.exp(-dt*1.6)]}o.slp=touch&&V.len(o.v)<.12&&V.len(o.om)*o.r<.12?o.slp+dt:0;if((frame+o.id)%16===0)o.R=ortho(o.R);o.dirty=true;if(V.len(o.p)>40)o.gone=1}}
-// let go of everything a shock of this strength shakes loose
-function unpin(dp,o,q=1){const b=RM.b,d=o;for(const x of b.dyn){if(x.on||x.hang)continue;const lim=x.lock??x.nail??x.at??.012*(.6+.8*Math.random());if(dp*q<lim)continue;x.on=true;x.slp=0;const near=Math.exp(-Math.max(x.p[2]-b.lo[2],0)/3),u=Math.min(Math.sqrt(dp)*30,24)*near*(x.lock?.5:Math.min(x.w*9,1.2));
-    x.v=[d[0]*u+(Math.random()-.5)*dp*8,(x.nail||x.lock?0:Math.random()*Math.min(dp*9,2.2)),Math.max(d[2],.2)*u+(Math.random()-.5)*dp*8];x.om=[0,0,0].map(()=>(Math.random()-.5)*Math.min(dp*40,9));if(x.nail&&!x.lite&&!x.tile)x.v[2]+=x.p[2]<0?.3:-.3;
-    if(x.roof)x.gone=1;if(x.lock){if(!RM.down){RM.down=1;for(const p of b.panes)p.st=3;for(const y of b.dyn)if(y.hang){y.freed=1;y.on=true}}if(x.bx)x.bx.off=1;RM.bxD=true}}}
+// let go of everything a shock of this strength shakes loose. Walls and ceilings do not go all at once: the front gives first, the rest a moment later, the ceiling sags and drops
+function unpin(dp,o,q=1){const b=RM.b;RM.qd=o;for(const x of b.dyn){if(x.on||x.hang||x.pend)continue;const lim=x.lock??x.nail??x.at??.012*(.6+.8*Math.random()),L=dp*q*(x.face>0?1.15:x.face<0?.8:1);if(L<lim)continue;
+    if(x.chunk||x.ceil||x.roof){const over=Math.min(L/lim-1,2),dl=x.roof?.05+.1*Math.random():x.ceil?(.18+1.3*Math.random())/(1+over):x.face>0?Math.random()*.04/(1+over):.03+Math.random()*.22;x.pend=1;(RM.q??=[]).push({x,t:Math.max(RM.hitT,0)+dl,L});continue}
+    loosen(x,dp,o)}}
+function loosen(x,dp,d){const b=RM.b,R=Math.random;x.on=true;x.slp=0;x.pend=0;
+  if(x.chunk||x.ceil||x.roof){const M=x.M0,inw=[M[2],M[6],M[10]],sp=(3+30*Math.sqrt(dp))*(.55+.8*R())/Math.max(1,Math.sqrt(x.h[0]*x.h[1]*8));
+    if(x.roof){x.v=[d[0]*sp*.6,4+dp*14,Math.max(d[2],.3)*sp*.6];x.om=[(R()-.5)*2,(R()-.5)*.6,(R()-.5)*2];x.die=RM.hitT+2.2}
+    else if(x.ceil){x.v=[d[0]*(.5+1.5*R())*Math.min(dp*4,1),-.2-.8*R(),d[2]*(.5+1.5*R())*Math.min(dp*4,1)];const ax=V.norm(cross3([0,1,0],[d[0]||1e-3,0,d[2]]));x.om=V.mul(ax,(R()<.5?-1:1)*(1+2.5*R()));x.om[1]+=(R()-.5)*.8}
+    else{const k=x.face>0?1:x.face<0?.35:.6,w=x.face<0?V.mul(inw,-1):inw;x.v=[w[0]*sp*k+d[0]*sp*.35+(R()-.5)*sp*.25,(R()-.3)*sp*.18,w[2]*sp*k+d[2]*sp*.35+(R()-.5)*sp*.25];x.om=[0,0,0].map(()=>(R()-.5)*Math.min(4+dp*40,22)/(x.stud?3:1))}
+    if(x.seg){x.seg.out++;if(x.seg.out>x.seg.n*.35&&!x.seg.bx.off){x.seg.bx.off=1;RM.bxD=true}}
+    if(!x.roof){const c=x.p;puff(c,V.mul(x.v,.25),.14+.2*R(),.32,3.5,3,x.ceil?[.62,.60,.56]:[.55,.51,.46]);for(let i=0;i<14&&RM.bits.length<BITN-300;i++)RM.bits.push({p:V.add(c,[(R()-.5)*x.h[0]*2,(R()-.5)*x.h[1]*2,(R()-.5)*.05]),v:V.add(V.mul(x.v,.5+.6*R()),[(R()-.5)*3,R()*2,(R()-.5)*3]),a:[R()*6,R()*6,R()*6],w:[0,0,0].map(()=>(R()-.5)*40),s:.004+.02*R()**3,k:1,c:x.ceil?[.75,.73,.69]:[.66,.62,.56],al:1,lf:1e9})}
+    if(x.chunk||x.ceil){RM.wn=(RM.wn||0)+1;if(!RM.down&&(x.ceil&&RM.wn>6||RM.wn>18)){RM.down=1;for(const p of b.panes)p.st=3;for(const y of b.dyn)if(y.hang){y.freed=1;y.on=true}RM.dust=Math.min(RM.dust+.2,.6)}}
+    if(R()<.35)roomSound(x.ceil?'tile':'thud',Math.min(.4+dp,1),x.p);return}
+  const near=Math.exp(-Math.max(x.p[2]-b.lo[2],0)/3),u=Math.min(Math.sqrt(dp)*30,24)*near*(x.lock?.5:Math.min(x.w*9,1.2));
+  x.v=[d[0]*u+(Math.random()-.5)*dp*8,(x.nail||x.lock?0:Math.random()*Math.min(dp*9,2.2)),Math.max(d[2],.2)*u+(Math.random()-.5)*dp*8];x.om=[0,0,0].map(()=>(Math.random()-.5)*Math.min(dp*40,9));if(x.nail&&!x.lite&&!x.tile)x.v[2]+=x.p[2]<0?.3:-.3;
+  if(x.lock){if(x.bx)x.bx.off=1;RM.bxD=true}}
 // the shock gets to the house. dp: strength in atmospheres, o: which way it runs, in the world
 function roomHit(dp,o){if(!RM.on)return;const b=RM.b,d=toRm([o[0],0,o[1]]),jet=Math.min(Math.sqrt(dp)*95,130);RM.hitT=0;RM.dp=dp;RM.jolt=Math.min(dp*2.2,1.2);let br=0,n=0;
   for(const p of b.panes){if(p.st>1)continue;const c=V.add(p.o,V.mul(V.add(p.x,p.y),.5)),lee=p.k===3||c[2]<b.lo[2]+.3?1:p.k===1?1:.72,f=dp*lee*(b.car?1:1.25);if(p.k===1&&f>p.at&&f<.55){p.st=Math.max(p.st,1);br+=.4;continue}if(f<p.at){if(f>p.at*.6&&p.k!==2)p.st=Math.max(p.st,1);continue}
@@ -365,7 +389,7 @@ function roomHit(dp,o){if(!RM.on)return;const b=RM.b,d=toRm([o[0],0,o[1]]),jet=M
     for(let i=0;i<cnt&&RM.bits.length<BITN-500;i++){const u=Math.random(),v=Math.random(),s=p.k===2||p.k===1?.0035+.003*Math.random():.006+.034*Math.random()**2.4,sp=jet*(.05+.30*Math.random())*(p.k===3?.5:1);RM.bits.push({p:V.add(p.o,V.add(V.mul(p.x,u),V.mul(p.y,v))),v:[inw[0]*sp+d[0]*sp*.3+(Math.random()-.5)*sp*.6,(Math.random()-.45)*sp*.35,inw[2]*sp+d[2]*sp*.3+(Math.random()-.5)*sp*.6],a:[Math.random()*6,Math.random()*6,Math.random()*6],w:[0,0,0].map(()=>(Math.random()-.5)*50),s,k:0,c:[.5,.6,.56],al:1,lf:1e9})}}
   RM.open=b.panes.filter(p=>p.st>1).reduce((a,p)=>a+V.len(p.x)*V.len(p.y),0);const all=b.panes.reduce((a,p)=>a+V.len(p.x)*V.len(p.y),0)||1;RM.open=clamp(RM.open/all*1.15,0,1);if(dp>.28&&!b.hard&&!b.car)RM.open=1;
   unpin(dp*(b.hard?.10+.12*Math.min(dp,3):RM.open?1:.5),d);
-  RM.dust=Math.min(RM.dust+Math.min(dp,.5)*(b.hard?.22:1.0)+(n?.05:.02),.75);RM.crack=Math.max(RM.crack,b.car||RM.k==='office'?sstep(.10,.5,dp)*.6:b.hard?sstep(.25,4,dp):sstep(.08,.45,dp));fallOut(clamp(dp*(b.hard?.6:2.5)+.06,0,1));
+  RM.dust=Math.min(RM.dust+Math.min(dp,.5)*(b.hard?.22:.7)+(n?.05:.02),.55);RM.crack=Math.max(RM.crack,b.car||RM.k==='office'?sstep(.10,.5,dp)*.6:b.hard?sstep(.25,4,dp):sstep(.08,.45,dp));fallOut(clamp(dp*(b.hard?.6:2.5)+.06,0,1));
   if(b.drip||b.hard||RM.k==='house')for(let i=0;i<clamp(dp*260,8,90);i++)puff([mix(b.lo[0],b.hi[0],Math.random()),b.hi[1]-.03,mix(b.lo[2],b.hi[2],Math.random())],[0,-.35-Math.random()*.5,0],.10+.18*Math.random(),.10+.25*Math.min(dp*4,1),3);
   for(let i=0;i<clamp(dp*200*RM.open,0,70);i++){const p=b.panes[Math.random()*b.panes.length|0];if(p.st>1)puff(V.add(p.o,V.add(V.mul(p.x,Math.random()),V.mul(p.y,Math.random()))),[d[0]*jet*.10,Math.random(),Math.max(d[2],.2)*jet*.10*(.4+Math.random())],.16+.2*Math.random(),.25,2.5)}
   if(!b.car&&dp>.025||dp>.4)RM.flick=b.hard?3.2:99;
@@ -375,7 +399,7 @@ const puff=(p,v,s,al,lf,k=3,c=[.50,.46,.40])=>{if(RM.puf.length<420)RM.puf.push(
 // grit from the ceiling
 function fallOut(a){const b=RM.b;if(b.car)return;const n=a*(b.hard?420:260);for(let i=0;i<n&&RM.bits.length<BITN-500;i++)RM.bits.push({p:[mix(b.lo[0],b.hi[0],Math.random()),b.hi[1]-.02-Math.random()*.05,mix(b.lo[2],b.hi[2],Math.random())],v:[(Math.random()-.5)*.4,-Math.random(),(Math.random()-.5)*.4],a:[Math.random()*6,Math.random()*6,0],w:[(Math.random()-.5)*12,(Math.random()-.5)*12,0],s:.0012+.006*Math.random()**5,k:1,c:b.hard?[.34,.33,.31]:[.62,.60,.56],al:1,lf:1e9,dl:Math.random()*1.6})}
 function roomStep(dt,dtR){const b=RM.b;RM.t+=dtR;const on=S.dets.length>0;if(!on&&RM.hitT>=0||RM.gen!==gen){RM.gen=gen;roomReset()}
-  RM.w=toRm(OB.w);RM.jolt*=Math.exp(-dt*5);if(RM.hitT>=0)RM.hitT+=dt;
+  RM.w=toRm(OB.w);RM.jolt*=Math.exp(-dt*5);if(RM.hitT>=0)RM.hitT+=dt;if(RM.q?.length&&RM.hitT>=0)RM.q=RM.q.filter(e=>{if(RM.hitT<e.t)return true;loosen(e.x,e.L,RM.qd);return false});for(const x of b.dyn)if(x.die&&RM.hitT>x.die&&!x.gone){x.gone=1;x.dirty=true}
   // ground shock: things rattle and hop, dust trickles down
   const sei=OB.seis*(b.hard?1.2:RM.k==='base'?1.2:1);if(sei>.05&&dt>0){if(Math.random()<sei*dt*14)fallOut(.02+sei*.12);if(Math.random()<sei*dt*10&&!b.car)puff([mix(b.lo[0],b.hi[0],Math.random()),b.hi[1]-.02,mix(b.lo[2],b.hi[2],Math.random())],[0,-.4,0],.08+.1*Math.random(),.16,2.5);RM.dust=Math.min(RM.dust+sei*dt*.05,1.2);if(Math.random()<sei*dt*9){const x=b.dyn[Math.random()*b.dyn.length|0];if(!x.hang&&!x.lock&&!x.hinge&&!x.tile&&(x.nail??0)<sei*.35){x.on=true;x.slp=0;x.v=V.add(x.v,[(Math.random()-.5)*sei*3,sei*2.2*Math.random(),(Math.random()-.5)*sei*3])}}}
   // the lights
@@ -394,7 +418,7 @@ function roomStep(dt,dtR){const b=RM.b;RM.t+=dtR;const on=S.dets.length>0;if(!on
     // what the heat sets alight, close to the window
     if(RM.Q>9&&/^(house|office|car)$/.test(RM.k)&&RM.buV>.2&&RM.fires.length<(b.car?1:2)&&Math.random()<dt*(RM.Q-8)*.25&&RM.hitT<0)RM.fires.push({p:b.car?[.35,.62,.95]:[[-1.45,.55,b.lo[2]+.12],[1.85,.55,b.lo[2]+.12]][RM.fires.length],g:.1});
     for(const f of RM.fires){f.g=Math.min(f.g+dt*.035*(RM.down?.3:1),1);if(Math.random()<dt*9)puff(V.add(f.p,[(Math.random()-.5)*.3,.5+f.g*.8,.05]),[(Math.random()-.5)*.2,.9,.1],.10+.1*f.g,.22,4,5,[.05,.045,.04])}if(RM.fires.length)RM.dust=Math.min(RM.dust+dt*.004*RM.fires.length,1.6)}
-  const base=RM.k==='base'||b.hard?.03:.016;RM.dust=base+(RM.dust-base)*Math.exp(-dt/(RM.down?22:45+100*(1-RM.open))-dt*Math.min(OB.wind*RM.open,40)*.004);RM.set=Math.min(RM.set+Math.max(RM.dust-.08,0)*dt*.012,.85);roomPose()}
+  const base=RM.k==='base'||b.hard?.03:.016;RM.dust=base+(RM.dust-base)*Math.exp(-dt/(RM.down?8:45+100*(1-RM.open))-dt*Math.min(OB.wind*RM.open,40)*.004);RM.set=Math.min(RM.set+Math.max(RM.dust-.08,0)*dt*.012,.85);roomPose()}
 
 /* its numbers for the shaders, and its draws */
 function roomLight(){const u=ubuf,b=RM.b,s=last.sun,p=RM.O;let best=0,dir=null,E=[0,0,0],ang=.05,tot=0;
