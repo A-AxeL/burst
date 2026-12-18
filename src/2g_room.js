@@ -71,8 +71,10 @@ W_I.gi=R_SKY+R_RU+R_GI+/*wgsl*/`
  for(var k=0u;k<6u;k++){let c=vec3i(vec3u(id.x+k*N.x,id.y,id.z));textureStore(oA,c,vec4f(mix(textureLoad(gA,c,0).xyz,A[k],R.fy.z),1.));textureStore(oB,c,vec4f(mix(textureLoad(gB,c,0).xyz,B[k],R.fy.z),1.));}}`;
 const R_RV=/*wgsl*/`
 struct Vx{p:vec3f,n:u32,uv:vec2f,m:u32,k:f32};
+// read as plain words, two groups of four to a corner: some phone drivers misread a group of three followed by a single number in a buffer
+fn vx(i:u32)->Vx{let a=VXr[2u*i];let b=VXr[2u*i+1u];return Vx(bitcast<vec3f>(a.xyz),a.w,bitcast<vec2f>(b.xy),b.z,bitcast<f32>(b.w));}
 struct Pt{a:vec4f,b:vec4f,c:vec4f,x:vec4f}; // x: gone, heat, crack, -
-@group(0) @binding(5) var<storage,read> VX:array<Vx>;
+@group(0) @binding(5) var<storage,read> VXr:array<vec4u>;
 @group(0) @binding(6) var<storage,read> PT:array<Pt>;
 fn onrm(u:u32)->vec3f{let e=unpack2x16snorm(u);var n=vec3f(e,1.-abs(e.x)-abs(e.y));if(n.z<0.){n=vec3f((1.-abs(n.yx))*select(vec2f(-1.),vec2f(1.),n.xy>=vec2f(0.)),n.z);}return normalize(n);}
 struct Vr{p:vec3f,n:vec3f};
@@ -83,11 +85,11 @@ fn place(v:Vx)->Vr{let q=PT[v.m>>8u];var p=v.p;var n=onrm(v.n);if(v.k>0.){let a=
 // depth alone, so that the dear part below runs once for every pixel
 W_I.rz=R_RU+R_RV+/*wgsl*/`
 struct Z{@invariant @builtin(position) q:vec4f};
-@vertex fn vs(@builtin(vertex_index) i:u32)->Z{let v=VX[i];let q=PT[v.m>>8u];var O:Z;O.q=vec4f(0,0,-1,0);_=BX[0].c.x;_=U.res.x;if(q.x.x>.5){return O;}let r=place(v);O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);O.q.z*=.999992;return O;}
+@vertex fn vs(@builtin(vertex_index) i:u32)->Z{let v=vx(i);let q=PT[v.m>>8u];var O:Z;O.q=vec4f(0,0,-1,0);_=BX[0].c.x;_=U.res.x;if(q.x.x>.5){return O;}let r=place(v);O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);O.q.z*=.999992;return O;}
 @fragment fn fs()->@location(0) vec4f{return vec4f(0);}`;
 W_I.rsh=R_RU+R_RV+/*wgsl*/`
 override K:i32=0;
-@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let v=VX[i];_=BX[0].c.x;_=U.res.x;if(PT[v.m>>8u].x.x>.5||(v.m&255u)==0u){return vec4f(0,0,-1,0);}let p=place(v).p;if(K==0){return R.s0*vec4f(p,1.);}if(K==1){return R.s1*vec4f(p,1.);}return R.s2*vec4f(p,1.);}`;
+@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let v=vx(i);_=BX[0].c.x;_=U.res.x;if(PT[v.m>>8u].x.x>.5||(v.m&255u)==0u){return vec4f(0,0,-1,0);}let p=place(v).p;if(K==0){return R.s0*vec4f(p,1.);}if(K==1){return R.s1*vec4f(p,1.);}return R.s2*vec4f(p,1.);}`;
 const R_RSH=/*wgsl*/`
 @group(0) @binding(7) var sT:texture_depth_2d_array;
 const SMD=f32(SMN);
@@ -107,7 +109,7 @@ struct Mt{c:vec4f,d:vec4f}; // colour and roughness. d: how mirror-like, kind of
 @group(0) @binding(12) var atl:texture_2d<f32>;
 @group(0) @binding(13) var smA:sampler;
 struct V{@invariant @builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) u:vec2f,@location(3) l:vec3f,@location(4) @interpolate(flat) m:vec4f};
-@vertex fn vs(@builtin(vertex_index) i:u32)->V{var O:V;let v=VX[i];let q=PT[v.m>>8u];O.q=vec4f(0,0,-1,0);if(q.x.x>.5){return O;}let r=place(v);O.p=r.p;O.n=r.n;O.u=v.uv;O.l=v.p;O.m=vec4f(f32(v.m&255u),q.x.y,q.x.z,f32(v.m>>8u));O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);return O;}
+@vertex fn vs(@builtin(vertex_index) i:u32)->V{var O:V;let v=vx(i);let q=PT[v.m>>8u];O.q=vec4f(0,0,-1,0);if(q.x.x>.5){return O;}let r=place(v);O.p=r.p;O.n=r.n;O.u=v.uv;O.l=v.p;O.m=vec4f(f32(v.m&255u),q.x.y,q.x.z,f32(v.m>>8u));O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);return O;}
 fn fb3(p:vec3f)->f32{return vn3(p)*.5+vn3(p*2.03+7.)*.28+vn3(p*4.1+3.)*.22;}
 fn fb2(p:vec2f)->f32{return vn2(p)*.5+vn2(p*2.03+7.)*.28+vn2(p*4.1+3.)*.22;}
 struct Pa{a:vec3f,h:f32,r:f32}; // colour, height in metres, change of roughness
@@ -276,4 +278,9 @@ fn unc(c:vec3f)->vec3f{return c/max(1.-max(c.x,max(c.y,c.z))*EX[0],1e-3);}
 W_I.rtb=W_R.fs+/*wgsl*/`
 @group(0) @binding(0) var a:texture_2d<f32>;
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let c=textureLoad(a,vec2i(q.xy),0);if(c.w<.5){discard;}return c;}`;
+// a check for the graphics report: three corners of the room read back as the drawing would read them
+W_I.probe=R_RU+R_RV+/*wgsl*/`
+@group(0) @binding(15) var<storage,read_write> PO:array<vec4f>;
+@compute @workgroup_size(1) fn main(){let n=arrayLength(&VXr)/2u;let ids=array<u32,3>(0u,n/2u,n-1u);
+ for(var k=0u;k<3u;k++){let v=vx(ids[k]);let r=place(v);let c=R.vp*vec4f(r.p-R.ro.xyz,1.);PO[k*3u]=vec4f(v.p,bitcast<f32>(v.n));PO[k*3u+1u]=vec4f(r.p,bitcast<f32>(v.m));PO[k*3u+2u]=c;}}`;
 

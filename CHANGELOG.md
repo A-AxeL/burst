@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.2 - 2026-12-17
+- Rooms read their geometry as plain words, two groups of four numbers to a corner, instead of a group of three followed by single numbers. Some phone graphics drivers misread that layout, which would leave only the glass of a room showing.
+- A graphics report under Settings. It shows the graphics chip and its limits, any errors it reported, whether the noise texture came out right, whether the room's corners read back as written, and what the clouds produced across the middle of the screen. A note appears the first time the chip reports an error.
+
 ## 0.22.1 - 2026-12-17
 - Fixed: rooms drew nothing on some phones. The room is drawn twice, first for depth and then in colour where the depth matches exactly. Some phone graphics drivers compute those depths a hair apart, so nothing matched. The colour pass now allows for that.
 - The noise that gives clouds, dust and vapour their texture is made in sixteen small pieces at load, checked, and made again if it came out blank. A phone can cut short one long graphics job without reporting it. This is the likeliest cause of the smooth white fireball with a cut-off bottom, and of flat vapour.

@@ -63,6 +63,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 #act .sp{grid-template-columns:auto 1fr auto auto}
 #load,#fail{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,80vw);text-align:center;font-size:18px}#load b{display:block;height:6px;margin-top:10px;background:var(--well)}#load i{display:block;height:100%;width:0;background:var(--lamp)}#fail{background:var(--steel);padding:18px;border-radius:5px}
 .bare .pl{display:none!important}
+#gr{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.35;background:var(--well);padding:8px;margin:8px 0 0;user-select:text}#gr-run{margin-top:4px;padding:0 16px;min-height:34px}#gw{position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:9;background:#7a2318;color:#fff;padding:8px 14px;border-radius:5px;font-size:14px}
 @media(hover:hover){button:hover{background:#1d2522}#rail button:hover{background:var(--well)}#x:hover{background:var(--well);color:var(--ink)}.tabs button:hover{color:var(--ink);background:none}.val:hover{background:#1d2522}#pre button:hover{background:var(--well)}#cams .seg1 button:hover{background:var(--well)}#go:hover{background:#df4130}#now:hover{background:var(--well)}#act .sp .val:hover{background:var(--well)}}
 /* touch: a thumb stick to walk or fly with, and up and down for flying */
 #pad{left:var(--gap);bottom:calc(var(--acth,80px) + var(--railh,0px) + 2*var(--gap));display:flex;align-items:flex-end;gap:10px;background:none;box-shadow:none;border:0;padding:0;pointer-events:none}
@@ -175,7 +176,8 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
 <dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 to 6</dt><dd>Orbit, ground, fly, bomb, planet, ISS</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
-<p class="note">Burst v0.22.1, <span id="h-f"></span></p></section>
+<h3>Graphics report</h3><p class="note">If something looks wrong, go to where it happens, come back here and press Check. A screenshot of the result shows what your graphics chip is doing.</p><button id="gr-run">Check</button><pre id="gr" hidden></pre>
+<p class="note">Burst v0.22.2, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
 <dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-m0">Ground shake</dt><dd id="h-m"></dd><dt id="h-k0">Lost to space</dt><dd id="h-k"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
@@ -2472,8 +2474,10 @@ W_I.gi=R_SKY+R_RU+R_GI+/*wgsl*/`
  for(var k=0u;k<6u;k++){let c=vec3i(vec3u(id.x+k*N.x,id.y,id.z));textureStore(oA,c,vec4f(mix(textureLoad(gA,c,0).xyz,A[k],R.fy.z),1.));textureStore(oB,c,vec4f(mix(textureLoad(gB,c,0).xyz,B[k],R.fy.z),1.));}}`;
 const R_RV=/*wgsl*/`
 struct Vx{p:vec3f,n:u32,uv:vec2f,m:u32,k:f32};
+// read as plain words, two groups of four to a corner: some phone drivers misread a group of three followed by a single number in a buffer
+fn vx(i:u32)->Vx{let a=VXr[2u*i];let b=VXr[2u*i+1u];return Vx(bitcast<vec3f>(a.xyz),a.w,bitcast<vec2f>(b.xy),b.z,bitcast<f32>(b.w));}
 struct Pt{a:vec4f,b:vec4f,c:vec4f,x:vec4f}; // x: gone, heat, crack, -
-@group(0) @binding(5) var<storage,read> VX:array<Vx>;
+@group(0) @binding(5) var<storage,read> VXr:array<vec4u>;
 @group(0) @binding(6) var<storage,read> PT:array<Pt>;
 fn onrm(u:u32)->vec3f{let e=unpack2x16snorm(u);var n=vec3f(e,1.-abs(e.x)-abs(e.y));if(n.z<0.){n=vec3f((1.-abs(n.yx))*select(vec2f(-1.),vec2f(1.),n.xy>=vec2f(0.)),n.z);}return normalize(n);}
 struct Vr{p:vec3f,n:vec3f};
@@ -2484,11 +2488,11 @@ fn place(v:Vx)->Vr{let q=PT[v.m>>8u];var p=v.p;var n=onrm(v.n);if(v.k>0.){let a=
 // depth alone, so that the dear part below runs once for every pixel
 W_I.rz=R_RU+R_RV+/*wgsl*/`
 struct Z{@invariant @builtin(position) q:vec4f};
-@vertex fn vs(@builtin(vertex_index) i:u32)->Z{let v=VX[i];let q=PT[v.m>>8u];var O:Z;O.q=vec4f(0,0,-1,0);_=BX[0].c.x;_=U.res.x;if(q.x.x>.5){return O;}let r=place(v);O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);O.q.z*=.999992;return O;}
+@vertex fn vs(@builtin(vertex_index) i:u32)->Z{let v=vx(i);let q=PT[v.m>>8u];var O:Z;O.q=vec4f(0,0,-1,0);_=BX[0].c.x;_=U.res.x;if(q.x.x>.5){return O;}let r=place(v);O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);O.q.z*=.999992;return O;}
 @fragment fn fs()->@location(0) vec4f{return vec4f(0);}`;
 W_I.rsh=R_RU+R_RV+/*wgsl*/`
 override K:i32=0;
-@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let v=VX[i];_=BX[0].c.x;_=U.res.x;if(PT[v.m>>8u].x.x>.5||(v.m&255u)==0u){return vec4f(0,0,-1,0);}let p=place(v).p;if(K==0){return R.s0*vec4f(p,1.);}if(K==1){return R.s1*vec4f(p,1.);}return R.s2*vec4f(p,1.);}`;
+@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let v=vx(i);_=BX[0].c.x;_=U.res.x;if(PT[v.m>>8u].x.x>.5||(v.m&255u)==0u){return vec4f(0,0,-1,0);}let p=place(v).p;if(K==0){return R.s0*vec4f(p,1.);}if(K==1){return R.s1*vec4f(p,1.);}return R.s2*vec4f(p,1.);}`;
 const R_RSH=/*wgsl*/`
 @group(0) @binding(7) var sT:texture_depth_2d_array;
 const SMD=f32(SMN);
@@ -2508,7 +2512,7 @@ struct Mt{c:vec4f,d:vec4f}; // colour and roughness. d: how mirror-like, kind of
 @group(0) @binding(12) var atl:texture_2d<f32>;
 @group(0) @binding(13) var smA:sampler;
 struct V{@invariant @builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) u:vec2f,@location(3) l:vec3f,@location(4) @interpolate(flat) m:vec4f};
-@vertex fn vs(@builtin(vertex_index) i:u32)->V{var O:V;let v=VX[i];let q=PT[v.m>>8u];O.q=vec4f(0,0,-1,0);if(q.x.x>.5){return O;}let r=place(v);O.p=r.p;O.n=r.n;O.u=v.uv;O.l=v.p;O.m=vec4f(f32(v.m&255u),q.x.y,q.x.z,f32(v.m>>8u));O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);return O;}
+@vertex fn vs(@builtin(vertex_index) i:u32)->V{var O:V;let v=vx(i);let q=PT[v.m>>8u];O.q=vec4f(0,0,-1,0);if(q.x.x>.5){return O;}let r=place(v);O.p=r.p;O.n=r.n;O.u=v.uv;O.l=v.p;O.m=vec4f(f32(v.m&255u),q.x.y,q.x.z,f32(v.m>>8u));O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);return O;}
 fn fb3(p:vec3f)->f32{return vn3(p)*.5+vn3(p*2.03+7.)*.28+vn3(p*4.1+3.)*.22;}
 fn fb2(p:vec2f)->f32{return vn2(p)*.5+vn2(p*2.03+7.)*.28+vn2(p*4.1+3.)*.22;}
 struct Pa{a:vec3f,h:f32,r:f32}; // colour, height in metres, change of roughness
@@ -2677,6 +2681,11 @@ fn unc(c:vec3f)->vec3f{return c/max(1.-max(c.x,max(c.y,c.z))*EX[0],1e-3);}
 W_I.rtb=W_R.fs+/*wgsl*/`
 @group(0) @binding(0) var a:texture_2d<f32>;
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let c=textureLoad(a,vec2i(q.xy),0);if(c.w<.5){discard;}return c;}`;
+// a check for the graphics report: three corners of the room read back as the drawing would read them
+W_I.probe=R_RU+R_RV+/*wgsl*/`
+@group(0) @binding(15) var<storage,read_write> PO:array<vec4f>;
+@compute @workgroup_size(1) fn main(){let n=arrayLength(&VXr)/2u;let ids=array<u32,3>(0u,n/2u,n-1u);
+ for(var k=0u;k<3u;k++){let v=vx(ids[k]);let r=place(v);let c=R.vp*vec4f(r.p-R.ro.xyz,1.);PO[k*3u]=vec4f(v.p,bitcast<f32>(v.n));PO[k*3u+1u]=vec4f(r.p,bitcast<f32>(v.m));PO[k*3u+2u]=c;}}`;
 
 /* ---------- the round planet, on the program's side ----------
    Same rule as in the shaders: positions are flat (metres along the ground, height above the sea). bendJ() gives the straight-space place, unbJ() goes back */
@@ -2871,7 +2880,7 @@ const DF=32; // numbers per burst in the uniforms
 const ubuf=new Float32Array(4*(33+MAXD*DF/4+44));
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
-function mod(code,label){return dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});}
+function mod(code,label){const m=dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});m.getCompilationInfo?.().then(i=>{for(const x of i.messages)if(x.type!=='info'&&G.cmsg.length<16)G.cmsg.push(`${label}: ${x.type} line ${x.lineNum}: ${x.message.slice(0,200)}`)}).catch(()=>{});return m;}
 function cp(code,label,constants){return dev.createComputePipelineAsync({layout:'auto',label,compute:{module:mod(code,label),entryPoint:'main',constants}});}
 function bg(pipe,map){const k=key(pipe)+'|'+Object.entries(map).map(([a,b])=>a+':'+key(b)).join(',');let g=cacheBG.get(k);if(!g){
   g=dev.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:Object.entries(map).map(([b,r])=>({binding:+b,resource:r instanceof GPUBuffer?{buffer:r}:r}))});cacheBG.set(k,g);}return g;}
@@ -2882,7 +2891,7 @@ async function initGPU(){
   const ad=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});if(!ad)throw Error('nogpu');
   dev=await ad.requestDevice({requiredLimits:{maxStorageBufferBindingSize:Math.min(ad.limits.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(ad.limits.maxBufferSize,268435456)}});
   dev.lost.then(i=>{if(i.reason!=='destroyed')fail('The graphics device was lost. Reload, or pick a lower quality.')});
-  dev.addEventListener('uncapturederror',e=>console.error('GPU',e.error.message));
+  G.ad=ad;G.errs=[];G.cmsg=[];const note=m=>{if(G.errs.length<12&&!G.errs.includes(m)){G.errs.push(m);window.gfxWarn?.()}};dev.lost.then(i=>note('device lost: '+i.reason+' '+i.message));dev.addEventListener('uncapturederror',e=>{console.error('GPU',e.error.message);note(e.error.message.slice(0,400))});
   ctx=cv.getContext('webgpu');fmt=navigator.gpu.getPreferredCanvasFormat();ctx.configure({device:dev,format:fmt,alphaMode:'opaque'});
   G.U=dev.createBuffer({size:ubuf.byteLength,usage:72});G.shk=dev.createBuffer({size:MAXD*64*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   // quads share their corners: 4 vertex runs instead of 6. The terrain grid shares every vertex
@@ -2922,7 +2931,7 @@ async function initGPU(){
   const nt=tex3(128,'rgba8unorm',GPUTextureUsage.COPY_SRC);G.nz=nt.createView();
   // made in sixteen small pieces: a phone's graphics chip can cut short one long job and leave the texture blank without saying so. Checked, and made again if it came out empty
   const noise=async()=>{for(let z=0;z<128;z+=8){const b=dev.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(b,0,new Uint32Array([z,0,0,0]));const e=dev.createCommandEncoder(),c=e.beginComputePass();run(c,P.noise,{0:G.U,1:G.nz,2:b},32,32,2);c.end();dev.queue.submit([e.finish()]);await dev.queue.onSubmittedWorkDone()}
-    const rb=dev.createBuffer({size:512*4,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder();e.copyTextureToBuffer({texture:nt,origin:[0,64,100]},{buffer:rb,bytesPerRow:512},[128,4,1]);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);const a=new Uint8Array(rb.getMappedRange());let s=0;for(const v of a)s+=v;rb.destroy();return s>0};
+    const rb=dev.createBuffer({size:512*4,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder();e.copyTextureToBuffer({texture:nt,origin:[0,64,100]},{buffer:rb,bytesPerRow:512},[128,4,1]);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);const a=new Uint8Array(rb.getMappedRange());let s=0,lo=255,hi=0;for(const v of a){s+=v;lo=Math.min(lo,v);hi=Math.max(hi,v)}const L=a.length;rb.destroy();G.noiseR=`noise texture: mean ${(s/L).toFixed(1)}, from ${lo} to ${hi}`;return hi>lo};
   for(let i=0;i<3&&!await noise();i++)console.error('noise texture came out empty, making it again');
   G.np={Low:18000,Medium:80000,High:140000,Ultra:260000};G.prt=dev.createBuffer({size:260000*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   G.foT=dev.createTexture({size:[FG,FG,3],format:'rg8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});G.foV=G.foT.createView({dimension:'2d-array'});G.crB=dev.createBuffer({size:CR.max*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
@@ -2942,7 +2951,7 @@ function resize(){
   rt.forEach(t=>t.destroy());rt=[];cacheBG.clear();R={w,h,vw,vh};
   const T=(w,h,format,u,sampleCount=1)=>{const t=dev.createTexture({size:[w,h],format,usage:u,sampleCount});rt.push(t);return t.createView()},H='rgba16float',RA=GPUTextureUsage.RENDER_ATTACHMENT,TB=GPUTextureUsage.TEXTURE_BINDING,SB=GPUTextureUsage.STORAGE_BINDING;
   R.ms=T(w,h,H,RA|TB,4);R.dep=T(w,h,'depth32float',RA|TB,4);R.sc=T(w,h,H,RA|TB);R.hdr=T(w,h,H,RA|TB);R.air=T(Math.ceil(w/2),Math.ceil(h/2),H,RA|TB);R.ta=[T(w,h,H,RA|TB),T(w,h,H,RA|TB)];R.tk=0;
-  R.vo=T(vw,vh,H,TB|SB);R.vd=T(vw,vh,H,TB|SB);R.hi=[T(vw,vh,H,TB|SB),T(vw,vh,H,TB|SB)];
+  R.vo=T(vw,vh,H,TB|SB|GPUTextureUsage.COPY_SRC);R.voT=rt[rt.length-1];R.vd=T(vw,vh,H,TB|SB);R.hi=[T(vw,vh,H,TB|SB),T(vw,vh,H,TB|SB)];
   R.bl=[];for(let i=0,a=w,b=h;i<6;i++){a=Math.max(1,a>>1);b=Math.max(1,b>>1);R.bl.push(T(a,b,H,RA|TB))}
   frame=0;}
 
@@ -3426,6 +3435,16 @@ function loop(now){
     if(!stepOnce){const r=(S.t-t0)/Math.max(real,1e-3);rate=S.bomb?r:mix(rate,r,.15)};acc=0;stepOnce=false}}
   render(dt);pin();soundFrame(dt);foFrame(now);const t1=performance.now();busy++;dev.queue.onSubmittedWorkDone().then(()=>{busy--;gms=mix(gms,performance.now()-Math.max(t1,doneT),.08);doneT=performance.now()});
   if(now-hudT>120){hudT=now;hud()}}
+// what the graphics report shows: the chip, its limits, what it complained about, and checks of the parts that have gone wrong on phones
+async function gfxReport(){const a=G.ad,i=a?.info||{},L=dev.limits,o=[];o.push(`Burst ${document.querySelector('#h-f')?.parentNode?.textContent.match(/v[\d.]+/)?.[0]||''}, ${navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,160)}`);
+  o.push(`chip: ${[i.vendor,i.architecture,i.device,i.description].filter(Boolean).join(', ')||'not told'}`);o.push(`picture ${S.q}, drawing ${R.w}×${R.h}, cloud ${R.vw}×${R.vh}, grid ${N}, shadow maps ${G.smN}`);
+  o.push(`limits: storage binding ${L.maxStorageBufferBindingSize>>20} MB, buffer ${L.maxBufferSize>>20} MB, 3D texture ${L.maxTextureDimension3D}, storage buffers/stage ${L.maxStorageBuffersPerShaderStage}, textures/stage ${L.maxSampledTexturesPerShaderStage}, storage textures/stage ${L.maxStorageTexturesPerShaderStage}`);
+  o.push(G.noiseR||'noise texture: not checked');
+  {const w=R.vw,bpr=Math.ceil(w*8/256)*256,rb=dev.createBuffer({size:bpr*3,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder();e.copyTextureToBuffer({texture:R.voT,origin:[0,Math.floor(R.vh/2)-1]},{buffer:rb,bytesPerRow:bpr},[w,3,1]);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);
+   const h=new Uint16Array(rb.getMappedRange().slice(0)),f16=x=>{const s=x>>15?-1:1,e=(x>>10)&31,m=x&1023;return e===0?s*m/16777216:e===31?NaN:s*(1+m/1024)*2**(e-15)};let tr=0,lum=0,mn=1,nan=0,c=0;for(let y=0;y<3;y++)for(let x=0;x<w;x++){const k=y*bpr/2+x*4,a=f16(h[k+3]),l=f16(h[k])+f16(h[k+1])+f16(h[k+2]);if(!Number.isFinite(a+l)){nan++;continue}tr+=a;lum+=l;mn=Math.min(mn,a);c++}rb.destroy();
+   o.push(`clouds across the middle of the screen: ${S.dets.length?'':'(nothing set off) '}see-through ${c?(tr/c).toFixed(3):'-'}, least ${mn.toFixed(3)}, brightness ${c?(lum/c).toPrecision(3):'-'}${nan?`, ${nan} broken pixels`:''}`)}try{o.push(await roomProbe())}catch(e){o.push('room check failed: '+e)}
+  o.push(G.errs.length?'graphics errors:\n'+G.errs.join('\n'):'graphics errors: none');if(G.cmsg.length)o.push('shader messages:\n'+G.cmsg.join('\n'));return o.join('\n')}
+
 /* ---------- the kinds of explosion ----------
    What each one does, not how any of it is made: energy, size and heat of the fireball, smoke, blast. From public figures:
    Glasstone and Dolan 1977 (nuclear), published TNT equivalences and fireball fits (chemical), Collins, Melosh and Marcus 2005 (impacts).
@@ -4152,7 +4171,7 @@ function roomUpload(){const b=RM.b;RM.pf??=new Float32Array(0);if(RM.pf.length!=
   const e=RM.eyeR,fl=[];for(const f of RM.fires)for(let i=0;i<4;i++)fl.push({p:[f.p[0]+[-.16,.12,0,.02][i]*(.5+f.g),f.p[1]-.2,f.p[2]+[.02,.05,.09,.12][i]],a:[i,0,0],s:(.12+.42*f.g)*[.8,.9,1.1,.7][i],k:4,c:[1,.5,.1],al:(.35+.5*f.g)*[.8,.9,1,1][i]});const so=[...RM.puf.map(q=>({p:q.p,a:[q.r,0,0],s:q.s,k:q.k,c:q.c,al:q.al*Math.min(q.t*8,1)*(1-q.t/q.lf)})),...fl].sort((a,b)=>V.len(V.sub(b.p,e))-V.len(V.sub(a.p,e))),all=[...RM.bits,...so].slice(0,BITN);
   RM.nbt=all.length;if(all.length){const a=RM.btF??=new Float32Array(BITN*12);for(let i=0;i<all.length;i++){const q=all[i],o=i*12;a[o]=q.p[0];a[o+1]=q.p[1];a[o+2]=q.p[2];a[o+3]=q.dl>0?0:q.s;a[o+4]=q.a[0];a[o+5]=q.a[1];a[o+6]=q.a[2];a[o+7]=q.k;a[o+8]=q.c[0];a[o+9]=q.c[1];a[o+10]=q.c[2];a[o+11]=q.al}dev.queue.writeBuffer(RM.btB,0,a,0,all.length*12)}}
 // the clock on the wall shows the time of the scene and stops with the shock
-function roomPipes(add,cp,rp,mod){add('gi',cp(W_I.gi,'gi'));add('sdf',cp(W_I.sdf,'sdf'));{const m=mod(W_I.rz,'rz'),r=mod(W_I.room,'room'),q=(n,o,w,c)=>add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:o,entryPoint:'vs'},fragment:{module:w?m:r,entryPoint:'fs',targets:[{format:'rgba16float',writeMask:w?0:15}]},primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:w,depthCompare:c},multisample:{count:4}}));
+function roomPipes(add,cp,rp,mod){add('probe',cp(W_I.probe,'probe'));add('gi',cp(W_I.gi,'gi'));add('sdf',cp(W_I.sdf,'sdf'));{const m=mod(W_I.rz,'rz'),r=mod(W_I.room,'room'),q=(n,o,w,c)=>add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:o,entryPoint:'vs'},fragment:{module:w?m:r,entryPoint:'fs',targets:[{format:'rgba16float',writeMask:w?0:15}]},primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:w,depthCompare:c},multisample:{count:4}}));
     q('rz',m,true,'greater');q('room',r,false,'greater-equal')}const H='rgba16float',PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};rp('glass',W_I.glass,H,0,{blend:PM});rp('bits',W_I.bits,H,0,{blend:PM});rp('rair',W_I.air,H,0);rp('rta',W_I.rta,H,0);rp('rtb',W_I.rtb,H,0);G.RQ=dev.createBuffer({size:80,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});rp('rairU',W_I.airU,H,0,{blend:PM});
   for(const i of[0,1,2]){const m=mod(W_I.rsh,'rsh');add('rsh'+i,dev.createRenderPipelineAsync({label:'rsh'+i,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:{K:i}},primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}}))}
   G.RU=dev.createBuffer({size:172*4,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});const t=dev.createTexture({size:[G.smN,G.smN,3],format:'depth32float',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});G.rsT=t.createView({dimension:'2d-array'});G.rsL=[0,1,2].map(i=>t.createView({dimension:'2d',baseArrayLayer:i,arrayLayerCount:1}));
@@ -4172,6 +4191,14 @@ function roomSteady(e){const k=RM.key+'|'+R.w,ok=R.tk===k&&RM.pv,i=RM.ti=1-(RM.t
 let roomPost=function(e){if(!inRoom())return;{const P=G.P.rair,q=e.beginRenderPass({colorAttachments:[{view:R.air,loadOp:'clear',clearValue:[0,0,0,0],storeOp:'store'}]});q.setPipeline(P);q.setBindGroup(0,bg(P,{0:G.U,1:G.RU,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,11:G.sC}));q.draw(3);q.end()}const r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]}),B={0:G.U,1:G.RU,2:RM.bbB,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,10:G.skyT,11:G.sC},w=(p,m,v,n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.draw(v,n)};
 const{2:b2,7:a7,8:a8,...A2}=B,{2:a2,...D}=B;
   if(RM.b.panes.length)w(G.P.glass,{...A2,5:RM.pnB,14:G.sdV},6,RM.b.panes.length);if(RM.nbt)w(G.P.bits,{...D,5:RM.btB},6,RM.nbt);w(G.P.rairU,{0:R.dep,1:R.air},3,1);r.end();roomSteady(e)}
+// for the graphics report: does the graphics chip read the room's corners as they were written?
+async function roomProbe(){if(!inRoom()||!G.P.probe)return 'not in a room';const o=dev.createBuffer({size:144,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),rb=dev.createBuffer({size:144,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder(),c=e.beginComputePass();
+  run(c,G.P.probe,{1:G.RU,5:RM.vbB,6:RM.pbB,15:o},1);c.end();e.copyBufferToBuffer(o,0,rb,0,144);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);const g=new Float32Array(rb.getMappedRange().slice(0)),gu=new Uint32Array(g.buffer);rb.destroy();o.destroy();
+  const d=RM.b.data,f=new Float32Array(d.buffer,d.byteOffset,d.byteLength/4),u=new Uint32Array(d.buffer,d.byteOffset,d.byteLength/4),n=RM.b.n,ids=[0,n>>1,n-1],out=[];let bad=0;
+  ids.forEach((i,k)=>{const cp=[f[i*8],f[i*8+1],f[i*8+2]],gp=[g[k*12],g[k*12+1],g[k*12+2]],cn=u[i*8+3],gn=gu[k*12+3],cm=u[i*8+6],gm=gu[k*12+7],cl=g.slice(k*12+8,k*12+12),ok=cp.every((x,j)=>Math.abs(x-gp[j])<1e-4)&&cn===gn&&cm===gm;if(!ok)bad++;
+    out.push(`corner ${i}: ${ok?'same':'DIFFERENT'} p ${gp.map(x=>x.toFixed(2)).join(' ')} (want ${cp.map(x=>x.toFixed(2)).join(' ')}) n ${gn.toString(16)}/${cn.toString(16)} m ${gm}/${cm} clip ${[...cl].map(x=>x.toPrecision(3)).join(' ')}`)});
+  return (bad?'Room corners read WRONG on this chip':'Room corners read right')+'\n'+out.join('\n')}
+
 /* ---------- sound ----------
    The blast itself (boom, wind, rumble, tremor, heat) is simulated here. Everything it acts on (glass, timber, metal,
    cars, animals, fire, sea, footsteps) is a real recording: see sounds/README.md */
@@ -4573,5 +4600,8 @@ function fail(m){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.text
 {const fit=()=>{const r=document.documentElement.style;r.setProperty('--camh',$('#cams').offsetHeight+'px');r.setProperty('--acth',$('#act').offsetHeight+'px');const rl=$('#rail'),wide=getComputedStyle(rl).gridAutoFlow==='column';r.setProperty('--railh',wide?rl.offsetHeight+8+'px':'0px')};
  const ro=new ResizeObserver(fit);for(const e of['#cams','#act','#rail'])ro.observe($(e));addEventListener('resize',fit);fit()}
 if(TOUCH)document.body.classList.add('touch');
+$('#gr-run').onclick=async()=>{const g=$('#gr');g.hidden=false;g.textContent='Checking…';g.textContent=await gfxReport()};
+// the first time the graphics system complains, say where to look
+window.gfxWarn=()=>{if(window.__gw)return;window.__gw=1;const d=document.createElement('div');d.id='gw';d.textContent='The graphics chip reported an error. Settings, Graphics report shows it.';document.body.append(d);setTimeout(()=>d.remove(),6000)};
 
 }</script></body></html>

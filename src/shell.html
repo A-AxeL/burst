@@ -63,6 +63,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 #act .sp{grid-template-columns:auto 1fr auto auto}
 #load,#fail{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,80vw);text-align:center;font-size:18px}#load b{display:block;height:6px;margin-top:10px;background:var(--well)}#load i{display:block;height:100%;width:0;background:var(--lamp)}#fail{background:var(--steel);padding:18px;border-radius:5px}
 .bare .pl{display:none!important}
+#gr{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.35;background:var(--well);padding:8px;margin:8px 0 0;user-select:text}#gr-run{margin-top:4px;padding:0 16px;min-height:34px}#gw{position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:9;background:#7a2318;color:#fff;padding:8px 14px;border-radius:5px;font-size:14px}
 @media(hover:hover){button:hover{background:#1d2522}#rail button:hover{background:var(--well)}#x:hover{background:var(--well);color:var(--ink)}.tabs button:hover{color:var(--ink);background:none}.val:hover{background:#1d2522}#pre button:hover{background:var(--well)}#cams .seg1 button:hover{background:var(--well)}#go:hover{background:#df4130}#now:hover{background:var(--well)}#act .sp .val:hover{background:var(--well)}}
 /* touch: a thumb stick to walk or fly with, and up and down for flying */
 #pad{left:var(--gap);bottom:calc(var(--acth,80px) + var(--railh,0px) + 2*var(--gap));display:flex;align-items:flex-end;gap:10px;background:none;box-shadow:none;border:0;padding:0;pointer-events:none}
@@ -175,6 +176,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div class="seg"><button data-k="rings" data-v="true">Blast rings</button><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button></div>
 <h3>Keys</h3>
 <dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 to 6</dt><dd>Orbit, ground, fly, bomb, planet, ISS</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
+<h3>Graphics report</h3><p class="note">If something looks wrong, go to where it happens, come back here and press Check. A screenshot of the result shows what your graphics chip is doing.</p><button id="gr-run">Check</button><pre id="gr" hidden></pre>
 <p class="note">Burst v__VERSION__, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>

@@ -214,4 +214,7 @@ function fail(m){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.text
 {const fit=()=>{const r=document.documentElement.style;r.setProperty('--camh',$('#cams').offsetHeight+'px');r.setProperty('--acth',$('#act').offsetHeight+'px');const rl=$('#rail'),wide=getComputedStyle(rl).gridAutoFlow==='column';r.setProperty('--railh',wide?rl.offsetHeight+8+'px':'0px')};
  const ro=new ResizeObserver(fit);for(const e of['#cams','#act','#rail'])ro.observe($(e));addEventListener('resize',fit);fit()}
 if(TOUCH)document.body.classList.add('touch');
+$('#gr-run').onclick=async()=>{const g=$('#gr');g.hidden=false;g.textContent='Checking…';g.textContent=await gfxReport()};
+// the first time the graphics system complains, say where to look
+window.gfxWarn=()=>{if(window.__gw)return;window.__gw=1;const d=document.createElement('div');d.id='gw';d.textContent='The graphics chip reported an error. Settings, Graphics report shows it.';document.body.append(d);setTimeout(()=>d.remove(),6000)};
 

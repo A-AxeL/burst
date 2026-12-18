@@ -102,7 +102,7 @@ const DF=32; // numbers per burst in the uniforms
 const ubuf=new Float32Array(4*(33+MAXD*DF/4+44));
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
-function mod(code,label){return dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});}
+function mod(code,label){const m=dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});m.getCompilationInfo?.().then(i=>{for(const x of i.messages)if(x.type!=='info'&&G.cmsg.length<16)G.cmsg.push(`${label}: ${x.type} line ${x.lineNum}: ${x.message.slice(0,200)}`)}).catch(()=>{});return m;}
 function cp(code,label,constants){return dev.createComputePipelineAsync({layout:'auto',label,compute:{module:mod(code,label),entryPoint:'main',constants}});}
 function bg(pipe,map){const k=key(pipe)+'|'+Object.entries(map).map(([a,b])=>a+':'+key(b)).join(',');let g=cacheBG.get(k);if(!g){
   g=dev.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:Object.entries(map).map(([b,r])=>({binding:+b,resource:r instanceof GPUBuffer?{buffer:r}:r}))});cacheBG.set(k,g);}return g;}
@@ -113,7 +113,7 @@ async function initGPU(){
   const ad=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});if(!ad)throw Error('nogpu');
   dev=await ad.requestDevice({requiredLimits:{maxStorageBufferBindingSize:Math.min(ad.limits.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(ad.limits.maxBufferSize,268435456)}});
   dev.lost.then(i=>{if(i.reason!=='destroyed')fail('The graphics device was lost. Reload, or pick a lower quality.')});
-  dev.addEventListener('uncapturederror',e=>console.error('GPU',e.error.message));
+  G.ad=ad;G.errs=[];G.cmsg=[];const note=m=>{if(G.errs.length<12&&!G.errs.includes(m)){G.errs.push(m);window.gfxWarn?.()}};dev.lost.then(i=>note('device lost: '+i.reason+' '+i.message));dev.addEventListener('uncapturederror',e=>{console.error('GPU',e.error.message);note(e.error.message.slice(0,400))});
   ctx=cv.getContext('webgpu');fmt=navigator.gpu.getPreferredCanvasFormat();ctx.configure({device:dev,format:fmt,alphaMode:'opaque'});
   G.U=dev.createBuffer({size:ubuf.byteLength,usage:72});G.shk=dev.createBuffer({size:MAXD*64*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   // quads share their corners: 4 vertex runs instead of 6. The terrain grid shares every vertex
@@ -153,7 +153,7 @@ async function initGPU(){
   const nt=tex3(128,'rgba8unorm',GPUTextureUsage.COPY_SRC);G.nz=nt.createView();
   // made in sixteen small pieces: a phone's graphics chip can cut short one long job and leave the texture blank without saying so. Checked, and made again if it came out empty
   const noise=async()=>{for(let z=0;z<128;z+=8){const b=dev.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(b,0,new Uint32Array([z,0,0,0]));const e=dev.createCommandEncoder(),c=e.beginComputePass();run(c,P.noise,{0:G.U,1:G.nz,2:b},32,32,2);c.end();dev.queue.submit([e.finish()]);await dev.queue.onSubmittedWorkDone()}
-    const rb=dev.createBuffer({size:512*4,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder();e.copyTextureToBuffer({texture:nt,origin:[0,64,100]},{buffer:rb,bytesPerRow:512},[128,4,1]);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);const a=new Uint8Array(rb.getMappedRange());let s=0;for(const v of a)s+=v;rb.destroy();return s>0};
+    const rb=dev.createBuffer({size:512*4,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder();e.copyTextureToBuffer({texture:nt,origin:[0,64,100]},{buffer:rb,bytesPerRow:512},[128,4,1]);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);const a=new Uint8Array(rb.getMappedRange());let s=0,lo=255,hi=0;for(const v of a){s+=v;lo=Math.min(lo,v);hi=Math.max(hi,v)}const L=a.length;rb.destroy();G.noiseR=`noise texture: mean ${(s/L).toFixed(1)}, from ${lo} to ${hi}`;return hi>lo};
   for(let i=0;i<3&&!await noise();i++)console.error('noise texture came out empty, making it again');
   G.np={Low:18000,Medium:80000,High:140000,Ultra:260000};G.prt=dev.createBuffer({size:260000*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   G.foT=dev.createTexture({size:[FG,FG,3],format:'rg8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});G.foV=G.foT.createView({dimension:'2d-array'});G.crB=dev.createBuffer({size:CR.max*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
@@ -173,7 +173,7 @@ function resize(){
   rt.forEach(t=>t.destroy());rt=[];cacheBG.clear();R={w,h,vw,vh};
   const T=(w,h,format,u,sampleCount=1)=>{const t=dev.createTexture({size:[w,h],format,usage:u,sampleCount});rt.push(t);return t.createView()},H='rgba16float',RA=GPUTextureUsage.RENDER_ATTACHMENT,TB=GPUTextureUsage.TEXTURE_BINDING,SB=GPUTextureUsage.STORAGE_BINDING;
   R.ms=T(w,h,H,RA|TB,4);R.dep=T(w,h,'depth32float',RA|TB,4);R.sc=T(w,h,H,RA|TB);R.hdr=T(w,h,H,RA|TB);R.air=T(Math.ceil(w/2),Math.ceil(h/2),H,RA|TB);R.ta=[T(w,h,H,RA|TB),T(w,h,H,RA|TB)];R.tk=0;
-  R.vo=T(vw,vh,H,TB|SB);R.vd=T(vw,vh,H,TB|SB);R.hi=[T(vw,vh,H,TB|SB),T(vw,vh,H,TB|SB)];
+  R.vo=T(vw,vh,H,TB|SB|GPUTextureUsage.COPY_SRC);R.voT=rt[rt.length-1];R.vd=T(vw,vh,H,TB|SB);R.hi=[T(vw,vh,H,TB|SB),T(vw,vh,H,TB|SB)];
   R.bl=[];for(let i=0,a=w,b=h;i<6;i++){a=Math.max(1,a>>1);b=Math.max(1,b>>1);R.bl.push(T(a,b,H,RA|TB))}
   frame=0;}
 
@@ -657,3 +657,13 @@ function loop(now){
     if(!stepOnce){const r=(S.t-t0)/Math.max(real,1e-3);rate=S.bomb?r:mix(rate,r,.15)};acc=0;stepOnce=false}}
   render(dt);pin();soundFrame(dt);foFrame(now);const t1=performance.now();busy++;dev.queue.onSubmittedWorkDone().then(()=>{busy--;gms=mix(gms,performance.now()-Math.max(t1,doneT),.08);doneT=performance.now()});
   if(now-hudT>120){hudT=now;hud()}}
+// what the graphics report shows: the chip, its limits, what it complained about, and checks of the parts that have gone wrong on phones
+async function gfxReport(){const a=G.ad,i=a?.info||{},L=dev.limits,o=[];o.push(`Burst ${document.querySelector('#h-f')?.parentNode?.textContent.match(/v[\d.]+/)?.[0]||''}, ${navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,160)}`);
+  o.push(`chip: ${[i.vendor,i.architecture,i.device,i.description].filter(Boolean).join(', ')||'not told'}`);o.push(`picture ${S.q}, drawing ${R.w}×${R.h}, cloud ${R.vw}×${R.vh}, grid ${N}, shadow maps ${G.smN}`);
+  o.push(`limits: storage binding ${L.maxStorageBufferBindingSize>>20} MB, buffer ${L.maxBufferSize>>20} MB, 3D texture ${L.maxTextureDimension3D}, storage buffers/stage ${L.maxStorageBuffersPerShaderStage}, textures/stage ${L.maxSampledTexturesPerShaderStage}, storage textures/stage ${L.maxStorageTexturesPerShaderStage}`);
+  o.push(G.noiseR||'noise texture: not checked');
+  {const w=R.vw,bpr=Math.ceil(w*8/256)*256,rb=dev.createBuffer({size:bpr*3,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder();e.copyTextureToBuffer({texture:R.voT,origin:[0,Math.floor(R.vh/2)-1]},{buffer:rb,bytesPerRow:bpr},[w,3,1]);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);
+   const h=new Uint16Array(rb.getMappedRange().slice(0)),f16=x=>{const s=x>>15?-1:1,e=(x>>10)&31,m=x&1023;return e===0?s*m/16777216:e===31?NaN:s*(1+m/1024)*2**(e-15)};let tr=0,lum=0,mn=1,nan=0,c=0;for(let y=0;y<3;y++)for(let x=0;x<w;x++){const k=y*bpr/2+x*4,a=f16(h[k+3]),l=f16(h[k])+f16(h[k+1])+f16(h[k+2]);if(!Number.isFinite(a+l)){nan++;continue}tr+=a;lum+=l;mn=Math.min(mn,a);c++}rb.destroy();
+   o.push(`clouds across the middle of the screen: ${S.dets.length?'':'(nothing set off) '}see-through ${c?(tr/c).toFixed(3):'-'}, least ${mn.toFixed(3)}, brightness ${c?(lum/c).toPrecision(3):'-'}${nan?`, ${nan} broken pixels`:''}`)}try{o.push(await roomProbe())}catch(e){o.push('room check failed: '+e)}
+  o.push(G.errs.length?'graphics errors:\n'+G.errs.join('\n'):'graphics errors: none');if(G.cmsg.length)o.push('shader messages:\n'+G.cmsg.join('\n'));return o.join('\n')}
+
