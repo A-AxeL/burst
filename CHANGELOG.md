@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0 - 2026-12-21
+A clean-up and speed-up. Nothing looks different except where noted: the old and new versions were rendered side by side from the same starting point, and the pictures match pixel for pixel.
+- Starts about a third faster. The rooms (their shaders, picture atlas and shadow maps) are made the first time you go inside, not at every start, and the embedded sounds and planet maps are decoded by the browser itself instead of a slow loop.
+- On Low, the phone setting, the planet maps load at half size: about 90 MB of graphics memory instead of 360 MB. Seen from the ISS on a phone, the Earth is a little softer.
+- The sky table is worked out again only when the height of the eye, the damp, the sun or the moon changes, instead of every frame.
+- Room physics during a collapse costs about a fifth less: pieces in mid-air skip their contact tests, falling bits look only at the surfaces under them, and less memory is churned.
+- Fixed: faint seams between the pieces of a wall or ceiling, from 0.21 and 0.22.1. While a piece is still in place its hidden sides are not drawn, and the plaster runs on from piece to piece.
+- Unused code removed: functions, constants and variables nothing called or read.
+
 ## 0.22.2 - 2026-12-17
 - Rooms read their geometry as plain words, two groups of four numbers to a corner, instead of a group of three followed by single numbers. Some phone graphics drivers misread that layout, which would leave only the glass of a room showing.
 - A graphics report under Settings. It shows the graphics chip and its limits, any errors it reported, whether the noise texture came out right, whether the room's corners read back as written, and what the clouds produced across the middle of the screen. A note appears the first time the chip reports an error.
