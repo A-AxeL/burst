@@ -52,7 +52,6 @@ function makeDet(W,x,z,h,X=S.fx||{}){
   return D;}
 
 /* ---------- state ---------- */
-const ENV=['Desert','City','Ocean','Snow','Forest'];
 // real tests first, in order. m: which model stands at ground zero. Yields, heights and settings from public records
 const PRE=[
  {n:'Trinity',kg:4700,yr:1945,W:24.8,h:30,env:0,tod:5.9,rh:.5,wind:4,wdir:315,cam:'orbit',d:2.6,m:0,s:'New Mexico, 16 July. The first nuclear explosion, on a 30 m steel tower. A 2021 reanalysis raised its yield from 21 to 24.8 kt.'},
@@ -129,8 +128,8 @@ async function initGPU(){
   G.rb=[0,1,2,3].map(()=>({b:dev.createBuffer({size:64,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST}),busy:false}));
   const sm=(a)=>dev.createSampler({magFilter:'linear',minFilter:'linear',addressModeU:a,addressModeV:a,addressModeW:a});
   G.sC=sm('clamp-to-edge');G.sR=sm('repeat');
-  const P={},jobs=[];
-  const add=(n,p)=>jobs.push(p.then(x=>P[n]=x));
+  const P={},jobs=[];let sink=null;
+  const add=(n,p)=>{const q=p.then(x=>P[n]=x);jobs.push(q);sink?.push(q)};
   for(const k of ['advect','div','restrict','prolong','project','vkeep','occ','reduce','light','glow','noise'])add(k,cp(W_SIM[k],k));
   add('rb0',cp(W_SIM.smooth,'rb0',{RB:0}));add('rb1',cp(W_SIM.smooth,'rb1',{RB:1}));add('dA',cp(W_SIM.disp,'dA',{PH:0}));add('dB',cp(W_SIM.disp,'dB',{PH:1}));
   for(const k of ['skylut','march','taa','expo'])add(k,cp(W_R[k],k));
@@ -146,7 +145,8 @@ async function initGPU(){
   rp('psprite',W_N.psprite,H,0,{blend:PM});for(const i of[0,1])rp('flame'+i,W_N.flame,H,0,{blend:PM,k:{MODE:i}});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,2);rp('plume',W_N.plume,H,0,{blend:PM});
   rp('bomb',W_N.bomb,H,2);rp('spark',W_N.spark,H,0,{blend:PM});rp('core',W_R.core,H,0,{blend:PM});rp('aur',W_R.aur,H,0,{blend:PM});rp('trail',W_N.trail,H,0,{blend:PM});G.inB=dev.createBuffer({size:MAXD*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});rp('fall',W_N.fall,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
   rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);
-  roomPipes(add,cp,rp,mod);roomAtlas();
+  // the rooms are made the first time someone goes inside: their shaders are the biggest, and most visits never need them
+  G.roomInit=()=>G.roomP??=(sink=[],roomPipes(add,cp,rp,mod),roomAtlas(),Promise.all(sink.splice(0)).then(()=>{sink=null;G.roomOK=1},e=>{sink=null;console.error(e);G.errs?.push('rooms: '+String(e).slice(0,300))}));
   let d=0;jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));
   jobs.push(loadEarth());await Promise.all(jobs);G.P=P;
   G.skyT=dev.createTexture({size:[192,192],format:H,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING}).createView();
@@ -228,7 +228,7 @@ function drive(ax,l,sd,fw,al,out){const i=Math.floor(al/110),f=ax?[fw,0]:[0,fw],
     const P=C(c),R0=side(c,r,1),L0=!R0&&side(c,[-r[0],-r[1]],1);if(!R0&&!L0)return false;const q=R0?1:-1,p=R0?4:9,a=R0?6.6:6.4,s=a-w;if(s<0)return false;const n=Math.ceil(Math.max(s-p*1.5708+a,1)/110);if(n>4||!side(c,[r[0]*q,r[1]*q],n))return true;
     const o=[P[0]+r[0]*2.6-f[0]*a,P[1]+r[1]*2.6-f[1]*a],t=Math.min(s/p,1.5708),e=Math.max(s-p*1.5708,0),u=p*Math.sin(t),v=q*(p*(1-Math.cos(t))+e);put(o[0]+f[0]*u+r[0]*v,o[1]+f[1]*u+r[1]*v,hd([f[0]*Math.cos(t)+r[0]*q*Math.sin(t),f[1]*Math.cos(t)+r[1]*q*Math.sin(t)]));return true};
   const come=(c,w)=>{ // w: metres since the crossing's middle along the new heading, negative before it
-    const P=C(c),bl=[-r[0],-r[1]],back=(g,n)=>{const a2=1-ax,s2=a2?g[0]:g[1],d2=a2?s2:-s2;for(let k=0;k<n;k++)if(!segO(a2,c,s2>0?l-1-k:l+k,d2))return false;return true},R0=back(bl,1),L0=!R0&&back(r,1);if(!R0&&!L0)return false;const g=R0?bl:r,q=R0?1:-1,p=R0?4:9,a=R0?6.6:6.4,s=a-w;if(s<0)return false;const n=Math.ceil(Math.max(s-p*1.5708+a,1)/110);if(n>4||!back(g,n))return true;
+    const P=C(c),bl=[-r[0],-r[1]],back=(g,n)=>{const a2=1-ax,s2=a2?g[0]:g[1],d2=a2?s2:-s2;for(let k=0;k<n;k++)if(!segO(a2,c,s2>0?l-1-k:l+k,d2))return false;return true},R0=back(bl,1),L0=!R0&&back(r,1);if(!R0&&!L0)return false;const g=R0?bl:r,p=R0?4:9,a=R0?6.6:6.4,s=a-w;if(s<0)return false;const n=Math.ceil(Math.max(s-p*1.5708+a,1)/110);if(n>4||!back(g,n))return true;
     const o=[P[0]+r[0]*2.6+f[0]*a,P[1]+r[1]*2.6+f[1]*a],t=Math.min(s/p,1.5708),e=Math.max(s-p*1.5708,0),u=-p*Math.sin(t),v=-(p*(1-Math.cos(t))+e);put(o[0]+f[0]*u+g[0]*v,o[1]+f[1]*u+g[1]*v,hd([f[0]*Math.cos(t)+g[0]*Math.sin(t),f[1]*Math.cos(t)+g[1]*Math.sin(t)]));return true};
   const step=fw>0?1:-1,cA=fw>0?i+1:i,cB=fw>0?i:i+1; // the crossing ahead and the one behind
   if(segO(ax,l,i,sd)){if(!segO(ax,l,i+step,sd)&&turn(cA,Math.abs(cA*110-al)))return;if(!segO(ax,l,i-step,sd)&&come(cB,Math.abs(al-cB*110)))return;const ac=l*110+lat;put(ax?al:ac,ax?ac:al,hd(f));return}
@@ -425,7 +425,7 @@ const ROOMK={car:[.8,0,1],house:[.8,.5,1],office:[.8,.7,1],base:[.45,.25,.8],bun
 const near=()=>!away()&&last.c&&last.c.p[1]-groundY(last.c.p[0],last.c.p[2])<260;
 const bwind=(dp,t,W)=>{if(t<0)return 0;const u=243*dp/Math.sqrt(1+.857*dp),td=.45*Math.cbrt(Math.max(W,.001))*(dp+.01)**-.2,x=t/td;return x<1?u*(1-x)*Math.exp(-.8*x):x<4.5?-.24*u*Math.sin(Math.PI*(x-1)/3.5):0};
 function observe(p,dt){
-  const was=OB.t;OB.w=[0,0,0];OB.t=-1;OB.dp=0;OB.q=0;OB.qr=0;OB.dust=0;OB.eta=1e9;OB.seis=0;let last_=-1;
+  OB.w=[0,0,0];OB.t=-1;OB.dp=0;OB.q=0;OB.qr=0;OB.dust=0;OB.eta=1e9;OB.seis=0;let last_=-1;
   for(const D of S.dets){const v=[p[0]-D.x,p[1]-D.h,p[2]-D.z],d=V.len(v),a=tabAt(D.T,d,0),dp=tabAt(D.T,d,1),t=D.t-a,h=Math.hypot(v[0],v[2])||1,o=[v[0]/h,v[2]/h];
     if(D.type<2){const hc=D.h+D.Rf,Q=2.78e6*D.W*D.thK/(d*d)*Math.exp(-d/(18000*(1+hc/1500)))*(1-.97*sstep(horizon(Math.max(hc-D.Rf,30)),horizon(hc+D.Rf),d-horizon(Math.max(p[1],2)))),tm=2.5*D.tmax,e=Math.exp(-D.t/tm);OB.q+=Q*(1-e);OB.qr+=Q*e/tm}
     OB.eta=Math.min(OB.eta,t<0?-t:1e9);
@@ -510,7 +510,6 @@ function shadowCams(u,sd){
 const fr=x=>x-Math.floor(x),hh=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1031),c=a;const d=a*(b+33.33)+b*(c+33.33)+c*(a+33.33);a+=d;b+=d;c+=d;return fr((a+b)*c)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=x-i,g=y-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return mix(mix(hh(i,j),hh(i+1,j),f),mix(hh(i,j+1),hh(i+1,j+1),f),g)};
 function groundY(x,z){const r=Math.hypot(x,z),[vh,vr]=volc(),vy=vh&&r<vr?vh*((1-r/vr)**1.7-.16*Math.exp(-r*r/(vr*vr*.0025))):0;if(S.env===2)return vy;const R0=(S.env===1?34000:26000)*farK(),A=hillA();
-  const oct=(x,y,n,f)=>{for(let i=0;i<n;i++){f(x,y);[x,y]=[1.6*x-1.2*y,1.2*x+1.6*y]}};
   const m=sstep(R0,R0*2.2,r*(.8+.45*vn(x/21000+3,z/21000+3)));let h=0;
   if(m>0){let p=x/17000+5,q=z/17000+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=1-Math.abs(vn(p,q)*2-1);s+=a*n*n*w;w=clamp(n*n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}h=(m*A*s*1.25+m*130)*sstep(7e5,2.5e5,r);if(EARTH.ok){const q=toLL(x,z);h*=1-sstep(.35,.65,mapAt(EARTH.w,q[0],q[1])/255)}}
   else if(S.env!==1&&r>1500){let p=x/1800,q=z/1800,a=.5,s=0;for(let i=0;i<4;i++){s+=a*vn(p,q);a*=.5;[p,q]=[1.6*p-1.2*q+9.1,1.2*p+1.6*q+9.1]}h=sstep(1500,9000,r)*22*(s-.5)}
@@ -591,11 +590,13 @@ function camera(dt){
 
 /* ---------- frame ---------- */
 let hs=0;
+// the sky table changes only with these: height of the eye, damp, the dip of the horizon, the sun and moon. It is worked out again only when one of them moves
+const SKYK=[45,85,435,447,56,57,58,59,63,448,449,450,451];
 function render(dtR){
   if(S.bomb&&S.dets.length&&S.t>(S.dets[0].type>1?.01:Math.max(S.dets[0].tmax*1.6,.06))){setCam('orbit');sync()}
   last.dtR=dtR;clk+=Math.min(dtR,.1)*(S.dets.length?(S.paused?0:Math.min(1,speedNow())):1);resize();if(G.insEnv!==S.env+S.q)buildInst();roomSync();camera(dtR);sortTiles();cityTrees();traffic(Math.min(dtR,.1));cars();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;if(inRoom())roomStep(ds,Math.min(dtR,.1));writeU(ds);if(inRoom())roomU(ds);
-  const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end();
-  SHL.forEach((on,i)=>{if(!on)return;const v=ubuf.slice();v.set(ubuf.subarray(132+MAXD*DF+i*16,132+MAXD*DF+i*16+16),0);v[132+MAXD*DF+103]=0;dev.queue.writeBuffer(G.SU[i],0,v);
+  const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c;{let same=!!G.skK;const k=G.skK??=new Float32Array(SKYK.length);SKYK.forEach((j,i)=>{if(k[i]!==ubuf[j]){k[i]=ubuf[j];same=false}});if(!same){c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end()}}
+  SHL.forEach((on,i)=>{if(!on)return;const v=G.shV??=new Float32Array(ubuf.length);v.set(ubuf);v.set(ubuf.subarray(132+MAXD*DF+i*16,132+MAXD*DF+i*16+16),0);v[132+MAXD*DF+103]=0;dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
     if(S.env===4)w(P.stree,B,18,190*190);else{{let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
   if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
@@ -642,7 +643,7 @@ function render(dtR){
 let doneT=0,gms=12,resT=0,upT=-1e6,hold=3000;
 // dyn: size of the picture, dynV: size of the cloud layer. LOWR: how far the picture may shrink to keep up
 const LOWR={Low:.5,Medium:.65,High:.85,Ultra:1};
-let dyn=1,dynV=1,ema=16,pt=0,acc=0,fps=0,busy=0,hudT=0,rate=0,stepOnce=false;
+let dyn=1,dynV=1,ema=16,pt=0,acc=0,busy=0,hudT=0,rate=0,stepOnce=false;
 function loop(now){
   if(!window.__manual)requestAnimationFrame(loop);
   if(busy>2)return;const dt=Math.min((now-pt)/1000||.016,.1);pt=now;ema=mix(ema,dt*1000,.06);

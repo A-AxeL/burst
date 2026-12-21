@@ -85,11 +85,11 @@ fn place(v:Vx)->Vr{let q=PT[v.m>>8u];var p=v.p;var n=onrm(v.n);if(v.k>0.){let a=
 // depth alone, so that the dear part below runs once for every pixel
 W_I.rz=R_RU+R_RV+/*wgsl*/`
 struct Z{@invariant @builtin(position) q:vec4f};
-@vertex fn vs(@builtin(vertex_index) i:u32)->Z{let v=vx(i);let q=PT[v.m>>8u];var O:Z;O.q=vec4f(0,0,-1,0);_=BX[0].c.x;_=U.res.x;if(q.x.x>.5){return O;}let r=place(v);O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);O.q.z*=.999992;return O;}
+@vertex fn vs(@builtin(vertex_index) i:u32)->Z{let v=vx(i);let q=PT[v.m>>8u];var O:Z;O.q=vec4f(0,0,-1,0);_=BX[0].c.x;_=U.res.x;if(q.x.x>.5||(v.k<-.5&&q.x.w>.5)){return O;}let r=place(v);O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);O.q.z*=.999999;return O;}
 @fragment fn fs()->@location(0) vec4f{return vec4f(0);}`;
 W_I.rsh=R_RU+R_RV+/*wgsl*/`
 override K:i32=0;
-@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let v=vx(i);_=BX[0].c.x;_=U.res.x;if(PT[v.m>>8u].x.x>.5||(v.m&255u)==0u){return vec4f(0,0,-1,0);}let p=place(v).p;if(K==0){return R.s0*vec4f(p,1.);}if(K==1){return R.s1*vec4f(p,1.);}return R.s2*vec4f(p,1.);}`;
+@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let v=vx(i);_=BX[0].c.x;_=U.res.x;let q=PT[v.m>>8u];if(q.x.x>.5||(v.m&255u)==0u||(v.k<-.5&&q.x.w>.5)){return vec4f(0,0,-1,0);}let p=place(v).p;if(K==0){return R.s0*vec4f(p,1.);}if(K==1){return R.s1*vec4f(p,1.);}return R.s2*vec4f(p,1.);}`;
 const R_RSH=/*wgsl*/`
 @group(0) @binding(7) var sT:texture_depth_2d_array;
 const SMD=f32(SMN);
@@ -109,7 +109,7 @@ struct Mt{c:vec4f,d:vec4f}; // colour and roughness. d: how mirror-like, kind of
 @group(0) @binding(12) var atl:texture_2d<f32>;
 @group(0) @binding(13) var smA:sampler;
 struct V{@invariant @builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) u:vec2f,@location(3) l:vec3f,@location(4) @interpolate(flat) m:vec4f};
-@vertex fn vs(@builtin(vertex_index) i:u32)->V{var O:V;let v=vx(i);let q=PT[v.m>>8u];O.q=vec4f(0,0,-1,0);if(q.x.x>.5){return O;}let r=place(v);O.p=r.p;O.n=r.n;O.u=v.uv;O.l=v.p;O.m=vec4f(f32(v.m&255u),q.x.y,q.x.z,f32(v.m>>8u));O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);return O;}
+@vertex fn vs(@builtin(vertex_index) i:u32)->V{var O:V;let v=vx(i);let q=PT[v.m>>8u];O.q=vec4f(0,0,-1,0);if(q.x.x>.5||(v.k<-.5&&q.x.w>.5)){return O;}let r=place(v);O.p=r.p;O.n=r.n;O.u=v.uv;O.l=v.p;O.m=vec4f(f32(v.m&255u),q.x.y,q.x.z,f32(v.m>>8u));O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);return O;}
 fn fb3(p:vec3f)->f32{return vn3(p)*.5+vn3(p*2.03+7.)*.28+vn3(p*4.1+3.)*.22;}
 fn fb2(p:vec2f)->f32{return vn2(p)*.5+vn2(p*2.03+7.)*.28+vn2(p*4.1+3.)*.22;}
 struct Pa{a:vec3f,h:f32,r:f32}; // colour, height in metres, change of roughness

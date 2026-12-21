@@ -1,6 +1,6 @@
 var roomDraw_,roomPost_,roomPre_;
 window.__T={
- async init(n,pre,js){if(n)for(const k in QUAL)QUAL[k].N=n;for(const k in QUAL)QUAL[k].st=170;S.autoRes=false;dyn=dynV=1;preset(pre);if(js)(0,eval)(js);if(window.__pre)window.__pre(S,cam);sync();
+ async init(n,pre,js){await G.roomInit();if(n)for(const k in QUAL)QUAL[k].N=n;for(const k in QUAL)QUAL[k].st=170;S.autoRes=false;dyn=dynV=1;preset(pre);if(js)(0,eval)(js);if(window.__pre)window.__pre(S,cam);sync();
   R.outT=null;return 1},
  async to(t){let n=0,mxdt=0;if(t<=0){for(let i=0;i<3;i++)await this.r(.5);return{}}
   if(!S.dets.length){detonate()}

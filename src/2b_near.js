@@ -328,7 +328,6 @@ const R_PV=R_SKY+R_FIRE+R_PART+/*wgsl*/`
 @group(0) @binding(1) var<storage,read> P:array<PT>;
 @group(0) @binding(2) var dep:texture_depth_multisampled_2d;
 fn cnr(k:u32)->vec2f{return array<vec2f,6>(vec2f(-1,-1),vec2f(1,-1),vec2f(-1,1),vec2f(-1,1),vec2f(1,-1),vec2f(1,1))[k];}
-fn lit(p:vec3f)->vec3f{return U.sunC0.xyz*.45*sat(U.sunD.y+.25)+U.amb.xyz*PI*.8+fireAt(p,vec3f(0,1,0),1.5)*.8;}
 fn clipE(p:vec3f)->vec4f{return bvp(p);}
 `;
 W_N.psprite=R_PV+R_SHAD+/*wgsl*/`

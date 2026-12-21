@@ -106,15 +106,15 @@ var<private> gDet:f32=1.; // fine detail lent by the ground around ground zero
 // p: flat place, P: the same in straight space, d, dE: look, level and straight
 fn globe(p:vec3f,P:vec3f,d:vec3f,dE:vec3f,dist:f32)->vec3f{
  let up=normalize(vec3f(P.x,P.y+RE,P.z));let q=ecef(up);let x=q*RE;let V=ecef(dE);let S=ecef(U.sunT.xyz);
- let mv=max(-dot(up,dE),.03);let px=dist*U.cr.w*2./U.res.x/sqrt(mv);let lod=log2(max(px,1.)/4892.);let l0=max(lod,0.);let r=length(p.xz);
+ let mv=max(-dot(up,dE),.03);let px=dist*U.cr.w*2./U.res.x/sqrt(mv);let lod=log2(max(px,1.)*f32(textureDimensions(eaA).x)/4.0075e7);let l0=max(lod,0.);let r=length(p.xz);
  let n1=nzf(x,1.5e5,px);let n2=nzf(x.zxy,4.7e4,px);let n3=nzf(x.yzx,1.3e4,px);let n4=nzf(x,3.1e3,px);
  let near=sat(-lod*.8);let uv=euv(q)+((vec2f(n1.z,n2.z)-.5)*.00022+(vec2f(n2.y,n3.z)-.5)*.00014)*near;
  let B=textureSampleLevel(eaB,smpE,uv,l0);let map=textureSampleLevel(eaA,smpE,uv,l0).xyz;
  let sh=mix(.42,.10,near);let wat=smoothstep(.5-sh,.5+sh,B.y+((n2.x-.5)*.35+(n3.x-.5)*.25)*near);
  // relief: the real mountains, with finer ridges wherever it is already steep
- let E0=vec3f(-q.y,q.x,0.);let E=E0/max(length(E0),1e-4);let Nn=cross(q,E);let e=exp2(l0)/8192.;let cl=max(length(E0),.08);
+ let E0=vec3f(-q.y,q.x,0.);let E=E0/max(length(E0),1e-4);let Nn=cross(q,E);let e=exp2(l0)/f32(textureDimensions(eaB).x);let cl=max(length(E0),.08);
  let hx=textureSampleLevel(eaB,smpE,uv+vec2f(e/cl,0.),l0).x-textureSampleLevel(eaB,smpE,uv-vec2f(e/cl,0.),l0).x;let hy=textureSampleLevel(eaB,smpE,uv-vec2f(0.,e*2.),l0).x-textureSampleLevel(eaB,smpE,uv+vec2f(0.,e*2.),l0).x;
- let g=vec2f(hx,hy)*B.x*6400.*2./(2.*4892.*exp2(l0))*U.pe[2].w*1.6;let rough=smoothstep(.02,.35,length(g))*.8+B.x*.25;
+ let g=vec2f(hx,hy)*B.x*6400.*2./(2.*(4.0075e7/f32(textureDimensions(eaB).x))*exp2(l0))*U.pe[2].w*1.6;let rough=smoothstep(.02,.35,length(g))*.8+B.x*.25;
  var N=normalize(q-(E*g.x+Nn*g.y)*(1.-wat)+((n2.xyz-.5)+(n3.xyz-.5)*1.1+(n4.xyz-.5)*.8)*rough*(1.-wat)*.9);
  // the satellite picture was brightened for the eye: bring it back to what the ground really reflects
  let lu=dot(map,vec3f(.3,.55,.15));var alb=mix(vec3f(lu),map,.80);alb=alb*(.92/(1.+.85*lu))+vec3f(.006,.005,.003);

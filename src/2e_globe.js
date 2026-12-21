@@ -39,7 +39,7 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
  let v=i.p-U.ce.xyz;let dist=length(v);let dE=v/dist;let n0=normalize(i.o);let x=i.o;let N0=normalize(cross(dpdx(i.p),dpdy(i.p)));let N=select(N0,-N0,dot(N0,dE)>0.);
  let n=nzw(x/1.6e6).x*.5+nzw(x.zxy/5e5).x*.3+nzw(x.yzx/1.5e5).x*.2;let S=U.sunT.xyz;let px=dist*U.cr.w*2./U.res.x;var c=vec3f(0);var T=0.;
  let age=exp(-U.gy.x/2.2e4);
- if(i.dp<.0005){let q=ecef(n0);let uv=euv(q);let l=log2(max(px,1.)/4892.);var alb=textureSampleLevel(eaA,smpE,uv,max(l,0.)).xyz;// the wave runs out from the burst: white light at its edge, behind it burned ground and a web of glowing cracks
+ if(i.dp<.0005){let q=ecef(n0);let uv=euv(q);let l=log2(max(px,1.)*f32(textureDimensions(eaA).x)/4.0075e7);var alb=textureSampleLevel(eaA,smpE,uv,max(l,0.)).xyz;// the wave runs out from the burst: white light at its edge, behind it burned ground and a web of glowing cracks
   let fr=acos(clamp(n0.y,-1.,1.))/PI;let tf=U.gy.x-fr*1200./pow(max(U.gy.y,1.),.35);let wv=smoothstep(-40.,160.,tf+(n-.5)*260.);
   alb=mix(alb,vec3f(.050,.042,.037)*(.4+1.2*n),wv*.93);let w=(nzw(x/3.1e6).xyz-.5)*5e5;let a1=abs(nzw((x+w)/4.4e6).z-.5);let a2=abs(nzw((x.zxy+w)/1.7e6+.3).z-.5);
   let ck=max(smoothstep(.030,.004,a1),smoothstep(.040,.006,a2)*.85);c=alb/PI*(U.sunT.w*sat(dot(n0,S))*.5+U.sunT.w*sat(dot(N,S))*.5+vec3f(.2))+vec3f(1.,.42,.12)*5.*exp(-tf*tf/4e3)*(.4+n);T=2.5*ck*wv*(.6+.5*age)*(.8+.4*n);}

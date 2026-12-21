@@ -127,13 +127,13 @@ function calc(){const c=Math.cbrt(effW()),b=bestHob(+S.psi),h=Math.min(b.h*c,4e4
 let curPre=0;
 // scenes in five groups, one on show at a time
 const GRP=[['Nuclear',p=>p.yr&&(!p.kind||p.W&&/^(fis|hyd)$/.test(p.kind))],['Blasts',p=>p.yr&&/^(gas|sto|he|fae)$/.test(p.kind)],['Impacts',p=>p.yr&&p.kind==='ast'],['Volcanoes',p=>p.kind==='vol'],['Inside',p=>p.p&&p.p.shel],['What if',()=>true]];
-const grpOf=p=>GRP.findIndex(g=>g[1](p));let grp=0,open=null;
+const grpOf=p=>GRP.findIndex(g=>g[1](p));let open=null;
 $('#pre').innerHTML=GRP.map((g,i)=>`<div data-g="${i}">`+PRE.filter(p=>grpOf(p)===i).sort((a,b)=>(a.yr||0)-(b.yr||0)).map(p=>`<button data-i="${PRE.indexOf(p)}">${p.n}<span>${p.when||(p.yr?p.yr+(p.W?', ':''):p.num?p.num+' × ':'')}${p.W?fW(p.W):p.yr?'':{gas:'gas tank',sto:'warehouse',fae:'fuel-air',rod:'space rod',anti:'antimatter'}[p.kind]||''}</span></button>${p.s?`<p class="note" hidden>${p.s}</p>`:''}`).join('')+'</div>').join('');
 $('#pre-t').innerHTML=GRP.map((g,i)=>`<button role="tab" data-g="${i}">${g[0]}</button>`).join('');
-const showGrp=i=>{grp=i;document.querySelectorAll('#pre [data-g]').forEach(e=>e.hidden=+e.dataset.g!==i);document.querySelectorAll('#pre-t button').forEach(b=>b.setAttribute('aria-selected',+b.dataset.g===i));$('#draw').scrollTop=0};
+const showGrp=i=>{document.querySelectorAll('#pre [data-g]').forEach(e=>e.hidden=+e.dataset.g!==i);document.querySelectorAll('#pre-t button').forEach(b=>b.setAttribute('aria-selected',+b.dataset.g===i));$('#draw').scrollTop=0};
 $('#pre-t').onclick=e=>{const b=e.target.closest('button');if(b)showGrp(+b.dataset.g)};showGrp(0);
 // building goes in three steps: what it is, how big, and where it goes off
-let tab='what';const showTab=t=>{tab=t;document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);document.querySelectorAll('#wep-t button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$('#draw').scrollTop=0};
+const showTab=t=>{document.querySelectorAll('[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);document.querySelectorAll('#wep-t button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$('#draw').scrollTop=0};
 $('#wep-t').onclick=e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t)};showTab('what');
 $('#x').onclick=()=>show(null);$('#now').onclick=()=>show(open?null:curPre>=0?'pre':'wep');
 let camWas='',hintT=0;const hint=()=>{const k=S.cam==='ground'&&S.shel!=='out'?S.shel:S.cam;$('#rooms').hidden=S.cam!=='ground'||!!S.bomb;if(camWas===k)return;camWas=k;$('#help').textContent=(TOUCH&&TOUCHH[k])||HELP[k]||HELP.in;pad();$('#help').classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>$('#help').classList.remove('on'),7000)};

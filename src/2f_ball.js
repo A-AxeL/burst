@@ -10,22 +10,22 @@ const turnJ=(v,q,s=1)=>{const r=v[0]*q[0]+v[2]*q[1],S=q[2]*s,k=S*v[1]+(q[3]-1)*r
 const RAD=Math.PI/180,axes=(la,lo)=>{const a=la*RAD,o=lo*RAD,c=Math.cos(a),s=Math.sin(a),C=Math.cos(o),Z=Math.sin(o);return{e:[-Z,C,0],u:[c*C,c*Z,s],s:[s*C,s*Z,-c]}};
 // a flat place to latitude and longitude, and back
 const toLL=(x,z)=>{const A=axes(S.lat,S.lon),b=bendJ([x,0,z]),n=[b[0]/RE,b[1]/RE+1,b[2]/RE],q=[0,1,2].map(i=>A.e[i]*n[0]+A.u[i]*n[1]+A.s[i]*n[2]);return[Math.asin(clamp(q[2],-1,1))/RAD,Math.atan2(q[1],q[0])/RAD]};
-const toXZ=(la,lo,h=0)=>{const A=axes(S.lat,S.lon),q=axes(la,lo).u.map(x=>x*(RE+h));return unbJ([V.dot(q,A.e),V.dot(q,A.u)-RE,V.dot(q,A.s)])};
 // the straight box that holds a flat one after bending
 function boxE(a,b){const lo=[1e30,1e30,1e30],hi=[-1e30,-1e30,-1e30],n=b[0]-a[0]>1.5e6?16:6;for(let i=0;i<=n;i++)for(let k=0;k<=n;k++)for(const y of[a[1],b[1]]){const p=bendJ([a[0]+(b[0]-a[0])*i/n,y,a[2]+(b[2]-a[2])*k/n]);for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])}}
   if(a[0]<0&&b[0]>0&&a[2]<0&&b[2]>0)hi[1]=Math.max(hi[1],b[1]);const e=(b[0]-a[0])*(n>6?.02:.002);return[lo.map(x=>x-e),hi.map(x=>x+e)]}
 /* the maps */
 const EARTH={ok:false};
 async function loadEarth(){
-  const pic=async k=>{const b=atob(EMAP[k]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return createImageBitmap(new Blob([u],{type:'image/webp'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'})};
+  // the browser undoes the text encoding itself, far faster than a loop. On a phone (Low) the maps come in at half size: a quarter of the memory
+  const half=S.q==='Low',pic=async k=>{const b=await(await fetch('data:image/webp;base64,'+EMAP[k])).blob(),o={colorSpaceConversion:'none',premultiplyAlpha:'none'};if(half){const i=await createImageBitmap(b,o);const w=i.width>>1,h=i.height>>1;i.close();Object.assign(o,{resizeWidth:w,resizeHeight:h,resizeQuality:'high'})}return createImageBitmap(b,o)};
   const[gr,he,wa,li,cl]=await Promise.all(['ground','height','water','lights','clouds'].map(pic)),A=GPUTextureUsage,W=gr.width,H=gr.height;
   const tex=(i,f,w,h,m=1)=>dev.createTexture({size:[w,h],format:f,mipLevelCount:m,usage:A.TEXTURE_BINDING|A.RENDER_ATTACHMENT|A.COPY_DST}),put=(b,f,m)=>{const t=tex(0,f,b.width,b.height,m);dev.queue.copyExternalImageToTexture({source:b},{texture:t},[b.width,b.height]);return t};
-  G.eaA=put(gr,'rgba8unorm-srgb',14);G.eaB=tex(0,'rgba8unorm',W,H,14);const sm=dev.createSampler({magFilter:'linear',minFilter:'linear'}),four=[he,wa,li,cl].map(b=>put(b,'rgba8unorm',1));
+  const ML=Math.floor(Math.log2(Math.max(W,H)))+1;G.eaA=put(gr,'rgba8unorm-srgb',ML);G.eaB=tex(0,'rgba8unorm',W,H,ML);const sm=dev.createSampler({magFilter:'linear',minFilter:'linear'}),four=[he,wa,li,cl].map(b=>put(b,'rgba8unorm',1));
   G.sE=dev.createSampler({magFilter:'linear',minFilter:'linear',mipmapFilter:'linear',addressModeU:'repeat',addressModeV:'clamp-to-edge'});
   const pipe=(code,format)=>{const m=dev.createShaderModule({code});return dev.createRenderPipelineAsync({layout:'auto',vertex:{module:m,entryPoint:'vs'},fragment:{module:m,entryPoint:'fs',targets:[{format}]}})};
   const[pk,mA,mB]=await Promise.all([pipe(W_PACK,'rgba8unorm'),pipe(W_MIP,'rgba8unorm-srgb'),pipe(W_MIP,'rgba8unorm')]),e=dev.createCommandEncoder(),lv=(t,i)=>t.createView({baseMipLevel:i,mipLevelCount:1});
   const go=(p,out,ent)=>{const r=e.beginRenderPass({colorAttachments:[{view:out,loadOp:'clear',storeOp:'store'}]});r.setPipeline(p);r.setBindGroup(0,dev.createBindGroup({layout:p.getBindGroupLayout(0),entries:ent.map((x,i)=>({binding:i,resource:x}))}));r.draw(3);r.end()};
-  go(pk,lv(G.eaB,0),[four[0].createView(),sm,...four.slice(1).map(t=>t.createView())]);for(const[t,p]of[[G.eaA,mA],[G.eaB,mB]])for(let i=1;i<14;i++)go(p,lv(t,i),[lv(t,i-1),sm]);
+  go(pk,lv(G.eaB,0),[four[0].createView(),sm,...four.slice(1).map(t=>t.createView())]);for(const[t,p]of[[G.eaA,mA],[G.eaB,mB]])for(let i=1;i<ML;i++)go(p,lv(t,i),[lv(t,i-1),sm]);
   dev.queue.submit([e.finish()]);four.forEach(t=>dev.queue.onSubmittedWorkDone().then(()=>t.destroy()));G.eaA=G.eaA.createView();G.eaB=G.eaB.createView();
   // small copies for the program itself, to know what kind of ground a click has hit
   const read=b=>{const c=document.createElement('canvas');c.width=2048;c.height=1024;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0,2048,1024);return x.getImageData(0,0,2048,1024).data};EARTH.g=read(gr);EARTH.w=read(wa);EARTH.h=read(he);EARTH.ok=true;[gr,he,wa,li,cl].forEach(b=>b.close())}
@@ -76,14 +76,5 @@ function worldFx(){let R=0,th=0,hot=0,melt=0,br=-1,bs=0;for(const D of S.dets){c
   return{gx:[Math.max(Math.min(R,4e7),1),th,hot,melt],gy:[br,bs,0,0]}}
 /* how big real clouds get. Height of the top after ten minutes, in metres, by yield in kilotons. Chemical blasts: Church 1969. Nuclear: Glasstone and Dolan 1977 (figure 2.16 and the
    table of climb for a megaton), Castle and Ivy cloud measurements, Tsar Bomba. Width after ten minutes: .873 W^.427 km, which gives 2.3 km for 10 kt, 17 for a megaton and 55 for Castle Bravo */
-const TOPS=[[-9,16],[-6,93],[-3,520],[-1.7,1300],[0,3900],[1,8000],[1.3,10300],[2,14400],[3,22000],[4,35500],[4.18,40000],[4.7,64000]];
-const topOf=W=>{const l=Math.log10(Math.max(W,1e-9));let i=0;while(i<TOPS.length-2&&TOPS[i+1][0]<l)i++;const[a,A]=TOPS[i],[b,B]=TOPS[i+1];return Math.exp(mix(Math.log(A),Math.log(B),Math.min((l-a)/(b-a),1)))};
-// the climb ahead of the cloud that is up now: H final top, T seconds to get there, R half width of the cap after ten minutes, s half width of the stem
-function riseOf(){const L=S.dets.filter(D=>D.t<=S.t-S.ep+1),D=L[0];if(!D||D.type>1||D.h>2e4||D.Rf>2e4||D.X.free)return null;if(D.rise&&D.rise.n===L.length)return D.rise;
-  const W=L.reduce((m,D)=>m+D.W*(D.X.lift?.35:1),0),H=topOf(W)+Math.max(D.h,0)*.5,T=240*Math.max(W,1e-6)**.062,R=Math.min(W>1?873*W**.427:873*W**.40,52e3)*(D.X.wide||1),l=Math.log10(W);
-  return D.rise={n:L.length,H:H*(D.X.tall||1),T,R,sp:L.length>1?S.spread:0,q:(l<1.3?.43:l<3?mix(.43,.2,(l-1.3)/1.7):mix(.2,.085,clamp(l-3,0,1)))*(D.X.stem??1)}}
-const capH=(D,r,t)=>{const a=D.h+D.Rf;return a+Math.max(r.H-a,0)*(1-(1-Math.min(t/r.T,1))**2.4)};
-// while it climbs it widens by a quarter of the climb, as every rising bubble does. Then it runs into air as light as itself and spreads
-const capR=(D,r,t)=>{const A=D.Rf*1.05+.25*(capH(D,r,t)-D.h-D.Rf),k=clamp((t-.35*r.T)/Math.max(600-.35*r.T,60),0,1)**.85;return mix(A,Math.max(r.R,A*.8),k)+r.sp*.6};
 // the air over a place: where the weather layer ends, and how warm it is at the sea, by latitude
 const tropY=()=>8800+7700*Math.cos(S.lat*RAD)**2.5,surfT=()=>301-45*Math.sin(S.lat*RAD)**2;

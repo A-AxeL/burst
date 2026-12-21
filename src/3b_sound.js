@@ -4,8 +4,7 @@
 let ac=null,A=null;
 const CL={}; // decoded recordings
 const LOOPS=__LOOPS__;
-function loadClips(){for(const k in SND){const s=atob(SND[k]),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
-  ac.decodeAudioData(u.buffer).then(b=>{CL[k]=b},e=>console.warn('sound',k,e))}}
+function loadClips(){for(const k in SND)fetch('data:audio/mpeg;base64,'+SND[k]).then(r=>r.arrayBuffer()).then(u=>ac.decodeAudioData(u)).then(b=>{CL[k]=b},e=>console.warn('sound',k,e))}
 const pick=a=>a[Math.random()*a.length|0],GLASS=[1,2,3,4,5,6,7,8,9,10].map(i=>'glass'+i),SNAP=[1,2,3,4,5,6,7,8].map(i=>'snap'+i);
 // one recording, placed in the world: r pitch, at delay, pan -1..1, d metres away (quieter, duller, later), hp low cut
 function clip(k,v,o={}){window.__clip?.(k);const b=CL[k];if(!b||!ac)return null;const t=ac.currentTime+.01+(o.at||0)+(o.late===0?0:(o.d||0)/340),s=ac.createBufferSource(),g=A.g(0),p=ac.createStereoPanner(),d=o.d||0,r=o.r||1;
@@ -147,7 +146,7 @@ function echoes(p,D){const l=[];if(!p||!D)return l;const q=[D.x,Math.max(D.h,1),
 function blastWave(dp,d,W,D){const gen=(function*(){
   const sr=32000,len=clamp(5+W**.22*2.6,5,15),n=sr*len|0,td=.45*Math.cbrt(Math.max(W,1e-6))*(dp+.01)**-.2,rise=clamp(d/5e5,.0004,.06),U=243*dp/Math.sqrt(1+.857*dp),wn=clamp((U/55)**.75,.06,1.5),fa=clamp(2.2e7/Math.max(d,1),120,14000),ch=[new Float32Array(n),new Float32Array(n)],nr=1/(1+d/2500),K=f=>1-Math.exp(-2*Math.PI*f/sr),ka=K(fa),kb=K(75),kc=K(260),kh=K(27),pk=clamp(.45+dp*1.6,.45,1.1);
   const es=echoes(last.c?.p,D);let k=0;
-  for(let c=0;c<2;c++){const o=ch[c];let a1=0,a2=0,b1=0,b2=0,c1=0,c2=0,h1=0,h2=0,br=0,r1=0,r2=0,g1=0,g2=0,sp=0,f1=0,f2=0,gu=1,gt=1,su=0;const kd=Math.exp(-1/(sr*.0007));
+  for(let c=0;c<2;c++){const o=ch[c];let a1=0,a2=0,b1=0,b2=0,c1=0,c2=0,h1=0,h2=0,br=0,r1=0,r2=0,sp=0,f1=0,f2=0,gu=1,gt=1;const kd=Math.exp(-1/(sr*.0007));
     for(let i=0;i<n;i++){const t=i/sr,x=t/td,pr=t<rise?t/rise:x<1?(1-x)*Math.exp(-.8*x):x<4.5?-.24*Math.sin(Math.PI*(x-1)/3.5):0,q=Math.abs(pr),w=Math.random()*2-1;
       if((i&1023)===0)gt=.55+.9*Math.random();gu+=(gt-gu)*.0012; // gusts
       const kf=Math.min(.9,2*Math.PI*(70+U*q*48)/sr);a1+=(w-a1)*kf;a2+=(a1-a2)*kf;            // the roar of the wind
@@ -163,8 +162,7 @@ function blastWave(dp,d,W,D){const gen=(function*(){
 function blastReady(){if(!(OB.eta>0)||OB.eta>40||!S.dets.length)return;const p=last.c.p,sp=Math.max(speedNow(),1e-3);let N_=null,m=1e9;for(const D of S.dets){if(D.felt||!D.T||D.bw?.buf)continue;const d=Math.hypot(p[0]-D.x,p[1]-D.h,p[2]-D.z),e=tabAt(D.T,d,0)-D.t;if(e>0&&e<m){m=e;N_=[D,d]}}if(!N_||m/sp>7)return;const[D,d]=N_;D.bw??=blastWave(tabAt(D.T,d,1),d,D.W,D);const t=performance.now(),q=m/sp<1.2?9:3;while(performance.now()-t<q)if(D.bw.next().done)break}
 // the shock reaching the viewer
 function hit(dp,d,W,D){
-  if(!ac||!A||!S.sound)return;ac.resume();const t=ac.currentTime+.015,a=clamp(.10+Math.sqrt(dp)*1.5,0,1.7),len=clamp(4+W**.22*2.6,4,14),gr=S.cam!=='orbit';
-  const play=(b,v,f0,f1,fall,o={})=>{const s=ac.createBufferSource();s.buffer=b;s.playbackRate.value=o.r||1;const f=A.bq(o.type||'lowpass',f0,o.q||.5);f.frequency.setValueAtTime(Math.max(f0,30),t+(o.at||0));f.frequency.exponentialRampToValueAtTime(Math.max(f1,30),t+(o.at||0)+fall);const g=A.g(0),q=t+(o.at||0);g.gain.setValueAtTime(0,q);(o.env||[[.002,1],[fall,0]]).forEach(([x,y])=>g.gain.linearRampToValueAtTime(y*v,q+x));A.chain(s,f,g,o.to||A.drive);if(o.wet)g.connect(A.verb);s.start(q,o.off??Math.random()*.6);s.stop(q+fall+.1);keep(s,g)};
+  if(!ac||!A||!S.sound)return;ac.resume();const t=ac.currentTime+.015,a=clamp(.10+Math.sqrt(dp)*1.5,0,1.7),gr=S.cam!=='orbit';
   // the wave itself, worked out beforehand if there was time (see blastWave)
   const rise=clamp(d/5e5,.0015,.06);let w=D?.bw;if(!w?.buf){w=D?.bw||blastWave(dp,d,W,D);while(!w.next().done);w=w.out}else w=w.buf;
   {const s=ac.createBufferSource(),g=A.g(a*1.9);s.buffer=w;A.chain(s,g,A.drive);g.connect(A.verb);s.start(t);keep(s,g)}
