@@ -85,7 +85,7 @@ fn place(v:Vx)->Vr{let q=PT[v.m>>8u];var p=v.p;var n=onrm(v.n);if(v.k>0.){let a=
 // depth alone, so that the dear part below runs once for every pixel
 W_I.rz=R_RU+R_RV+/*wgsl*/`
 struct Z{@invariant @builtin(position) q:vec4f};
-@vertex fn vs(@builtin(vertex_index) i:u32)->Z{let v=vx(i);let q=PT[v.m>>8u];var O:Z;O.q=vec4f(0,0,-1,0);_=BX[0].c.x;_=U.res.x;if(q.x.x>.5||(v.k<-.5&&q.x.w>.5)){return O;}let r=place(v);O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);O.q.z*=.999999;return O;}
+@vertex fn vs(@builtin(vertex_index) i:u32)->Z{let v=vx(i);let q=PT[v.m>>8u];var O:Z;O.q=vec4f(0,0,-1,0);_=BX[0].c.x;_=U.res.x;if(q.x.x>.5||(v.k<-.5&&q.x.w>.5)){return O;}let r=place(v);O.q=R.vp*vec4f(r.p-R.ro.xyz,1.);O.q.z*=.9998;return O;}
 @fragment fn fs()->@location(0) vec4f{return vec4f(0);}`;
 W_I.rsh=R_RU+R_RV+/*wgsl*/`
 override K:i32=0;
