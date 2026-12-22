@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.27.1 - 2026-12-22
+- Fixed: Burst could run terribly in some browsers, Firefox above all, since 0.26.1. It timed the graphics card by asking the browser when work was done. Some browsers answer up to a tenth of a second late, and then a fast card looked about 3,000 times too slow: Low quality, a picture shrunk to 640 × 400 and 19 pictures a second. The card is now timed by its own clock, and where it has none, late answers are allowed for. The same card with the same late answers now gives High quality at full size and 46 pictures a second, just as in Chrome.
+
 ## 0.27.0 - 2026-12-21
 - Flicker: in rooms the whole floor, the skirting and the mouldings could go black from one picture to the next, because two drawing passes disagreed by a hair about how far away they were. Fixed. The worst flicker in the living room is down from 21 to 2.5 grey levels, about what the film grain gives.
 - Flicker: the finished picture is now averaged over time, so bricks, blinds, leaves, thin edges and far streets hold still as the view moves. Measured while turning slowly: city street 7.5 to 2.7, city from above 8 to 2, forest 52 to 10. It costs 0.1 ms. Low (phones) does without, except in rooms.

@@ -168,7 +168,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <p class="note" id="o-shel" style="margin-top:0"></p>
 <h3>Show</h3>
 <div class="seg"><button data-k="paint" data-v="true">Paint fallout on the ground</button></div></section>
-<section id="s-view"><h2>Settings<small>0.27.0</small></h2>
+<section id="s-view"><h2>Settings<small>0.27.1</small></h2>
 <div class="tabs" id="set-t" role="tablist"><button data-t="pic">Picture</button><button data-t="cam">Camera</button><button data-t="snd">Sound</button><button data-t="keys">Keys</button><button data-t="about">About</button></div>
 <div data-set="pic"><h3>Quality</h3>
 <div class="seg"><button data-k="q" data-v="Low">Low</button><button data-k="q" data-v="Medium">Medium</button><button data-k="q" data-v="High">High</button><button data-k="q" data-v="Ultra">Ultra</button></div>
@@ -182,7 +182,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <div data-set="snd"><div class="seg"><button data-k="sound" data-v="true">Sound</button><button data-k="siren" data-v="true">Siren</button><button data-k="geiger" data-v="true">Geiger counter</button></div>
 <p class="note">The Geiger counter clicks once fallout has reached you.</p></div>
 <div data-set="keys"><dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 to 6</dt><dd>Orbit, ground, fly, bomb, planet, ISS</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl></div>
-<div data-set="about"><div class="ver"><b>Burst 0.27.0</b><span id="v-d">2026-12-21</span></div>
+<div data-set="about"><div class="ver"><b>Burst 0.27.1</b><span id="v-d">2026-12-22</span></div>
 <p class="note" id="v-n"></p><button id="v-go" hidden></button>
 <ul class="links"><li><a href="https://github.com/A-AxeL/burst/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What changed in each version</a></li><li><a href="https://a-axel.github.io/burst/versions/" target="_blank" rel="noopener">Play an older version</a></li><li><a href="https://github.com/A-AxeL/burst" target="_blank" rel="noopener">The code on GitHub</a></li></ul>
 <h3>Graphics report</h3><p class="note" style="margin-top:0">If something looks wrong, go to where it happens, come back here and press Check. A screenshot of the result shows what your graphics card is doing.</p><button id="gr-run">Check</button><pre id="gr" hidden></pre>
@@ -4806,7 +4806,7 @@ $('#wep-t').onclick=e=>{const b=e.target.closest('button');if(b)showTab(b.datase
 const showSet=t=>{document.querySelectorAll('[data-set]').forEach(e=>e.hidden=e.dataset.set!==t);document.querySelectorAll('#set-t button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$('#draw').scrollTop=0;if(t==='about')newest()};
 $('#set-t').onclick=e=>{const b=e.target.closest('button');if(b)showSet(b.dataset.t)};
 /* Is this the newest version? The website says so in version.json. Browsers keep old copies of pages, and people keep downloaded files, so the page has to ask */
-const VER='0.27.0',SITE='https://a-axel.github.io/burst/',vnum=v=>v.split('.').reduce((a,x)=>a*1000+(+x||0),0);let asked=0;
+const VER='0.27.1',SITE='https://a-axel.github.io/burst/',vnum=v=>v.split('.').reduce((a,x)=>a*1000+(+x||0),0);let asked=0;
 async function newest(){if(performance.now()-asked<6e4&&asked)return;asked=performance.now();const n=$('#v-n'),b=$('#v-go');n.textContent='Checking for a newer version…';
   try{const r=await(await fetch(SITE+'version.json?t='+Date.now(),{cache:'no-store'})).json();if(vnum(r.version)>vnum(VER)){n.textContent='Version '+r.version+' is out.';b.hidden=false;b.textContent='Get '+r.version;b.onclick=()=>{if(location.href.startsWith(SITE)&&!location.href.includes('/versions/'))location.replace(SITE+'?v='+r.version);else open_(SITE)};$('#rail [data-s=view]').classList.add('on')}else{n.textContent='This is the newest version.';b.hidden=true}}
   catch{n.textContent='Could not check for a newer version.'}}
