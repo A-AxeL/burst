@@ -153,7 +153,7 @@ const BUILD={
   Object.assign(RB,{lo:[xl,0,zf],hi:[xr,H,zb],eye:[.55,1.62,1.25],h:1.62,walk:[xl+.35,xr-.35,zf+.45,zb-.35],ext:{w:W/2+.75,d:D/2+.8,y:S.h2?7.9:5.2},tm:1.15,out:1});
   const UP=H+.16,H2=S.h2?2.45:0,TOP=UP+H2+(S.h2?.12:0); // the upper storey, when there is one, stands on the ceiling of the lower
   box(0,-.12,0,W,.12,D,'floor',{r:0,abs:1,nog:1});
-  const st={lock:.30,frac:.46,face:1,studs:1,out:'siding'},TR0={lock:.27,w:.02};
+  const st={lock:.30,frac:S.q==='Low'?.64:.46,face:1,studs:1,out:'siding'},TR0={lock:.27,w:.02}; // on Low (phones) the walls break into bigger pieces, about half as many
   at(0,0,zf-.10,()=>{wallH(xl-.2,xr+.2,0,H+.16,.16,[[-1.35,1.75,.72,2.15],[-2.85,-1.95,0,2.08]],'wall',st)});
   at(xr+.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[[-.35,.95,.85,2.1]],'wall',{...st,lock:.40,face:0}),-Math.PI/2); // seen from inside this wall runs from the window side to the back
   at(xl-.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[],'wall',{...st,lock:.40,face:0}),Math.PI/2);
@@ -357,7 +357,7 @@ const bodyReset=b=>Object.assign(b,b.wasH?{hinge:1,wasH:0}:{},{p:b.p0.slice(),R:
 function roomReset(){if(!RM.b)return;for(const b of RM.b.dyn){bodyReset(b);if(b.bx)b.bx.off=0;if(b.seg)b.seg.out=0}for(const p of RM.b.panes)p.st=0;for(const x of RM.b.bx)if(x.part===undefined||x.part===0)x.off=0;Object.assign(RM,{q:[],wn:0,pw:1,dust:RM.k==='base'||RM.k==='bunk'?.035:.018,set:0,crack:0,cw:0,cv:0,cr:0,hitT:-1,open:0,sway:[0,0,0],sv:[0,0,0],slide:[0,0,0],slv:[0,0,0],fall:0,fv:0,bits:[],puf:[],fires:[],scor:0,scDone:0,pile:null,Q:0,vb:RM.vs,flick:0,down:0,jolt:0,dp:0,gen2:0});RM.gi=Math.min(RM.gi,12);RM.bxD=true;roomPose()}
 // bring the room that is asked for into being, or take it away
 function roomSync(){const want=S.cam==='ground'&&S.shel!=='out'&&BUILD[S.shel]&&!S.bomb&&G.P&&G.insEnv===S.env+S.q;if(!want){RM.on=false;return}if(!G.roomOK){G.roomInit();RM.on=false;return}
-  const key=S.shel+S.env+(S.h2&&S.shel==='house'?'2':'');if(RM.key!==key){RM.key=key;RM.k=S.shel;const b=RM.list[key]??=roomBuild(S.shel);RM.b=b;
+  const key=S.shel+S.env+(S.shel==='house'?(S.h2?'2':'')+(S.q==='Low'?'L':''):'');if(RM.key!==key){RM.key=key;RM.k=S.shel;const b=RM.list[key]??=roomBuild(S.shel);RM.b=b;
     for(const n of['vb','pb','bb','pn','bt'])RM[n+'B']?.destroy();const B=(n,s)=>RM[n+'B']=dev.createBuffer({size:Math.max(s,64),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});B('vb',b.data.byteLength);dev.queue.writeBuffer(RM.vbB,0,b.data);B('pb',b.parts.length*64);B('bb',Math.max(b.bx.length,1)*48);B('pn',Math.max(b.panes.length,1)*64);B('bt',BITN*48);
     const sz=[0,1,2].map(i=>b.hi[i]-b.lo[i]),g=sz.map((x,i)=>clamp(Math.round(x/(i===1?.40:.44)),5,[24,8,18][i]));RM.g=g;G.giT?.forEach(t=>t.destroy());G.giT=[0,1,2,3].map(()=>dev.createTexture({size:[g[0]*6,g[1],g[2]],dimension:'3d',format:'rgba16float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING}));G.gi=G.giT.map(t=>t.createView());RM.sd=sz.map(x=>Math.round((x+.6)/(S.shel==='car'?.045:.075)));G.sdT?.destroy();G.sdT=tex3v(RM.sd);G.sdV=G.sdT.createView();RM.gs=0;
     RM.on=false;RM.want=null;RM.gi=0;RM.vs=RM.vb=1;cacheBG.clear();roomReset()}
@@ -474,7 +474,8 @@ function roomStep(dt,dtR){const b=RM.b;RM.t+=dtR;const on=S.dets.length>0;if(!on
   const D=S.dets[S.dets.length-1];let pw=1;if(on&&D.type<2&&!D.chem&&!D.X.vol&&D.t<.6)pw=Math.random()<.5?.15:.9;if(RM.flick>0){RM.flick-=dt;pw=b.hard?(RM.flick>2.1?0:RM.flick>0?(Math.random()<.4?.1:.5):.55):0;if(b.hard&&RM.flick<=0)RM.gen2=1}else if(RM.gen2&&on)pw=.6;if(!on)RM.gen2=0;if(b.car)pw=RM.hitT>0&&RM.dp>.6?0:1;RM.pw+=(pw-RM.pw)*Math.min(1,(dtR)*22);
   if(b.out)RM.gy=groundAt(0,b.lo[2]-4);if(dt>0&&((RM.pf=(RM.pf||0)+1)&7)===0)pileStamp(b);
   // with the clock stopped only a door you push still swings
-  {const dd=dt>0?dt:Math.min(dtR||0,.05);if(dd>0){const n=clamp(Math.ceil(dd/.0085),1,4),h=Math.min(dd/n,.012);for(let i=0;i<n;i++)bodies(h,dt<=0)}}
+  // a computer takes two steps a frame. A phone takes one while the pieces are in the air, where the cost is, and two again to let them settle without trembling
+  {const dd=dt>0?dt:Math.min(dtR||0,.05),lo=S.q==='Low'&&RM.hitT>=0&&RM.hitT<3;if(dd>0){const n=clamp(Math.ceil(dd/(lo?.017:.0085)),1,lo?2:4),h=Math.min(dd/n,lo?.02:.012);for(let i=0;i<n;i++)bodies(h,dt<=0)}}
   if(dt>0){const n=clamp(Math.ceil(dt/.0085),1,4),h=Math.min(dt/n,.012);
     // curtains: pushed in by the wind, then back down
     const u=wIn([0,1.5,b.lo[2]]),F=u[2]*Math.abs(u[2])*.10+(RM.hitT<.25&&RM.hitT>=0&&RM.open?RM.dp*260:0);for(let i=0;i<n;i++){RM.cv+=(F-9.8/.75*Math.sin(RM.cw)*1.0-RM.cv*2.6)*h;RM.cw=clamp(RM.cw+RM.cv*h,-1.2,1.5)}RM.cr=mix(RM.cr,clamp(Math.hypot(u[0],u[2])*.006+Math.abs(RM.cv)*.012+(RM.open?S.wind*.0016:0),.0008,.09),Math.min(1,dt*6));

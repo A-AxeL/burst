@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.25.0 - 2026-12-21
+- Debris lands on the real ground outside a house, instead of hanging 22 cm above it, and comes to rest on pieces that are already down.
+- Debris is kept out to 160 m instead of vanishing past 40 m. In the Annie scene half the house ends up more than 25 m away, and the furthest pieces at 80 to 90 m.
+- Long boards and studs lying on an edge rock and stop, instead of rolling on for ever (which also kept costing time).
+- A piece of wall or roof that lands hard knocks up a puff of plaster or wood dust and a few splinters. Pieces flying fast trail dust. The wind behind the shock lifts low sheets of dust and grit off the ground around the house.
+- Dust, smoke and splinters outside a house are lit by the sky and the sun, not by the lamps inside, and splinters are no longer held inside walls that are not there any more.
+- Phones (Low): a house breaks into bigger pieces, about two thirds as many, and the physics takes one step a frame while the pieces fly. The worst frame of the Annie collapse goes from about 21 ms to 8 ms on this machine.
+- Fixed: a lighter, noisier band along the edge of the picture when the view shakes or turns in thick dust.
+
 ## 0.24.0 - 2026-12-21
 - New scene, Annie house: Upshot-Knothole Annie, Nevada 1953. 16 kt on a 91 m tower and a two-storey wooden house 1,070 m away, seen from a steady camera on the ground outside it, as the test was filmed. The heat pulse chars the front of the house and the paint smokes; about two seconds later the shock arrives at nearly 8 psi and takes the house apart down to the foundation and the chimney stub. You can walk round it, or go in. The real shot was at 5:20 in the dark; here the sun is just up.
 - Houses are buildings you can walk out of. Walk into the front door and it swings open; outside you walk on the ground, step down off the porch and walk back in. The walls are boards and siding over plaster, the roof is shingled panels on rafters with eaves and gables, and there is a foundation, front steps and a brick chimney. Every piece is its own body: the shock throws, lifts or drops each one.
