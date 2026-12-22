@@ -143,6 +143,12 @@ fn pat(k:i32,c:vec3f,u:vec2f,l:vec3f,s:f32,f:f32)->Pa{var o=Pa(c,0.,0.);let fine
   let w=fb2(u*1.3);let w2=fb2(u*13.);o.a=c*(.60+.60*w)*(.75+.45*w2);o.h=w2*.01;}
  else if(k==18){ // bricks
   let v=u/vec2f(.225,.075);let row=floor(v.y);let x=v.x+.5*fract(row*.5)*2.;let q=vec2f(fract(x)*.225,fract(v.y)*.075);let e=min(min(q.x,.225-q.x),min(q.y,.075-q.y));let id=h12(vec2f(floor(x),row)+1.);let mo=smoothstep(.0065,.004,e);let w=fb3(l*14.);o.a=mix(c*(.60+.55*id)*(.75+.5*w),vec3f(.36,.34,.31)*(.8+.3*w),mo);o.h=-mo*.005+w*.001;}
+ else if(k==19){ // clapboard: painted boards lapped one over the next, a line of shadow under each lap, the paint worn thin at the bottom edges
+  let ex=.105;let v=u.y/ex;let row=floor(v);let t=fract(v);let id=h11(row*1.7+s*3.);let w=fb2(vec2f(u.x*.9+id*20.,u.y*4.));let g=vn2(vec2f(u.x*9.+id*30.,u.y*260.));let sh=smoothstep(.10,0.,t);let wear=smoothstep(.35,.95,fb2(vec2f(u.x*3.+id*9.,u.y*30.)))*smoothstep(.3,0.,t);
+  o.a=c*(.90+.10*id)*(.92+.12*w)*(1.-.45*sh*mid)*(1.-.10*g*fine);o.a=mix(o.a,vec3f(.42,.33,.24)*(.8+.3*w),wear*.55);o.h=t*.012*mid-sh*.002*mid+g*.00005*fine;o.r=.12*w+.2*wear;}
+ else if(k==20){ // asphalt shingles: courses of tabs, each a slightly different batch, the slots between tabs and the shadow of the course above
+  let ex=.14;let v=u.y/ex;let row=floor(v);let t=fract(v);let x=u.x/.33+h11(row)*.5;let tab=floor(x);let id=h12(vec2f(tab,row));let e=abs(fract(x)-.5)*.33;let gr=vn2(u*900.);let w=fb2(u*2.3);
+  let slot=smoothstep(.006,.003,e)*step(.35,t);let sh=smoothstep(.12,0.,t);o.a=c*(.72+.45*id)*(.85+.3*w)*(.82+.36*gr*fine)*(1.-.55*sh*mid)*(1.-.7*slot*mid);o.h=t*.006*mid-slot*.004*mid+gr*.0003*fine;o.r=.15*gr;}
  else{let w=fb3(l*3.1);let w2=vn2(u*240.);o.a=c*(.93+.12*w);o.h=w2*.00004*fine;o.r=.06*(w-.5);}
  return o;}
 fn ggx(n:vec3f,v:vec3f,l:vec3f,ro:f32,f0:vec3f,wd:f32)->vec3f{let h=normalize(v+l);let a0=ro*ro;let a=sat(a0+wd*.5);let a2=a*a;let nh=sat(dot(n,h));let nl=sat(dot(n,l));let nv=max(dot(n,v),.02);let d=a2/(PI*pow(nh*nh*(a2-1.)+1.,2.))*(a0*a0/max(a2,1e-5)*.5+.5);let k=(ro+1.)*(ro+1.)/8.;let g=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));return (f0+(1.-f0)*pow(1.-sat(dot(h,v)),5.))*min(d*g,200.)*nl;}

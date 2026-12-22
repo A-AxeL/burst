@@ -9,7 +9,7 @@ mat('floor',[.36,.21,.115],.36,.045,2,1,.5);mat('oak',[.40,.245,.13],.42,.045,1,
 mat('sofa',[.115,.175,.175],.92,.03,3,1,.9);mat('cush',[.50,.27,.10],.92,.03,3,1.3,1);mat('cush2',[.52,.49,.42],.92,.03,3,1.3,1);mat('arm',[.30,.115,.065],.45,.045,11,1,.6);mat('curt',[.58,.50,.38],.95,.03,19,1,1.5);mat('lace',[.82,.80,.75],.95,.03,19,1,1.1);
 mat('blk',[.020,.020,.021],.5,.04,11,1,.5);mat('blkg',[.012,.012,.013],.07,.045,0,1,.3);mat('grey',[.21,.21,.215],.55,.04,11,1,.4);mat('lgrey',[.48,.48,.47],.55,.04,11,1,.4);
 mat('steel',[.46,.46,.45],.38,1,0,1,0);mat('chrome',[.62,.62,.62],.08,1,16,1,0);mat('brass',[.62,.42,.16],.28,1,0,1,0);mat('green',[.15,.20,.155],.5,.04,7,1,.3);mat('gsteel',[.28,.31,.30],.5,.04,7,1,.3);mat('red',[.42,.035,.025],.35,.045,7,.6,.3);mat('yel',[.55,.36,.04],.5,.04,7,1,.3);mat('galv',[.50,.51,.52],.42,1,0,1,0);
-mat('conc',[.36,.35,.33],.92,.03,4,1,.1);mat('cflo',[.27,.265,.255],.82,.035,0,1,.1);mat('blockw',[.46,.45,.43],.93,.03,12,1,.1);mat('brick',[.34,.14,.085],.9,.03,18,1,.1);mat('cpt',[.17,.18,.20],.97,.02,6,1,.6);mat('tile',[.76,.75,.72],.95,.03,13,1,.3);mat('pot',[.40,.17,.09],.8,.035);mat('soil',[.05,.035,.025],1,.02,6,1,.2);
+mat('conc',[.36,.35,.33],.92,.03,4,1,.1);mat('cflo',[.27,.265,.255],.82,.035,0,1,.1);mat('blockw',[.46,.45,.43],.93,.03,12,1,.1);mat('brick',[.34,.14,.085],.9,.03,18,1,.1);mat('siding',[.82,.81,.77],.55,.04,19,1,.3);mat('shingle',[.23,.215,.20],.88,.035,20,1,.15);mat('cpt',[.17,.18,.20],.97,.02,6,1,.6);mat('tile',[.76,.75,.72],.95,.03,13,1,.3);mat('pot',[.40,.17,.09],.8,.035);mat('soil',[.05,.035,.025],1,.02,6,1,.2);
 mat('leaf',[.045,.115,.030],.5,.04,15,1,1.2);mat('clay',[.70,.66,.58],.28,.05);mat('teal',[.05,.21,.22],.3,.05);mat('book1',[.22,.04,.03],.7,.04,3,.5,.9);mat('book2',[.03,.07,.14],.7,.04,3,.5,.9);mat('book3',[.05,.10,.06],.7,.04,3,.5,.9);mat('book4',[.42,.34,.20],.7,.04,3,.5,.9);mat('page',[.72,.67,.56],.95,.02,0,1,1.2);
 mat('dec',[1,1,1],.75,.035,8,1,.8);mat('gloss',[1,1,1],.12,.045,8,1,.4);mat('scr',[4,4,4],.08,.045,9);mat('dial',[1.3,1.3,1.3],.10,.045,9);mat('bulb',[1,.72,.42],.3,.04,10,26);mat('tube',[.92,.97,1],.3,.04,10,6.5);mat('shade',[1,.74,.46],.8,.04,10,1.5,1.2);mat('led',[.1,1,.25],.3,.04,10,3);mat('ledr',[1,.06,.03],.3,.04,10,4);
 mat('wool',[.20,.22,.16],.98,.02,3,2.2,1);mat('wool2',[.24,.05,.045],.98,.02,3,2.2,1);mat('linen',[.66,.64,.58],.95,.03,3,1.4,1);mat('canvas',[.30,.27,.18],.95,.03,3,1.8,.8);
@@ -124,9 +124,10 @@ function fracWall(a,b,y0,y1,t,m,o){const sz=o.frac,c=MT[MI[m]].slice(0,3),seg={n
     while(x<b-1e-4){let pw=sz*(.75+.9*Math.random());if(first){pw=sz*(.3+.6*Math.random())+(row&1)*sz*.25;first=false}pw=Math.min(pw,b-x);if(b-x-pw<sz*.35)pw=b-x;const cx=x+pw/2,cy=y+rh/2;
       const sx=Math.min(cx-X0,X1-cx),sy=Math.min(cy-Y0,Y1-cy),near=(o.holes||[]).some(h=>Math.abs(cx-h[0])<.3||Math.abs(cx-h[1])<.3)&&(Math.abs(cy-h_(o.holes,cx,0))<.35||Math.abs(cy-h_(o.holes,cx,1))<.35);
       const f=(.72+.75*Math.exp(-sx/.7)+.45*Math.exp(-sy/.35))*(near?.8:1)*(.82+.4*Math.random());seg.n++;const px=x,py=y;
-      loose(cx,y,0,{lock:o.lock*f,w:.025,wall:1,chunk:1,seg,face:o.face??0,snd:'thud'},()=>box(0,-.001,0,pw+.002,rh+.002,t,m,{r:0,abs:1,nog:1,px:false,keep:2,uo:[px+pw/2,py-.001,0]}));x+=pw} // a millimetre of overlap, so no hairline shows between pieces
+      // a millimetre of overlap, so no hairline shows between pieces. With an outside skin the piece is two layers, plaster in and siding out, with the hollow between
+      loose(cx,y,0,{lock:o.lock*f,w:.025,wall:1,chunk:1,seg,face:o.face??0,snd:'thud'},()=>{const B=(z,d,mm)=>box(0,-.001,z,pw+.002,rh+.002,d,mm,{r:0,abs:1,nog:1,px:false,keep:2,uo:[px+pw/2,py-.001,0]});if(o.out){B(t/2-.009,.018,m);B(-t/2+.011,.022,o.out)}else B(0,t,m)});x+=pw}
     y+=rh;row++}
-  if(o.studs)for(let x=a+.3;x<b-.1;x+=.6){if((o.holes||[]).some(h=>x>h[0]-.05&&x<h[1]+.05))continue;seg.n++;loose(x,y0,-t/2-.05,{lock:o.lock*1.7,w:.02,wall:1,chunk:1,seg,face:o.face??0,stud:1,snd:'thud'},()=>box(0,0,0,.045,y1-y0,.09,'pine',{r:0,px:false}))}}
+  if(o.studs)for(let x=a+.3;x<b-.1;x+=.6){if((o.holes||[]).some(h=>x>h[0]-.05&&x<h[1]+.05))continue;seg.n++;loose(x,y0,0,{lock:o.lock*1.7,w:.02,wall:1,chunk:1,seg,face:o.face??0,stud:1,snd:'thud'},()=>box(0,0,0,.045,y1-y0,Math.min(.09,t-.045),'pine',{r:0,px:false}))}}
 // the nearest edge of an opening above or below a point
 const h_=(H,x,k)=>{for(const h of H)if(x>h[0]-.3&&x<h[1]+.3)return k?h[3]:h[2];return -9};
 // casing round a window or door, on the room side (+z)
@@ -149,15 +150,27 @@ const monitor=(x,y,z,ry,n,w=.56)=>loose(x,y,z,{w:.05,snd:'screen'},()=>{const h=
 /* ---------- the five rooms ---------- */
 const BUILD={
  house(){const W=6.4,D=5.2,H=2.55,zf=-D/2,zb=D/2,xl=-W/2,xr=W/2;
-  Object.assign(RB,{lo:[xl,0,zf],hi:[xr,H,zb],eye:[.55,1.62,1.25],h:1.62,walk:[xl+.35,xr-.35,zf+.45,zb-.35],ext:{w:W/2+.2,d:D/2+.25,y:4.4},tm:1.15});
+  Object.assign(RB,{lo:[xl,0,zf],hi:[xr,H,zb],eye:[.55,1.62,1.25],h:1.62,walk:[xl+.35,xr-.35,zf+.45,zb-.35],ext:{w:W/2+.75,d:D/2+.8,y:5.2},tm:1.15,out:1});
   box(0,-.12,0,W,.12,D,'floor',{r:0,abs:1,nog:1});
-  const st={lock:.30,frac:.46,face:1,studs:1};
+  const st={lock:.30,frac:.46,face:1,studs:1,out:'siding'},TR0={lock:.27,w:.02};
   at(0,0,zf-.10,()=>{wallH(xl-.2,xr+.2,0,H+.16,.16,[[-1.35,1.75,.72,2.15],[-2.85,-1.95,0,2.08]],'wall',st)});
   at(xr+.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[[-.35,.95,.85,2.1]],'wall',{...st,lock:.40,face:0}),-Math.PI/2); // seen from inside this wall runs from the window side to the back
   at(xl-.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[],'wall',{...st,lock:.40,face:0}),Math.PI/2);
   at(0,0,zb+.10,()=>wallH(xl-.2,xr+.2,0,H+.16,.16,[[-2.15,-1.2,0,2.06]],'wall',{...st,lock:.50,face:-1}),Math.PI);
   {const cs={n:0,out:0,bx:prox(0,H+.011,0,W,.022,D,[.8,.79,.77],0,false)},NX=10,NZ=7;for(let i=0;i<NX;i++)for(let k=0;k<NZ;k++){cs.n++;const w=W/NX,d=D/NZ,x=mix(xl,xr,(i+.5)/NX),z=mix(zf,zb,(k+.5)/NZ);loose(x,H,z,{lock:.22+.10*Math.random()+.12*k/NZ+.06*Math.exp(-Math.min(i,NX-1-i)),w:.035,wall:1,ceil:1,seg:cs,snd:'tile'},()=>{box(0,0,0,w+.002,.022,d+.002,'ceil',{r:0,px:false,keep:1,uo:[x,0,z]});if(i%2===0)box(w/2,.022,0,.05,.14,d,'pine',{r:0,px:false})})}}
-  loose(0,H+.17,0,{lock:.27,w:.006,roof:1,wall:1},()=>{for(const s of[-1,1])sheet((u,v)=>[(u-.5)*(W+.7),1.5*(1-v),s*v*(D/2+.5)],1,1,'brick',{w:W,h:3});box(0,0,0,W+.4,.03,D+.4,'pine',{r:0})});
+  // the roof: two slopes of shingled boards on rafters, the ridge running along the house, the eaves out over the walls. Each panel comes away by itself
+  {const y0=H+.16,hz=D/2+.18,rise=1.6,th=Math.atan2(rise,hz),ov=.45,ez=hz+ov,ey=y0-ov*Math.tan(th),L=Math.hypot(ez,y0+rise-ey),NX=7,NS=3,wx=W+.9,rs={n:0,out:0,bx:prox(0,y0+rise/2,0,wx,rise,2*hz,[.25,.24,.22],0,false)};
+   for(const s of[-1,1])for(let i=0;i<NX;i++)for(let j=0;j<NS;j++){const f=(j+.5)/NS,x=-wx/2+(i+.5)*wx/NX,pw=wx/NX,sl=L/NS;rs.n++;
+     loose(x,ey+(y0+rise-ey)*f,s*ez*(1-f),{lock:(.20+.08*Math.random())*(s<0?1:1.25)+.06*j,w:.03,wall:1,ceil:1,roofp:1,seg:rs,face:s<0?1:-1,snd:'book'},()=>{box(0,-.03,0,pw+.002,.02,sl+.002,'pine',{r:0,px:false,keep:1});box(0,-.01,0,pw+.002,.012,sl+.002,'shingle',{r:0,px:false,keep:1,uo:[x,0,(j+.5)*sl]});if(j===0)box(0,-.17,s*(sl/2-.012)*-1,pw+.002,.16,.025,'trim',{r:0,px:false});if(i%2===0)box(0,-.17,0,.05,.14,sl,'pine',{r:0,px:false})},0,-s*th)}
+   // the gable ends, siding up to the ridge
+   for(const sx of[-1,1])for(const sz of[-1,1])loose(sx*(W/2+.18),y0,sz*hz/2,{lock:.38,w:.02,wall:1,chunk:1,face:0,snd:'thud'},()=>sheet((u,v)=>{const z=sz*hz*u-sz*hz/2;return[0,v*rise*(1-u),z]},6,6,'siding',{w:hz,h:rise}))}
+  // the foundation the floor sits on, steps up to the door, a brick chimney on the left
+  for(const[x,z,w,d]of[[0,zf-.10,W+.4,.18],[0,zb+.10,W+.4,.18],[xl-.10,0,.18,D],[xr+.10,0,.18,D]])box(x,-.62,z,w,.62,d,'conc',{r:0});
+  box(-2.4,-.62,zf-.18-.22,1.3,.51,.44,'conc',{r:.01});box(-2.4,-.62,zf-.18-.60,1.3,.40,.34,'conc',{r:.01});
+  for(let i=0;i<3;i++)loose(xl-.52,-.22+i*1.75,1.2,{lock:.42+.12*i,w:.02,wall:1,chunk:1,face:0,snd:'thud'},()=>box(0,0,0,.62,1.75+(i===2?.8:0),.62,'brick',{r:0,px:false,uo:[0,i*1.75,0]}));
+  // white boards round the windows and door outside
+  loose(0,0,zf-.19,TR0,()=>{for(const[a,b,c,d]of[[-1.35,1.75,.72,2.15],[-2.85,-1.95,0,2.08]]){box((a+b)/2,d,0,b-a+.2,.1,.025,'trim',{r:0,px:false,solid:false});box(a-.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});box(b+.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});if(c>0)box((a+b)/2,c-.05,0,b-a+.25,.05,.06,'trim',{r:0,px:false,solid:false})}});
+  loose(xr+.19,0,0,TR0,()=>{const[a,b,c,d]=[-.35,.95,.85,2.1];box((a+b)/2,d,0,b-a+.2,.1,.025,'trim',{r:0,px:false,solid:false});box(a-.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});box(b+.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});box((a+b)/2,c-.05,0,b-a+.25,.05,.06,'trim',{r:0,px:false,solid:false})},Math.PI/2);
   // skirting, cornice, casings
   const TR={lock:.27,w:.02};for(const[x,z,l,ry]of[[0,zb-.008,W,0],[xl+.008,0,D,1],[xr-.008,0,D,1]])loose(x,0,z,TR,()=>{box(0,0,0,l,.12,.016,'trim',{px:false,solid:false});box(0,H-.07,0,l,.07,.035,'trim',{r:.015,px:false,solid:false})},ry?Math.PI/2:0);loose(0,0,0,TR,()=>{box(.75,0,zf+.008,W-1.55,.12,.016,'trim',{px:false,solid:false});box(0,H-.07,zf+.016,W,.07,.035,'trim',{r:.015,px:false,solid:false})});
   loose(0,0,zf-.01,TR,()=>{casing(-1.35,1.75,.72,2.15,.085,.024,'trim');at(0,0,-.07,()=>bars(-1.35,1.75,.72,2.15,3,1,.055,.05,'white'));casing(-2.85,-1.95,0,2.08,.09,.024,'trim',{door:1})});
