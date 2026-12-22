@@ -1,3 +1,5 @@
+// embedded files are decoded here rather than with fetch('data:...'), which some page hosts block
+const b64bytes=s=>{const t=atob(s),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u},b64blob=(s,type)=>new Blob([b64bytes(s)],{type});
 const MAXD=6;
 const W_COMMON=/*wgsl*/`/*SMN*/
 // p: place, age. a: yield kt, ball radius, shock radius, dust radius. b: light, type, how much ground it took in, vapour. c: crater, dust, growth time, seed

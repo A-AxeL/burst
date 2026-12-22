@@ -4,7 +4,7 @@
 let ac=null,A=null;
 const CL={}; // decoded recordings
 const LOOPS=__LOOPS__;
-function loadClips(){for(const k in SND)fetch('data:audio/mpeg;base64,'+SND[k]).then(r=>r.arrayBuffer()).then(u=>ac.decodeAudioData(u)).then(b=>{CL[k]=b},e=>console.warn('sound',k,e))}
+function loadClips(){for(const k in SND)Promise.resolve().then(()=>ac.decodeAudioData(b64bytes(SND[k]).buffer)).then(b=>{CL[k]=b},e=>console.warn('sound',k,e))}
 const pick=a=>a[Math.random()*a.length|0],GLASS=[1,2,3,4,5,6,7,8,9,10].map(i=>'glass'+i),SNAP=[1,2,3,4,5,6,7,8].map(i=>'snap'+i);
 // one recording, placed in the world: r pitch, at delay, pan -1..1, d metres away (quieter, duller, later), hp low cut
 function clip(k,v,o={}){window.__clip?.(k);const b=CL[k];if(!b||!ac)return null;const t=ac.currentTime+.01+(o.at||0)+(o.late===0?0:(o.d||0)/340),s=ac.createBufferSource(),g=A.g(0),p=ac.createStereoPanner(),d=o.d||0,r=o.r||1;
