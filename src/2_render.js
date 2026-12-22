@@ -722,6 +722,8 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
   lg[k]=vec4f(U.cap.x+cos(a)*w*sqrt(h11(b+1.)),max(U.cap.z,U.vo.x+w)*(.25+.7*h11(b+2.)),U.cap.y+sin(a)*w*sqrt(h11(b+1.)),U.vo.z*step(h11(b+3.),.62)*(exp(-f*16.)+.8*exp(-abs(f-.22)*40.)+.5*exp(-abs(f-.37)*50.)));}}
  let K=U.m0.w/L;var first=true;let steps=i32(U.m0.z);let fb=U.amb.w;
  var cf=0;var ls=0.;let lh=1.;
+ // the dust's shadows: how much has been added to the picture since they were last looked up, what was found near by and further off, how many look-ups so far
+ var sa=1.;var sh=vec2f(0.);var sn=0;let gv=U.cam.y<60.;
  for(var i=0;i<steps;i++){
   if(t>=te||T<.012){break;}var cl1=false;
   let p=unb(ro+d*t);let u0=(p-U.dom.xyz)/L;let ind=all(u0>vec3f(0))&&all(u0<vec3f(1))&&t<=d1;
@@ -762,10 +764,13 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
   if(!ind&&t>=d0&&t<d1){st=h*select(1.5,3.,old>0.);}
   // dust rings and shells: step only as finely as the ones this point is inside
   var ast=1e9;var nx=1e9;for(var k=0;k<xn;k++){let q=xi[k];if(t>=q.x&&t<=q.y){ast=min(ast,select(q.z,min(max(6.,t*.035),max(-q.z,2.)),q.z<0.));}else if(t<q.x){nx=min(nx,q.x-t+1.+ign*select(q.z,min(max(6.,q.x*.035),-q.z),q.z<0.));}}
-  if(ast<1e8){let a=aux(p);let some=a.d>0.||any(a.e>vec3f(0));st=min(st,max(ast*select(3.2,1.,some),min(t*.005,ast*3.)));if(some){
+  if(ast<1e8){let a=aux(p);let some=a.d>0.||any(a.e>vec3f(0));st=min(st,max(ast*select(3.2,select(1.,1.+2.*smoothstep(.5,.05,T),gv),some),min(t*.005,ast*3.)));if(some){
     if(a.d>0.){let nd=dn+a.d;alb=(alb*dn+a.alb*a.d)/nd;if(a.h>0.&&T>.04){ // light it: how much dust lies between here and the sun
        let k=K*1.5;var o2=a.o*k; // from inside it the height above is enough, from the air sample the billows
-       if(U.cam.y>40.||U.obs3.w<.5){let l1=a.h*.45;let l2=a.h*1.3;o2=mix(o2,((a.d*.35+aux(p+U.sunD.xyz*l1).d)*l1+aux(p+U.sunD.xyz*l2).d*l1*1.3)*k*2.6+a.o*k*.30,max(smoothstep(40.,300.,U.cam.y),1.-U.obs3.w));}
+       if(U.cam.y>40.||U.obs3.w<.5){let l1=a.h*.45;let l2=a.h*1.3;
+        // looking up a shadow costs as much as the dust itself. A new one only when this stretch adds something you could see, near and far in turn
+        sa+=T*(1.-exp(-a.d*K*1.5*ast));if(sa>.05){sa=0.;if(sn==0||(sn&1)==1){sh.x=aux(p+U.sunD.xyz*l1).d;}if((sn&1)==0){sh.y=aux(p+U.sunD.xyz*l2).d;}sn++;}
+        o2=mix(o2,((a.d*.35+sh.x)*l1+sh.y*l1*1.3)*k*2.6+a.o*k*.30,max(smoothstep(40.,300.,U.cam.y),1.-U.obs3.w));}
        let w=a.d/nd;od1=mix(od1,min(o2,7.),w);sv=mix(sv,mix(.22+.78*a.v,.07+.80*a.v*a.v,1.-U.obs3.w),w);}else if(dn<.001){od1=.5;sv=.8;}dn=nd;}
     C+=T*a.e*st;}}
   let cs=min(max(U.cl.z*.06,t*.013),max((cB-cA)*.2,20.));
