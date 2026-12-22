@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.1 - 2026-12-21
+- Starts sooner. The first picture needs only a dozen shaders; the rest are compiled when a scene first needs them. On the desktop card Burst is tested on: first picture after 1.2 s instead of 6.2 s.
+- No more stutter. The cloud physics used to do whole steps in one picture, up to sixteen of them, with several quick pictures in between. Every picture now gets an even share, and pictures come at an even beat that fits the screen and the card. Trinity: the slowest one in a hundred went from 47 to 25 ms, City street from 59 to 29 ms.
+- Slow cards start light. The card is timed at the start and the quality follows from that, very slow pictures shrink at once, and at most four shaders compile at a time. Too much work in one go can make Windows restart the graphics driver and take the browser with it.
+- If the browser does go down while Burst is running, the next start is one quality lower and says so. If only the driver restarts, Burst starts again by itself.
+- "Turn on graphics acceleration" was shown for every kind of refusal. Burst now keeps asking for the card, starts when it gets it, and says what is really wrong: no acceleration, an old card or driver, no WebGPU in this browser, or an http address (which it changes to https itself).
+- Changing the picture size no longer flashes, and it is only raised again when the card is sure to manage it.
+
 ## 0.26.0 - 2026-12-21
 - No more trembling ground far from ground zero. Every place is now worked out from the eye instead of from ground zero. 500 km out the old way was off by up to 4 cm and 2,000 km out by 17 cm, differently in every frame; the new way stays within 0.02 mm even 8,000 km out. The finest ground patterns are placed with whole numbers for the same reason.
 - The far country follows the real height map, on every scene and every spot you pick: the Alps, the Himalayas and the Nevada ranges stand where they stand, with bare rock on steep slopes and snow where it is cold enough. The program and the picture read the same numbers, so the camera no longer floats above or sinks into far hills.
