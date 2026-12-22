@@ -1,0 +1,14 @@
+out_*.jpg
+*.log
+*.png
+sheet.jpg
+/index.html
+/dist.html
+/x.html
+/probe.js
+/hq.sh
+/t.sh
+/sheet.py
+dist/*
+!dist/index.html
+/d[0-9].jpg
