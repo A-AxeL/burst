@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.28.0 - 2026-12-22
+- Runs on more cards. Older ones that have no full WebGPU can now use its smaller "compatibility" set, where the browser offers it (Chrome, Edge and Opera from version 146 of their engine). Burst never asked for it before. All 47 scenes were played through in it without an error, and look the same.
+- Snapdragon laptops: where WebGPU is switched on by hand, Burst draws without multisampling, which is known to come out as broken rectangles on them, and smooths edges over time instead.
+- Faster, with the same picture. On the desktop card Burst is tested on, at 1600 × 1000: Trinity after 12 s from 22.2 to 16.7 ms a picture, City street after 11 s from 15.2 to 10.8, Rain over a city from 18.0 to 13.8, Forest road from 11.0 to 6.8.
+  - The low dust on the ground cost more than the mushroom cloud, and most of that went into looking up its own shadows. They are now looked up where they add something that can be seen.
+  - In the woods every tree round you was drawn, those behind your back too. Now only those in view are: 4.7 million corners become about 1.4 million, and the picture is the same to the last dot.
+  - Under a clear sky nothing looks for clouds any more.
+
 ## 0.27.1 - 2026-12-22
 - Fixed: Burst could run terribly in some browsers, Firefox above all, since 0.26.1. It timed the graphics card by asking the browser when work was done. Some browsers answer up to a tenth of a second late, and then a fast card looked about 3,000 times too slow: Low quality, a picture shrunk to 640 × 400 and 19 pictures a second. The card is now timed by its own clock, and where it has none, late answers are allowed for. The same card with the same late answers now gives High quality at full size and 46 pictures a second, just as in Chrome.
 

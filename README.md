@@ -49,6 +49,10 @@ Each time `main` changes, `.github/workflows/pages.yml` builds the page and puts
 
 `sh build.sh` writes `dist/index.html`, with the recordings inside it. The version comes from `VERSION`.
 
+## Trying the other ways of drawing
+
+`#compat` at the end of the address uses only what older cards have, `#aa1` draws without multisampling as on Snapdragon laptops.
+
 ## Release
 
 1. Raise `VERSION`: +0.0.1 for a small change, +0.1.0 for a big one.
