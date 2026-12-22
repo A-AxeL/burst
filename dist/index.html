@@ -2984,8 +2984,22 @@ const tex3=(n,format,u=0)=>dev.createTexture({size:[n,n,n],dimension:'3d',format
 async function cardSpeed(){const n=64,t=dev.createTexture({size:[n,n,n],dimension:'3d',format:'rgba16float',usage:12|2}),o=dev.createTexture({size:[256,256],format:'rgba16float',usage:12}),p=await dev.createComputePipelineAsync({layout:'auto',compute:{entryPoint:'main',module:dev.createShaderModule({code:`@group(0) @binding(0) var t:texture_3d<f32>;@group(0) @binding(1) var s:sampler;@group(0) @binding(2) var o:texture_storage_2d<rgba16float,write>;
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){var p=vec3f(id.xyy)/vec3f(256.,256.,97.);var a=vec4f(0.);for(var i=0;i<64;i++){p=fract(p*1.01+a.xyz*.001+vec3f(.0137,.021,.0093));a+=textureSampleLevel(t,s,p,0.)*.9+sin(a*1.7+p.xyzx)*.01;}textureStore(o,id.xy,a);}`})}});
   const b=dev.createBindGroup({layout:p.getBindGroupLayout(0),entries:[{binding:0,resource:t.createView()},{binding:1,resource:dev.createSampler({magFilter:'linear',minFilter:'linear',addressModeU:'repeat',addressModeV:'repeat',addressModeW:'repeat'})},{binding:2,resource:o.createView()}]});
-  const T=async k=>{const a=performance.now();for(let i=0;i<k;i++){const e=dev.createCommandEncoder(),c=e.beginComputePass();c.setPipeline(p);c.setBindGroup(0,b);c.dispatchWorkgroups(32,32);c.end();dev.queue.submit([e.finish()])}await dev.queue.onSubmittedWorkDone();return performance.now()-a};
-  await T(1);let k=1,m=await T(1);while(m<24&&k<512){k=Math.min(512,k*(m<6?4:2));m=await T(k)}t.destroy();o.destroy();return m/k}
+  const go=k=>{for(let i=0;i<k;i++){const e=dev.createCommandEncoder(),c=e.beginComputePass();c.setPipeline(p);c.setBindGroup(0,b);c.dispatchWorkgroups(32,32);c.end();dev.queue.submit([e.finish()])}},end=x=>{t.destroy();o.destroy();return x};
+  const T=async k=>{const a=performance.now();go(k);await dev.queue.onSubmittedWorkDone();return performance.now()-a};
+  // how late does the browser say that work is done? Some only look every tenth of a second
+  go(1);await dev.queue.onSubmittedWorkDone();const e=[await T(1),await T(1),await T(1)].sort((a,b)=>a-b);CLK.late=Math.max(0,e[1]-1);
+  // by the card's own clock, if it has one: right whatever the browser is doing meanwhile
+  if(CLK.q){go(1);for(let k=16;;k*=4){const m=CLK.start();go(k);const x=await CLK.stop(m);if(!(x>=0))break;if(x>4||k>=256)return end(Math.max(x,.05)/k)}}
+  // or by when the browser says it is done, with far more work than the answer is late by
+  let k=8,m=await T(k);while(m-e[0]<Math.max(24,e[2]*2.5)&&k<4096){k*=4;m=await T(k)}return end(Math.max(m-e[0]*.5,.5)/k)}
+/* The card's own clock. A mark before a picture and one after it say how long the card worked on it, exactly and without waiting for anything.
+   The browser's word for it (onSubmittedWorkDone) can be a tenth of a second late, in Firefox for one, and a fast card then looks like a very slow one. late: how late it is */
+const CLK={q:null,late:0,free:[],init(){this.q=null;if(!dev.features.has('timestamp-query'))return;try{this.q=dev.createQuerySet({type:'timestamp',count:16});this.r=dev.createBuffer({size:16*256,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC});this.free=[0,1,2,3,4,5,6,7].map(i=>({i,b:dev.createBuffer({size:16,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST})}))}catch{this.q=null}},
+  mark(e,w){e.beginComputePass({timestampWrites:{querySet:this.q,...w}}).end()},
+  start(){const f=this.q&&this.free.pop();if(!f)return null;const e=dev.createCommandEncoder();this.mark(e,{beginningOfPassWriteIndex:f.i*2});dev.queue.submit([e.finish()]);return f},
+  // how many milliseconds, or -1 when the clock talks nonsense
+  async stop(f){if(!f)return-1;const e=dev.createCommandEncoder();this.mark(e,{endOfPassWriteIndex:f.i*2+1});e.resolveQuerySet(this.q,f.i*2,2,this.r,f.i*256);e.copyBufferToBuffer(this.r,f.i*256,f.b,0,16);dev.queue.submit([e.finish()]);
+    try{await f.b.mapAsync(GPUMapMode.READ);const a=new BigUint64Array(f.b.getMappedRange().slice(0)),x=Number(a[1]-a[0])/1e6;f.b.unmap();this.free.push(f);if(a[0]>0n&&a[1]>=a[0]&&x<2e4)return x}catch{}this.q=null;return-1}};
 // the quality to start with, from how fast the card is. What the viewer has chosen stays, unless the browser died with it the last time
 async function settle(){let had=null,q='';try{had=JSON.parse(localStorage.getItem('burst')||'{}').q;const r=JSON.parse(localStorage.getItem('burst-run')||'null');if(r&&Date.now()-r.t>5e3&&Date.now()-r.t<864e5)q=r.q}catch{}
   const m=await cardSpeed().catch(()=>.06),px=cv.clientWidth*cv.clientHeight*Math.min(devicePixelRatio||1,2)**2/1.23e6,sp=G.speed=.055/m,s=sp/Math.max(px,.4)**.6,Q=['Low','Medium','High','Ultra'],top=PHONE?0:s>.3?2:s>.1?1:0;
@@ -3002,8 +3016,8 @@ async function getCard(){
   if(!navigator.gpu)throw Error('nogpu');let why='';const t0=performance.now();
   for(let n=0;;n++){
     for(const o of[{powerPreference:'high-performance'},{},{powerPreference:'low-power'}])try{const a=await navigator.gpu.requestAdapter(o);if(!a)continue;
-      const L=a.limits;try{dev=await a.requestDevice({requiredLimits:{maxStorageBufferBindingSize:Math.min(L.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(L.maxBufferSize,268435456)}})}catch(e){why=e.message;const b=await navigator.gpu.requestAdapter(o);dev=await b.requestDevice()}
-      waiting(0);return a}catch(e){why=e.message||String(e)}
+      const L=a.limits;const tq=a.features.has('timestamp-query')?['timestamp-query']:[];try{dev=await a.requestDevice({requiredFeatures:tq,requiredLimits:{maxStorageBufferBindingSize:Math.min(L.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(L.maxBufferSize,268435456)}})}catch(e){why=e.message;const b=await navigator.gpu.requestAdapter(o);dev=await b.requestDevice()}
+      CLK.init();waiting(0);return a}catch(e){why=e.message||String(e)}
     const s=(performance.now()-t0)/1000;if(s>600)throw Error('nocard '+why);if(s>1.5)waiting(s,why);await new Promise(r=>setTimeout(r,n<4?400:2500))}}
 async function initGPU(){
   const ad=await getCard();if(!window.__manual)await settle();dev.lost.then(i=>{if(i.reason!=='destroyed'){G.dead=true;lost()}});
@@ -3579,16 +3593,20 @@ function pace(now){checkT=now+350;if(gaps.length>=30){const g=[...gaps].sort((a,
   if(!fits(beat)){beat=Math.min(beat+1,Math.max(low,Math.ceil(120/Tr)));if(now-trialT<5000)hold=Math.min(hold*2,12e4);forget()}
   else if(beat>low&&(need*1.35+.4<(beat-1)*Tr||now>trialT+hold&&need*1.12<(beat-1)*Tr)){beat--;trialT=now;forget()}
   beat=Math.max(beat,low)}
+const LD={t:0,n:0,full:0};
 function loop(now){
   if(G.dead)return;if(!window.__manual)requestAnimationFrame(loop);
   const g=now-rafT;rafT=now;if(g>1&&g<200)gaps.push(g);if(document.hidden)return;
-  if(now-pt<(beat-.5)*Tr||busy>1)return;
-  const dt=Math.min((now-pt)/1000||.016,.1),c0=performance.now();pt=now;ema=mix(ema,dt*1000,.06);if(now>checkT)pace(now);
+  // how many pictures may be on their way: two, or more where the browser only says late that one is done
+  if(now-pt<(beat-.5)*Tr||busy>1+(CLK.late>5?Math.ceil(CLK.late*1.3/(beat*Tr)):0))return;
+  const dt=Math.min((now-pt)/1000||.016,.1),c0=performance.now();pt=now;ema=mix(ema,dt*1000,.06);if(now>checkT)pace(now);const gm=CLK.start();
   if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)&&G.simOK()){const t0=S.t;
     if(stepOnce){simStep(Math.max(speedNow()/30,.002));stepOnce=false}else{const r=dt>.05?.05:dt;advance(r*speedNow(),r);const q=(S.t-t0)/r;rate=S.bomb?q:mix(rate,q,1-Math.exp(-dt*9))}}
   render(dt);pin();soundFrame(dt);foFrame(now);const t1=performance.now();cpuT=mix(cpuT,t1-c0,.08);busy++;
-  dev.queue.onSubmittedWorkDone().then(()=>{busy--;const t=performance.now();if(cost.push(t-Math.max(t1,doneT))>28)cost.shift();if(t-t1>450&&G.sOK&&S.dets.length&&cost.length<9&&!document.hidden){while(cost.length<9)cost.push(t-t1);checkT=0}doneT=t}); // one very slow picture is warning enough
-
+  const note=x=>{if(cost.push(x)>28)cost.shift();if(x>450&&G.sOK&&S.dets.length&&cost.length<9&&!document.hidden){while(cost.length<9)cost.push(x);checkT=0}}; // one very slow picture is warning enough
+  if(gm)CLK.stop(gm).then(x=>{if(x>=0)note(x)});
+  // no clock on the card: go by when the browser says it is done, or, where that comes late, by how many pictures get done
+  dev.queue.onSubmittedWorkDone().then(()=>{busy--;const t=performance.now();CLK.late=mix(CLK.late,clamp(t-t1-2*need,0,250),.04);if(!CLK.q){if(CLK.late<=5)note(t-Math.max(t1,doneT));else{LD.n++;if(busy>1)LD.full++;if(t-LD.t>600){note(LD.full>LD.n*.6?(t-LD.t)/LD.n:Math.min(beat*Tr*.7,13));LD.t=t;LD.n=LD.full=0}}}doneT=t});
   if(now-hudT>120){hudT=now;hud()}}
 // what the graphics report shows: the chip, its limits, what it complained about, and checks of the parts that have gone wrong on phones
 async function gfxReport(){const a=G.ad,i=a?.info||{},L=dev.limits,o=[];o.push(`Burst ${document.querySelector('#h-f')?.parentNode?.textContent.match(/v[\d.]+/)?.[0]||''}, ${navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,160)}`);
