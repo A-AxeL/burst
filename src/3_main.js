@@ -238,7 +238,7 @@ const fallen=test=>!S.dets.length?[]:seen(test).filter(t=>t.fl);
 const inView=()=>{const c=last.c,ex=Math.hypot(1,c.tx),ey=Math.hypot(1,c.ty);const r=V.mul(c.r,1/c.tx),u=V.mul(c.u,1/c.ty);return(x,y,z,R)=>{const v=[x-c.p[0],y-c.p[1],z-c.p[2]],f=V.dot(v,c.f);if(f<-R)return false;return Math.abs(V.dot(v,r))<f*c.tx+R*ex&&Math.abs(V.dot(v,u))<f*c.ty+R*ey}};
 /* Trees and undergrowth stand on square grids round the viewer, G by G cells. Most of a grid lies outside the picture, so work out for every row of it which stretch can be seen: [first cell, how many], nearest rows first.
    P: planes [a,b,c,d] with a*x+b*y+c*z+d >= -pad inside. pad: how far anything can reach from its cell. y0, y1: between what heights it all stands. rad: nothing further off than this is drawn */
-function runs(G,cell,rad,pad,y0,y1,P){const px=Math.fround(last.c.p[0]),pz=Math.fround(last.c.p[2]),cx=Math.floor(px/cell)-G/2,cz=Math.floor(pz/cell)-G/2,out=[];
+function gridRuns(G,cell,rad,pad,y0,y1,P){const px=Math.fround(last.c.p[0]),pz=Math.fround(last.c.p[2]),cx=Math.floor(px/cell)-G/2,cz=Math.floor(pz/cell)-G/2,out=[];
   for(let j=0;j<G;j++){const z0=(cz+j)*cell-pad,z1=(cz+j+1)*cell+pad,dz=Math.max(z0-pz,pz-z1,0);if(dz>rad)continue;const w=Math.sqrt(rad*rad-dz*dz)+pad+cell;let a=px-w,b=px+w,ok=true;
     for(const q of P){const k=-q[3]-Math.max(q[1]*y0,q[1]*y1)-Math.max(q[2]*z0,q[2]*z1);if(q[0]>1e-9)a=Math.max(a,k/q[0]-pad);else if(q[0]<-1e-9)b=Math.min(b,k/q[0]+pad);else if(k>0)ok=false}
     if(!ok||a>b)continue;const i0=Math.max(0,Math.floor(a/cell)-cx-2),i1=Math.min(G-1,Math.floor(b/cell)-cx+2);if(i1>=i0)out.push([j*G+i0,i1-i0+1,dz])}
@@ -671,18 +671,18 @@ function render(dtR){
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c;{let same=!!G.skK;const k=G.skK??=new Float32Array(SKYK.length);SKYK.forEach((j,i)=>{if(k[i]!==ubuf[j]){k[i]=ubuf[j];same=false}});if(!same){c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end()}}
   SHL.forEach((on,i)=>{if(!on)return;const v=G.shV??=new Float32Array(ubuf.length);v.set(ubuf);v.set(ubuf.subarray(132+MAXD*DF+i*16,132+MAXD*DF+i*16+16),0);v[132+MAXD*DF+103]=0;dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{if(!p)return;q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
-    if(S.env===4){const p=P.stree;if(p){q.setPipeline(p);q.setBindGroup(0,bg(p,{...B,21:G.hmV}));q.setIndexBuffer(G.ibQ,'uint32');for(const[a,n]of runs(190,7,656,S.dets.length?95:35,...span(),lightPl(i)))q.drawIndexed(18,n,0,0,a)}}else{if(P.sbld){let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
+    if(S.env===4){const p=P.stree;if(p){q.setPipeline(p);q.setBindGroup(0,bg(p,{...B,21:G.hmV}));q.setIndexBuffer(G.ibQ,'uint32');for(const[a,n]of gridRuns(190,7,656,S.dets.length?95:35,...span(),lightPl(i)))q.drawIndexed(18,n,0,0,a)}}else{if(P.sbld){let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
   if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk,21:G.hmV},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
   roomPre(e);
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
   const d=(p,m,...n)=>{if(!p)return;r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
-  // the stretches of a grid that can be seen, see runs()
+  // the stretches of a grid that can be seen, see gridRuns()
   const rows=(p,m,n,l)=>{if(!p||!l.length)return;r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.setIndexBuffer(G.ibQ,'uint32');for(const q of l)r.drawIndexed(n,q[1],0,0,q[0])};
   roomDraw(r); // first, so that whatever its walls hide costs nothing
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
   const wreck=broken(),SM={16:G.smT,17:G.smS};let f0=true;if(G.nIns&&!wreck&&P.bld)for(const t of seen(inView())){if(f0){f0=false;d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i)}else r.drawIndexed(36,thin(t),0,0,t.i)}
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
-  if(nr&&(S.env===4||HM.wood>.05)){const TB={...NB,21:G.hmV};const V_=viewPl(),Y=span(),fl=S.dets.length?95:35;rows(P.tree0,TB,900,runs(72,7,236,fl,...Y,V_));rows(P.tree1,TB,18,runs(190,7,656,fl,...Y,V_));if(!lo)rows(P.grass,TB,18,runs(128,.8,51,2,...Y,V_))}
+  if(nr&&(S.env===4||HM.wood>.05)){const TB={...NB,21:G.hmV};const V_=viewPl(),Y=span(),fl=S.dets.length?95:35;rows(P.tree0,TB,900,gridRuns(72,7,236,fl,...Y,V_));rows(P.tree1,TB,18,gridRuns(190,7,656,fl,...Y,V_));if(!lo)rows(P.grass,TB,18,gridRuns(128,.8,51,2,...Y,V_))}
   if(nr&&S.env===1){const n=lo?5:9;const C={...NB,5:G.crB};d(P.lamp,C,216,128*n);if(CR.h)d(P.car,C,1014,CR.h);if(CR.n>CR.h)d(P.car,C,798,CR.n-CR.h,0,0,CR.h);if(CT.n)d(P.ctree,{...NB,5:G.ctB},2160,CT.n)}
   if(!S.dets.length||S.ep===0&&S.dets[0].t<(S.dets[0].chem?S.dets[0].ts*.5:8e-3)){const k=bombKind(),q=bombAt(k);if(S.num<2&&S.kind!=='vol'&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<Math.max(4000,bombBox(k).v*9))d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);
@@ -699,10 +699,10 @@ function render(dtR){
   // tiles the heat or the shock is working on right now
   if((S.env===1||S.env===4)&&S.dets.length){const hot=t=>S.dets.some(D=>{const d=Math.hypot(t.x-D.x,t.z-D.z),a=Math.hypot(Math.max(d-t.r,0),D.h),b=Math.hypot(d+t.r,D.h);return D.t<tabAt(D.T,b,0)+8&&(D.t>tabAt(D.T,a,0)||D.type<2&&2.78e6*D.W*D.thK/(a*a)>4)});
     const L=seen(inView()).filter(hot),fo=S.env===4,B={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,6:R.hi[h2],7:R.vd,10:G.skyT,11:G.sC,12:G.shk,21:G.hmV};
-    {r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});if(S.t>5&&S.dets.some(D=>D.type<2)){const{5:_,12:_2,21:_3,...C}=B;d(P.plume,C,72,4096)}for(const t of L.reverse())d(fo?P.shed2:P.shed0,B,18,t.n,0,0,t.i);if(fo&&nr)rows(P.shed1,B,18,runs(190,7,641,150,span()[0],span()[1]+60,viewPl()).sort((a,b)=>a[0]-b[0]));r.end()}}
+    {r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});if(S.t>5&&S.dets.some(D=>D.type<2)){const{5:_,12:_2,21:_3,...C}=B;d(P.plume,C,72,4096)}for(const t of L.reverse())d(fo?P.shed2:P.shed0,B,18,t.n,0,0,t.i);if(fo&&nr)rows(P.shed1,B,18,gridRuns(190,7,641,150,span()[0],span()[1]+60,viewPl()).sort((a,b)=>a[0]-b[0]));r.end()}}
   if(nr){const np=G.np[S.q];
     r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});
-    {const FB={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,12:G.shk,21:G.hmV};if(S.env===4)rows(P.flame0,FB,24,runs(72,7,270,45,...span(),viewPl()).sort((a,b)=>a[0]-b[0]));
+    {const FB={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,12:G.shk,21:G.hmV};if(S.env===4)rows(P.flame0,FB,24,gridRuns(72,7,270,45,...span(),viewPl()).sort((a,b)=>a[0]-b[0]));
      if(S.env===1&&S.dets.length)for(const t of seen(inView()).filter(t=>t.k<460).reverse())d(P.flame1,FB,30,t.n,0,0,t.i)}
     d(P.psprite,{0:U,1:G.prt,2:R.dep,11:G.sC,13:G.lt,16:G.smT,17:G.smS},6,np-5000);if(FO.rain>.01||FO.ash>.01)d(P.fall,{0:U,2:R.dep,10:G.skyT,11:G.sC},6,11000);r.end()}
   const sparks=S.dets.some(D=>D.sp>0&&D.t<(D.sm===1?24:14*Math.sqrt(D.Rf/9.8)));
