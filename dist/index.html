@@ -1477,6 +1477,11 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
   C=C*X+A*(1.-T);}
  textureStore(o,id.xy,vec4f(min(C,vec3f(3e4)),T));var sm=vec2f(0);if(mw>.002){let P=ro+d*m;let q0=U.pvp*vec4f(P,1);let q1=U.pvp*vec4f(P-mv/mw*U.sim.x,1);if(q0.w>0.&&q1.w>0.){sm=clamp((q1.xy/q1.w-q0.xy/q0.w)*vec2f(.5,-.5),vec2f(-.1),vec2f(.1));}}
  textureStore(od,id.xy,vec4f(min(m,6e4*DSC())/DSC(),min(sd,6e4*DSC())/DSC(),sm));}`;
+// a clear view, for the moments before the cloud's own shader is ready
+W_R.blank=/*wgsl*/`
+@group(0) @binding(1) var o:texture_storage_2d<rgba16float,write>;
+@group(0) @binding(2) var od:texture_storage_2d<rgba16float,write>;
+@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){if(any(vec2f(id.xy)>=U.res.zw)){return;}textureStore(o,id.xy,vec4f(0.,0.,0.,1.));textureStore(od,id.xy,vec4f(999.,6e4,0.,0.));}`;
 W_R.taa=/*wgsl*/`
 @group(0) @binding(1) var cur:texture_2d<f32>;
 @group(0) @binding(2) var dp:texture_2d<f32>;
@@ -2954,7 +2959,7 @@ function mod(code,label){const m=dev.createShaderModule({code:W_COMMON.replace('
 function cp(code,label,constants){return dev.createComputePipelineAsync({layout:'auto',label,compute:{module:mod(code,label),entryPoint:'main',constants}});}
 function bg(pipe,map){const k=key(pipe)+'|'+Object.entries(map).map(([a,b])=>a+':'+key(b)).join(',');let g=cacheBG.get(k);if(!g){
   g=dev.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:Object.entries(map).map(([b,r])=>({binding:+b,resource:r instanceof GPUBuffer?{buffer:r}:r}))});cacheBG.set(k,g);}return g;}
-const run=(pass,pipe,map,x,y=1,z=1)=>{pass.setPipeline(pipe);pass.setBindGroup(0,bg(pipe,map));pass.dispatchWorkgroups(x,y,z)};
+const run=(pass,pipe,map,x,y=1,z=1)=>{if(!pipe)return;pass.setPipeline(pipe);pass.setBindGroup(0,bg(pipe,map));pass.dispatchWorkgroups(x,y,z)};
 const tex3=(n,format,u=0)=>dev.createTexture({size:[n,n,n],dimension:'3d',format,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.COPY_DST|u});
 async function initGPU(){
   if(!navigator.gpu)throw Error('nogpu');
@@ -2977,18 +2982,21 @@ async function initGPU(){
   G.rb=[0,1,2,3].map(()=>({b:dev.createBuffer({size:64,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST}),busy:false}));
   const sm=(a)=>dev.createSampler({magFilter:'linear',minFilter:'linear',addressModeU:a,addressModeV:a,addressModeW:a});
   G.sC=sm('clamp-to-edge');G.sR=sm('repeat');
-  const P={},jobs=[];let sink=null;
-  const add=(n,p)=>{const q=p.then(x=>P[n]=x);jobs.push(q);sink?.push(q)};
-  for(const k of ['advect','div','restrict','prolong','project','vkeep','occ','reduce','light','glow','noise'])add(k,cp(W_SIM[k],k));
-  add('rb0',cp(W_SIM.smooth,'rb0',{RB:0}));add('rb1',cp(W_SIM.smooth,'rb1',{RB:1}));add('dA',cp(W_SIM.disp,'dA',{PH:0}));add('dB',cp(W_SIM.disp,'dB',{PH:1}));
-  for(const k of ['skylut','march','taa','expo'])add(k,cp(W_R[k],k));
-  for(const k of ['part'])add(k,cp(W_N[k],k));
-  const rp=(n,code,format,depth,o={})=>{const m=mod(code,n);add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:o.k},fragment:{module:m,entryPoint:'fs',constants:o.kf,targets:[{format,...(o.blend?{blend:o.blend}:{})}]},primitive:{topology:'triangle-list',cullMode:o.cull||'none'},
-    ...(depth?{depthStencil:{format:'depth32float',depthWriteEnabled:depth===2,depthCompare:depth===2?'greater':'greater-equal'},multisample:{count:4,alphaToCoverageEnabled:!!o.a2c}}:{})}))};
+  // Shaders are compiled when something first asks for them: about twenty seconds' work for one processor core in all, of which the first picture needs a fifth. Reading P.name of one that is not there yet starts it and gives nothing,
+  // and whoever wanted to draw with it leaves it out until it is ready
+  const PL={},PS={},ask=n=>PS[n]??=PL[n]().then(x=>P_[n]=x,e=>{console.error(n,e);G.errs.push(n+': '+String(e).slice(0,300))}),P_={},P=new Proxy(P_,{get:(t,n)=>t[n]??(PL[n]&&ask(n),undefined)});let sink=null;
+  G.ask=ask;G.has=(...n)=>{let ok=true;for(const k of n)if(!P[k])ok=false;return ok};G.all=()=>Promise.all(Object.keys(PL).map(ask));
+  const add=(n,p)=>{if(sink)sink.push((typeof p==='function'?p():p).then(x=>P_[n]=x));else PL[n]=p};
+  for(const k of ['advect','div','restrict','prolong','project','vkeep','occ','reduce','light','glow','noise'])add(k,()=>cp(W_SIM[k],k));
+  add('rb0',()=>cp(W_SIM.smooth,'rb0',{RB:0}));add('rb1',()=>cp(W_SIM.smooth,'rb1',{RB:1}));add('dA',()=>cp(W_SIM.disp,'dA',{PH:0}));add('dB',()=>cp(W_SIM.disp,'dB',{PH:1}));
+  for(const k of ['skylut','march','taa','expo','blank'])add(k,()=>cp(W_R[k],k));
+  for(const k of ['part'])add(k,()=>cp(W_N[k],k));
+  const rp=(n,code,format,depth,o={})=>{add(n,()=>{const m=mod(code,n);return dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:o.k},fragment:{module:m,entryPoint:'fs',constants:o.kf,targets:[{format,...(o.blend?{blend:o.blend}:{})}]},primitive:{topology:'triangle-list',cullMode:o.cull||'none'},
+    ...(depth?{depthStencil:{format:'depth32float',depthWriteEnabled:depth===2,depthCompare:depth===2?'greater':'greater-equal'},multisample:{count:4,alphaToCoverageEnabled:!!o.a2c}}:{})})})};
   const H='rgba16float';rp('sky',W_R.sky,H,1);rp('ter',W_R.ter,H,2);rp('terC',W_R.ter,H,2,{kf:{CEL:1}});rp('bld',W_R.bld,H,2);rp('globe',W_R.globe,H,2);rp('shard',W_R.shard,H,2);rp('ship',W_N.ship,H,2);
   rp('tree0',W_N.tree,H,2,{a2c:1,k:{LOD:0}});rp('tree1',W_N.tree,H,2,{a2c:1,k:{LOD:1}});rp('grass',W_N.grass,H,2,{a2c:1});rp('car',W_N.prop,H,2,{k:{KD:0}});rp('lamp',W_N.prop,H,2,{k:{KD:1}});rp('ctree',W_N.ctree,H,2);for(const i of[0,1,2])rp('rub'+i,W_N.rub,H,2,{k:{MODE:i}});
   // the same geometry seen from the light
-  const sp=(n,code,k,fe)=>{const m=mod(code,n);add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:k},...(fe?{fragment:{module:m,entryPoint:fe,targets:[]}}:{}),primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}}))};
+  const sp=(n,code,k,fe)=>{add(n,()=>{const m=mod(code,n);return dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:k},...(fe?{fragment:{module:m,entryPoint:fe,targets:[]}}:{}),primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}})})};
   sp('sbld',W_R.bld);sp('scar',W_N.prop,{KD:0});sp('slamp',W_N.prop,{KD:1});sp('sctree',W_N.ctree,{},'fsd');sp('srub0',W_N.rub,{MODE:0});sp('srub1',W_N.rub,{MODE:1});sp('stree',W_N.tree,{LOD:1,SH:1},'fsd');
   const PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};
   rp('psprite',W_N.psprite,H,0,{blend:PM});for(const i of[0,1])rp('flame'+i,W_N.flame,H,0,{blend:PM,k:{MODE:i}});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,2);rp('plume',W_N.plume,H,0,{blend:PM});
@@ -2996,8 +3004,11 @@ async function initGPU(){
   rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);
   // the rooms are made the first time someone goes inside: their shaders are the biggest, and most visits never need them
   G.roomInit=()=>G.roomP??=(sink=[],roomPipes(add,cp,rp,mod),roomAtlas(),Promise.all(sink.splice(0)).then(()=>{sink=null;G.roomOK=1},e=>{sink=null;console.error(e);G.errs?.push('rooms: '+String(e).slice(0,300))}));
-  let d=0;jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));
-  jobs.push(loadEarth());await Promise.all(jobs);G.P=P;
+  // the first picture, then what an explosion needs, then the rest one after another so the page stays smooth
+  const FIRST=['skylut','sky','ter','globe','taa','expo','blank','comp','down','up','post','noise'],SIM=['march','advect','div','rb0','rb1','restrict','prolong','project','dA','dB','vkeep','occ','light','glow','reduce'];
+  let d=0;const jobs=[loadEarth(),...FIRST.map(ask)];jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));await Promise.all(jobs);G.P=P;
+  G.simOK=()=>G.sOK||(G.sOK=G.has(...SIM));
+  G.later=async()=>{await Promise.all(SIM.map(ask));for(const n of Object.keys(PL))if(n!=='terC'&&!P_[n]){await ask(n);await new Promise(r=>setTimeout(r,30))}};
   G.skyT=dev.createTexture({size:[192,192],format:H,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING}).createView();
   const nt=tex3(128,'rgba8unorm',GPUTextureUsage.COPY_SRC);G.nz=nt.createView();
   // made in sixteen small pieces: a phone's graphics chip can cut short one long job and leave the texture blank without saying so. Checked, and made again if it came out empty
@@ -3451,15 +3462,15 @@ function render(dtR){
   last.dtR=dtR;clk+=Math.min(dtR,.1)*(S.dets.length?(S.paused?0:Math.min(1,speedNow())):1);resize();if(G.insEnv!==S.env+S.q)buildInst();roomSync();camera(dtR);sortTiles();cityTrees();traffic(Math.min(dtR,.1));cars();const ds=clamp(S.t-(render.t??S.t),0,2);render.t=S.t;if(inRoom())roomStep(ds,Math.min(dtR,.1));writeU(ds);if(inRoom())roomU(ds);
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c;{let same=!!G.skK;const k=G.skK??=new Float32Array(SKYK.length);SKYK.forEach((j,i)=>{if(k[i]!==ubuf[j]){k[i]=ubuf[j];same=false}});if(!same){c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end()}}
   SHL.forEach((on,i)=>{if(!on)return;const v=G.shV??=new Float32Array(ubuf.length);v.set(ubuf);v.set(ubuf.subarray(132+MAXD*DF+i*16,132+MAXD*DF+i*16+16),0);v[132+MAXD*DF+103]=0;dev.queue.writeBuffer(G.SU[i],0,v);
-    const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
-    if(S.env===4)w(P.stree,{...B,21:G.hmV},18,190*190);else{{let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
+    const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{if(!p)return;q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
+    if(S.env===4)w(P.stree,{...B,21:G.hmV},18,190*190);else{if(P.sbld){let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
   if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk,21:G.hmV},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
   roomPre(e);
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
-  const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
+  const d=(p,m,...n)=>{if(!p)return;r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
   roomDraw(r); // first, so that whatever its walls hide costs nothing
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
-  const wreck=broken(),SM={16:G.smT,17:G.smS};let f0=true;if(G.nIns&&!wreck)for(const t of seen(inView())){if(f0){f0=false;d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i)}else r.drawIndexed(36,thin(t),0,0,t.i)}
+  const wreck=broken(),SM={16:G.smT,17:G.smS};let f0=true;if(G.nIns&&!wreck&&P.bld)for(const t of seen(inView())){if(f0){f0=false;d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i)}else r.drawIndexed(36,thin(t),0,0,t.i)}
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
   if(nr&&(S.env===4||HM.wood>.05)){const TB={...NB,21:G.hmV};d(P.tree0,TB,900,72*72);d(P.tree1,TB,18,190*190);if(!lo)d(P.grass,TB,18,128*128)}
   if(nr&&S.env===1){const n=lo?5:9;const C={...NB,5:G.crB};d(P.lamp,C,216,128*n);if(CR.h)d(P.car,C,1014,CR.h);if(CR.n>CR.h)d(P.car,C,798,CR.n-CR.h,0,0,CR.h);if(CT.n)d(P.ctree,{...NB,5:G.ctB},2160,CT.n)}
@@ -3467,10 +3478,10 @@ function render(dtR){
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);
   if(S.fleet&&S.env===2)d(P.ship,{0:U,10:G.skyT,11:G.sC,13:G.lt},360,26);
   if(S.env===1)for(const t of fallen(inView())){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2]),B={...NB,5:G.insB};if(D-t.r<620)d(P.rub0,B,600,t.n,0,0,t.i);if(D-t.r<260)d(P.rub1,B,720,t.n,0,0,t.i);if(D+t.r>620)d(P.rub2,B,54,t.n,0,0,t.i)}
-  const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){d(inRoom()&&RM.b.sunk?P.terC:P.ter,{21:G.hmV,0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}
+  const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){d(inRoom()&&RM.b.sunk&&P.terC||P.ter,{21:G.hmV,0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}
   if(wreck)d(P.shard,{0:U,3:G.nz,4:G.sR,18:G.eaA,20:G.sE},54,2400);else d(P.globe,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,...EA},3);r.end();
-  c=e.beginComputePass();run(c,P.march,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
-  const h=hs,h2=1-hs;run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
+  c=e.beginComputePass();const clouds=P.march;if(clouds)run(c,clouds,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
+  const h=hs,h2=1-hs;if(!clouds)run(c,P.blank,{0:U,1:R.hi[h2],2:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));else run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
   const fs=(p,v,m,load)=>{r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:load||'clear',storeOp:'store'}]});d(p,m,3);r.end()};
   fs(P.comp,R.hdr,{0:U,1:R.sc,2:R.hi[h2],3:R.vd,4:G.sC,5:R.dep,6:G.foV,7:R.ms});
   if(wreck){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.core,{0:U,2:R.dep,3:G.nz,4:G.sR},3);r.end()}
@@ -3506,7 +3517,7 @@ function loop(now){
     // too slow: the clouds go first, they are soft anyway. Houses and trees only lose sharpness below Ultra, and only after that
     if(ema>22&&gms>15&&dn){if(dynV>.55)dynV=Math.max(.5,dynV-.125);else dyn=Math.max(lo,dyn-.05);if(now-upT<6000)hold=Math.min(hold*2,120e3);resT=now+1200;gms=14}
     else if(gms<11&&ema<30&&(dyn<1||dynV<1)&&now>upT+hold){if(dyn<1)dyn=Math.min(1,dyn+.05);else dynV=Math.min(1,dynV+.125);upT=now;resT=now+1500;gms=11}}
-  if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)){acc+=dt;if(acc>=1/64||stepOnce){
+  if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)&&G.simOK()){acc+=dt;if(acc>=1/64||stepOnce){
     let want=stepOnce?Math.max(speedNow()/30,.002):Math.min(acc,.05)*speedNow();const t0=S.t,real=acc,maxN=ema<19?4:ema<26?2:1;
     for(let i=0;i<maxN&&want>1e-12;i++){const young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),d=LT.gone?want:Math.min(want,3.2*dom.L/N/umax,young,late()?Math.min(12,1.5*dom.L/N/umax):1e9);stepOnce?simStep(d):advance(d);want-=d}
     if(!stepOnce){const r=(S.t-t0)/Math.max(real,1e-3);rate=S.bomb?r:mix(rate,r,.15)};acc=0;stepOnce=false}}
@@ -4722,7 +4733,9 @@ function preset(i){const p=PRE[i];{const q=SPOT[p.n]||HOME[p.env];S.lat=q[0];S.l
 function show(s){open=s;document.body.classList.toggle('open',!!s);$('#draw').hidden=!s;document.querySelectorAll('#draw section').forEach(e=>e.classList.toggle('show',e.id==='s-'+s));document.querySelectorAll('#rail button').forEach(b=>b.setAttribute('aria-expanded',b.dataset.s===s));if(s==='pre'&&curPre>=0)showGrp(grpOf(PRE[curPre]));if(s){$('#draw').scrollTop=0;foT1=0}}
 document.querySelectorAll('#rail button').forEach(b=>b.onclick=()=>show(open===b.dataset.s?null:b.dataset.s));
 const setPause=p=>{S.paused=p;$('#pp').setAttribute('d',p?'M4 3l13 7-13 7z':'M4 3h4v14H4zM12 3h4v14h-4z');$('#pause').setAttribute('aria-label',p?'Resume':'Pause')};
-$('#go').onclick=()=>{if(S.dets.length||S.queue.length)reset();setPause(false);if(open!=='fo'&&open!=='view')show(null);detonate()};$('#rst').onclick=()=>{setPause(false);reset()};$('#pause').onclick=()=>setPause(!S.paused);
+$('#go').onclick=()=>{if(S.dets.length||S.queue.length)reset();setPause(false);if(open!=='fo'&&open!=='view')show(null);detonate();prep()};
+// set off before the shaders for the cloud are ready: say so, and go as soon as they are
+function prep(){if(G.simOK())return;const l=$('#load');l.firstChild.textContent='Getting the explosion ready';$('#load i').style.width='100%';l.hidden=false;const t=setInterval(()=>{if(G.simOK()||!S.dets.length&&!S.queue.length){clearInterval(t);l.hidden=true}},100)}$('#rst').onclick=()=>{setPause(false);reset()};$('#pause').onclick=()=>setPause(!S.paused);
 $('#slow').onclick=()=>stepSpeed(-1);$('#fast').onclick=()=>stepSpeed(1);
 $('#center').onclick=()=>{if(S.cam==='planet'){Object.assign(cam.pl,{gla:S.lat,glo:S.lon});return}if(S.cam==='orbit'&&S.follow&&cam.gzoom===1&&!V.len(cam.gpan))S.follow=false;else if(S.cam!=='orbit'&&cam.aim)cam.aim=false;else recenter();sync()};
 $('#step').onclick=()=>{setPause(true);stepOnce=true};
@@ -4775,7 +4788,7 @@ function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#rs-n').textContent='Drawing '
   if(s&&FO.stat){const n=x=>x<10?x.toFixed(1):Math.round(x).toLocaleString('en');$('#f-a').textContent=n(FO.stat.a)+' km²';$('#f-r').textContent=FO.stat.far?fD(FO.stat.far):'none';let g=0;for(let i=0;i<FO.n;i++)g+=1-FO.on[i];$('#f-g').textContent=Math.round(g/FN*100)+'%'}}
 $('#map').onclick=e=>{const r=e.target.getBoundingClientRect();if(!FO.mc)return;const x=FO.mc[0]+((e.clientX-r.left)/r.width-.5)*mapW,z=FO.mc[1]+((e.clientY-r.top)/r.height-.5)*mapW;S.dist=clamp(Math.hypot(x,z)/1000,.01,1e6);setCam('ground');cam.gp=[x,z];sync()};
 function fail(m){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.textContent=m}
-(async()=>{try{await initGPU();camera(0.01);preset(0);if(innerWidth>640)show('pre');$('#load').hidden=true;window.__ready=1;if(!window.__manual)requestAnimationFrame(loop)}catch(e){console.error(e);window.__fail=String(e);fail(String(e).includes('nogpu')?'This needs WebGPU. Open it in current Chrome or Edge on a PC with graphics acceleration turned on.':'Could not start the renderer: '+(e.message||e))}})();
+(async()=>{try{await initGPU();camera(0.01);preset(0);if(innerWidth>640)show('pre');$('#load').hidden=true;window.__ready=1;if(!window.__manual){requestAnimationFrame(loop);setTimeout(G.later,60)}}catch(e){console.error(e);window.__fail=String(e);fail(String(e).includes('nogpu')?'This needs WebGPU. Open it in current Chrome or Edge on a PC with graphics acceleration turned on.':'Could not start the renderer: '+(e.message||e))}})();
 // the stick: how far the knob is pushed sets the speed; let go and it springs back
 {const st=$('#stick'),kn=st.querySelector('i');let id=null,c=[0,0];const R=46;
  const mv=e=>{let dx=e.clientX-c[0],dy=e.clientY-c[1];const l=Math.hypot(dx,dy);if(l>R){dx*=R/l;dy*=R/l}kn.style.transform=`translate(${dx}px,${dy}px)`;const m=Math.min(l/R,1),a=m<.15?0:(m-.15)/.85;STK.x=dx/R*a/Math.max(m,1e-3);STK.y=-dy/R*a/Math.max(m,1e-3)};

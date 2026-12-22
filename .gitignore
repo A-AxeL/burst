@@ -12,3 +12,4 @@ sheet.jpg
 dist/*
 !dist/index.html
 /d[0-9].jpg
+/diag/

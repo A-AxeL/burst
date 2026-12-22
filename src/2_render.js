@@ -813,6 +813,11 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
   C=C*X+A*(1.-T);}
  textureStore(o,id.xy,vec4f(min(C,vec3f(3e4)),T));var sm=vec2f(0);if(mw>.002){let P=ro+d*m;let q0=U.pvp*vec4f(P,1);let q1=U.pvp*vec4f(P-mv/mw*U.sim.x,1);if(q0.w>0.&&q1.w>0.){sm=clamp((q1.xy/q1.w-q0.xy/q0.w)*vec2f(.5,-.5),vec2f(-.1),vec2f(.1));}}
  textureStore(od,id.xy,vec4f(min(m,6e4*DSC())/DSC(),min(sd,6e4*DSC())/DSC(),sm));}`;
+// a clear view, for the moments before the cloud's own shader is ready
+W_R.blank=/*wgsl*/`
+@group(0) @binding(1) var o:texture_storage_2d<rgba16float,write>;
+@group(0) @binding(2) var od:texture_storage_2d<rgba16float,write>;
+@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){if(any(vec2f(id.xy)>=U.res.zw)){return;}textureStore(o,id.xy,vec4f(0.,0.,0.,1.));textureStore(od,id.xy,vec4f(999.,6e4,0.,0.));}`;
 W_R.taa=/*wgsl*/`
 @group(0) @binding(1) var cur:texture_2d<f32>;
 @group(0) @binding(2) var dp:texture_2d<f32>;
