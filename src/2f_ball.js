@@ -31,8 +31,24 @@ async function loadEarth(){
   const read=b=>{const c=document.createElement('canvas');c.width=2048;c.height=1024;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0,2048,1024);return x.getImageData(0,0,2048,1024).data};EARTH.g=read(gr);EARTH.w=read(wa);EARTH.h=read(he);EARTH.ok=true;[gr,he,wa,li,cl].forEach(b=>b.close())}
 // a map value between its pixels
 const mapAt=(m,la,lo)=>{const x=(lo+180)/360*2048-.5,y=clamp((90-la)/180*1024-.5,0,1022.99),i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,v=(a,b)=>m[(b*2048+((a%2048)+2048)%2048)*4];return mix(mix(v(i,j),v(i+1,j),f),mix(v(i,j+1),v(i+1,j+1),f),g)};
-// how high the hills on the horizon are: as high as the real ones within a hundred kilometres
-const HILL={};function hillA(){if(!EARTH.ok||S.env===2)return[2300,1300,0,2900,900][S.env];const k=S.lat+','+S.lon;if(HILL.k===k)return HILL.v;let a=1e9,b=0;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const h=(mapAt(EARTH.h,S.lat+i*.3,S.lon+j*.3/Math.max(Math.cos(S.lat*RAD),.2))/255)**2*6400;a=Math.min(a,h);b=Math.max(b,h)}HILL.k=k;return HILL.v=clamp((b-a)*1.25,60,4500)}
+/* the real relief around the viewer. A grid of 16 km squares, laid out in flat metres so that the program and the shaders read the very same numbers and nobody ends up under the ground.
+   a: how far the land rises above the lowest ground near it. b: how high the ridges on it are, from how much the map's heights differ from square to square (the map is too coarse to hold single peaks and valleys, which differ by about twice as much). Both shrink to nothing at the sea */
+const HM={x:0,z:0,c:16e3,n:128,k:'',wood:1,mc:[0,0],d:null};
+function hmFill(cx,cz){const c=HM.c,n=HM.n,m=n+6,x0=(Math.round(cx/c)-n/2)*c,z0=(Math.round(cz/c)-n/2)*c,h=new Float32Array(m*m),l=new Float32Array(m*m),A=axes(S.lat,S.lon);
+  for(let j=0;j<m;j++)for(let i=0;i<m;i++){const b=bendJ([x0+(i-3)*c,0,z0+(j-3)*c]),q=[b[0]/RE,b[1]/RE+1,b[2]/RE],e=[0,1,2].map(k=>A.e[k]*q[0]+A.u[k]*q[1]+A.s[k]*q[2]),la=Math.asin(clamp(e[2],-1,1))/RAD,lo=Math.atan2(e[1],e[0])/RAD;
+    h[j*m+i]=(mapAt(EARTH.h,la,lo)/255)**2*6400;l[j*m+i]=1-sstep(.3,.6,mapAt(EARTH.w,la,lo)/255)}
+  const d=HM.d=new Float32Array(n*n*2);for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=(j+3)*m+i+3;let lo=1e9,a=1e9,b=-1e9;for(let v=-3;v<=3;v++)for(let u=-3;u<=3;u++){const y=h[k+v*m+u];lo=Math.min(lo,y);if(Math.abs(u)<2&&Math.abs(v)<2){a=Math.min(a,y);b=Math.max(b,y)}}
+    d[(j*n+i)*2]=.6*(h[k]-lo)*l[k];d[(j*n+i)*2+1]=clamp((b-a)*2.2+h[k]*.09,25,4200)*l[k]}
+  HM.x=x0;HM.z=z0;if(dev){G.hmT??=dev.createTexture({size:[n,n],format:'rg32float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});G.hmV??=G.hmT.createView();dev.queue.writeTexture({texture:G.hmT},d,{bytesPerRow:n*8},[n,n])}}
+// keeps the grid under the ground mesh. The mesh stays round ground zero unless the viewer is down in the air a long way from it
+function hmSync(){const p=cam.p,r=Math.hypot(p[0],p[2]);HM.mc=!away()&&!S.bomb&&r>Math.max(12650,3*p[1])?[Math.floor(p[0]/16)*16,Math.floor(p[2]/16)*16]:[0,0];if(!EARTH.ok)return HM.mc;
+  const[x,z]=HM.mc,k=S.lat+','+S.lon,h=HM.c*HM.n/2;if(HM.k!==k||Math.hypot(x-HM.x-h,z-HM.z-h)>2.2e5){HM.k=k;hmFill(x,z)}
+  // are there woods here? On the scene's own ground that is settled, further out the map says so: dark, greener than red, dry land
+  let w=S.env===4?1:0;if(r>2.5e4&&(HM.wl!==k||Math.hypot(p[0]-HM.wp[0],p[2]-HM.wp[1])>2e3)){HM.wp=[p[0],p[2]];HM.wl=k;const[la,lo]=toLL(p[0],p[2]),R=mapAt(EARTH.g,la,lo),i=mapAt(EARTH.g.subarray(1),la,lo),dry=1-sstep(.2,.5,mapAt(EARTH.w,la,lo)/255);HM.wv=dry*sstep(100,55,R)*sstep(.98,1.12,i/Math.max(R,1))}
+  if(r>2.5e4)w=mix(w,HM.wv??w,sstep(2.5e4,4.5e4,r));HM.wood=w;return HM.mc}
+// quadratic B-spline through the grid: smooth, without creases along the squares
+function hmAt(x,z){const d=HM.d,n=HM.n;if(!d)return[0,0];const u=(x-HM.x)/HM.c,v=(z-HM.z)/HM.c,i=Math.floor(u+.5),j=Math.floor(v+.5),f=u-i,g=v-j,wx=[.5*(.5-f)**2,.75-f*f,.5*(.5+f)**2],wz=[.5*(.5-g)**2,.75-g*g,.5*(.5+g)**2];let a=0,b=0;
+  for(let q=0;q<3;q++)for(let p=0;p<3;p++){const k=(clamp(j+q-1,0,n-1)*n+clamp(i+p-1,0,n-1))*2,w=wx[p]*wz[q];a+=d[k]*w;b+=d[k+1]*w}return[a,b]}
 /* volcanoes: the mountain stands there before it goes off */
 const volc=()=>S.kind!=='vol'?[0,1]:S.voS==='sea'?[170,2600]:[1900,8800];
 // a burst in space: the shell of the magnetic field it lies on. Field lines stay on one shell, r = L cos^2(latitude)

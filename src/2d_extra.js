@@ -45,12 +45,12 @@ fn at(T:I,s:f32)->vec4f{let toGo=max(T.a.w-U.sim.y,0.)*T.d.w;let q=s*s*min(T.d.w
  var O:V;O.q=vec4f(0,0,-1,0);let T=inc[ii];let k=corner(vi%6u);let go=U.sim.y<T.a.w;
  if(vi>=960u){ // the head
   if(!go){return O;}let A=at(T,0.);let big=T.s.x>250.;if(A.y>1.1e5&&!big){return O;}let dist=distance(A.xyz,U.ce.xyz);let px=U.cr.w*2./U.res.x*dist;let hot=smoothstep(1.05e5,5e4,A.y-T.s.x*.5);let r=select(max(T.s.x*7.,px*26.)*(.5+hot),max(T.s.x*.5,px*2.)*1.5,big);let u=k*2.-1.;
-  O.q=U.vp*vec4f(A.xyz+(U.cr.xyz/length(U.cr.xyz)*u.x+U.cu.xyz/length(U.cu.xyz)*u.y)*r,1);O.u=u;O.c=vec4f(vec3f(1.,.86,.66)*hot,max(T.s.x*.9,px*1.6)/r);O.p=vec4f(A.xyz,dist);O.k=1.;if(big){O.k=2.;O.c=vec4f(dot(T.d.xyz,U.cr.xyz)/length(U.cr.xyz),dot(T.d.xyz,U.cu.xyz)/length(U.cu.xyz),-dot(T.d.xyz,U.cf.xyz),hot);}return O;}
+  O.q=U.vp*vec4f(A.xyz-U.ce.xyz+(U.cr.xyz/length(U.cr.xyz)*u.x+U.cu.xyz/length(U.cu.xyz)*u.y)*r,1);O.u=u;O.c=vec4f(vec3f(1.,.86,.66)*hot,max(T.s.x*.9,px*1.6)/r);O.p=vec4f(A.xyz,dist);O.k=1.;if(big){O.k=2.;O.c=vec4f(dot(T.d.xyz,U.cr.xyz)/length(U.cr.xyz),dot(T.d.xyz,U.cu.xyz)/length(U.cu.xyz),-dot(T.d.xyz,U.cf.xyz),hot);}return O;}
  let s=(f32(vi/6u)+k.x)/NS;let A=at(T,s);let B=at(T,s+.5/NS);let g=sqrt(T.s.x/19.);let age=A.w;
  let v=A.xyz-U.ce.xyz;let dist=length(v);let dr=v/dist;let ax=B.xyz-A.xyz;let Y=normalize(cross(dr,ax));
  let r=max(T.s.x*1.2+g*(30.*pow(age,.62)+10.)*min(T.s.z+.1,1.),U.cr.w*2./U.res.x*dist*1.2);
  let thick=smoothstep(8.5e4,4.5e4,A.y)*step(0.,A.y)*smoothstep(1.,.75,s);let P=A.xyz+Y*(k.y*2.-1.)*r;
- O.q=U.vp*vec4f(P,1);O.u=vec2f(s*s*38.,k.y*2.-1.);O.c=vec4f(thick*exp(-age/240.)*T.s.z,exp(-age*2.2/(g+.15)),age,T.s.y);O.p=vec4f(P,dist);O.k=0.;return O;}
+ O.q=U.vp*vec4f(P-U.ce.xyz,1);O.u=vec2f(s*s*38.,k.y*2.-1.);O.c=vec4f(thick*exp(-age/240.)*T.s.z,exp(-age*2.2/(g+.15)),age,T.s.y);O.p=vec4f(P,dist);O.k=0.;return O;}
 @fragment fn fs(i:V)->@location(0) vec4f{if(i.q.z<textureLoad(dep,vec2i(i.q.xy),0)){discard;}let w=veil(i.q,i.p.w);
  // a mountain of rock: lit by the sun, glowing where it meets the air
  if(i.k>1.5){let u=i.u*1.5;let n0=textureSampleLevel(nz,smpR,vec3f(u*.23,.3),0.);let l=length(u)/(.93+.16*n0.z);let z=sqrt(max(1.-l*l,0.));let X=U.cr.xyz/length(U.cr.xyz);let Y=U.cu.xyz/length(U.cu.xyz);

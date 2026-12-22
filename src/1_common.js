@@ -30,7 +30,10 @@ struct Uni{
  // vo: a volcano: height and half width of the mountain, how much lightning, speed of the vent. au: a burst in space: which shell of the magnetic field it is on, its longitude, seconds since, strength
  vo:vec4f,au:vec4f,
  // the room the viewer is in. rm: where, cosine and sine of its turn. rn: half width and depth, height of its floor (below zero: it takes up the whole plot), on (2: dug in)
- rm:vec4f,rn:vec4f
+ rm:vec4f,rn:vec4f,
+ // eo: what is left of the eye's place after rounding to single precision, and how wooded the real map is there
+ // hm: the real relief around the viewer, a grid of numbers in hmT: place of its first cell, size of a cell. mc: the middle of the ground mesh, always whole multiples of 16 m
+ eo:vec4f,hm:vec4f,mc:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
@@ -50,7 +53,13 @@ fn unb(p:vec3f)->vec3f{let h=RE+p.y;let r2=dot(p.xz,p.xz);
 fn turn(v:vec3f,s:f32)->vec3f{let u=U.cq.xy;let r=dot(v.xz,u);let k=s*v.y-s*s/(1.+U.cq.w)*r;if(U.cq.w<-.999){return vec3f(v.x-2.*u.x*r,-v.y,v.z-2.*u.y*r);}return vec3f(v.x+u.x*k,v.y*U.cq.w-s*r,v.z+u.y*k);}
 fn g2e(v:vec3f)->vec3f{return turn(v,U.cq.z);}
 fn e2g(v:vec3f)->vec3f{return turn(v,-U.cq.z);}
-fn bvp(p:vec3f)->vec4f{if(U.ce.w<=0.){return U.vp*vec4f(p,1.);}return U.vp*vec4f(bend(p),1.);}
+// from the eye to p in straight space. The same as bend(p) less the eye, but worked out from their difference, so that nothing trembles when both are hundreds of kilometres from ground zero:
+// a single-precision number that large only comes in steps of several centimetres
+fn sinS(x:f32)->f32{return x*snc(x);}
+fn rel(p:vec3f)->vec3f{let c=U.cam.xyz;let d=(p-c)-U.eo.xyz;let u=U.cq.xy;let rc=length(c.xz);let rp=length(p.xz);let dr=dot(d.xz,p.xz+c.xz)/max(rp+rc,1e-3);
+ let hd=.5*dr/RE;let md=.5*(rp+rc)/RE;let s2=sinS(.5*md);let sh=2.*sinS(hd);let H=RE+p.y;
+ let h=(d.xz-u*dr)*snc(rp/RE)*(1.+p.y/RE)+u*(H*(1.-2.*s2*s2)*sh+U.cq.z*d.y);return vec3f(h.x,d.y*U.cq.w-H*sinS(md)*sh,h.y);}
+fn bvp(p:vec3f)->vec4f{if(U.ce.w<=0.){return U.vp*vec4f(p,1.);}return U.vp*vec4f(rel(p),1.);}
 // where a look in direction d (level frame) crosses the ball of height h
 fn sph(h:f32,d:vec3f)->vec2f{let b=(RE+U.cam.y)*d.y;let c=(U.cam.y-h)*(U.cam.y+h+2.*RE);let q=b*b-c;if(q<0.){return vec2f(1e9,-1e9);}let s=sqrt(q);let m=-(b+select(-s,s,b>=0.));let e=c/select(m,1e-3,abs(m)<1e-3);return vec2f(min(m,e),max(m,e));}
 // the first stretch of that look between two heights, as far as the ground

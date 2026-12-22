@@ -98,7 +98,7 @@ const save=()=>{try{localStorage.setItem('burst',JSON.stringify({q:S.q,rs:S.rs})
 /* ---------- gpu ---------- */
 let dev,ctx,fmt,G={},N=160,cv=$('#c');
 const DF=32; // numbers per burst in the uniforms
-const ubuf=new Float32Array(4*(33+MAXD*DF/4+44));
+const ubuf=new Float32Array(4*(33+MAXD*DF/4+44));if(ubuf.length!==500)throw Error('uniforms '+ubuf.length);
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
 function mod(code,label){const m=dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});m.getCompilationInfo?.().then(i=>{for(const x of i.messages)if(x.type!=='info'&&G.cmsg.length<16)G.cmsg.push(`${label}: ${x.type} line ${x.lineNum}: ${x.message.slice(0,200)}`)}).catch(()=>{});return m;}
@@ -463,7 +463,8 @@ const veil=R=>{const a=5.5*Math.min(Math.max(1,(LT.L0||dom.L)/(7.5*R))**1.8,14);
 function writeU(dt,to=G.U){
   const u=ubuf,s=last.sun??(last.sun=sunState()),c=last.c;if(!c)return;
   const set=(i,a,w)=>{u[i*4]=a[0];u[i*4+1]=a[1];u[i*4+2]=a[2];u[i*4+3]=w};
-  u.set(c.vp,0);set(4,c.r,c.tx);set(5,c.u,c.ty);set(6,c.f,c.near);u.set(pvp,28);
+  // the shaders work out every place relative to the eye (rel in 1_common.js), so the picture's matrix only turns and does not shift
+  u.set(c.vp,0);u[12]=u[13]=u[15]=0;u[14]=c.near;set(4,c.r,c.tx);set(5,c.u,c.ty);set(6,c.f,c.near);u.set(pvp,28);
   set(11,c.p,clk);set(12,c.p,frame);u.set([R.w,R.h,R.vw,R.vh],52);
   set(14,s.d,s.E);set(15,s.c0,s.night?1:0);set(16,s.c1,skyNow()[4]);set(17,s.am,[.35,.18,.08,.8,.1][S.env]);
   const h=dom.L/N;set(18,[dom.x-dom.L/2,dom.y,dom.z-dom.L/2],h);set(19,[dom.ox-dom.oL/2,dom.oy,dom.oz-dom.oL/2],dom.oL/N);
@@ -489,9 +490,10 @@ function writeU(dt,to=G.U){
   {const k=bombKind(),B=bombBox(k),q=bombAt(k),D=S.dets[0],R_=D&&D.type<2?D.Rf*ballF(D):0,o=132+MAXD*DF+88,sp=D&&k===0?sstep(2e-5,8e-5,D.t)*sstep(6e-3,2.5e-3,D.t):0,g=sp?R_*2.2:0;
     u.set([k,k===20?['ice','stone','iron'].indexOf(S.asM):Math.abs(S.h),modelS(k),R_, g?Math.min(B.b[0],0):B.b[0],Math.max(B.b[1],g),Math.max(B.b[2],g),Math.max(B.b[3],g), ...q,D?1+(sp?.5+.5*sp:0):0],o)}
   {const o=132+MAXD*DF+100,A=axes(S.lat,S.lon),y=Math.max(c.p[1],1.5),q=c.q,B=boxE([dom.x-dom.L/2,dom.y,dom.z-dom.L/2],[dom.x+dom.L/2,dom.y+dom.L,dom.z+dom.L/2]),w=worldFx();
-    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],hillA(), ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],window.__RO??kickOf(),window.__SG??.029, LT.kh,LT.kz,LT.vt,cv.height, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur(), ...roomRm()],o);
+    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],0, ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],window.__RO??kickOf(),window.__SG??.029, LT.kh,LT.kz,LT.vt,cv.height, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur(), ...roomRm()],o);
     // the rows above are the axes one by one, the shader wants them as columns
-    for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}}
+    for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}
+    const M=hmSync(),f=Math.fround;u.set([c.p[0]-f(c.p[0]),c.p[1]-f(c.p[1]),c.p[2]-f(c.p[2]),HM.wood, HM.x,HM.z,HM.c,HM.n, M[0],M[1],0,0],o+64)}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*DF+51]=Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
 // light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
 const SHL=[0,0,0];
@@ -510,10 +512,12 @@ function shadowCams(u,sd){
 // CPU copy of the terrain shader, so the camera stays above ground
 const fr=x=>x-Math.floor(x),hh=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1031),c=a;const d=a*(b+33.33)+b*(c+33.33)+c*(a+33.33);a+=d;b+=d;c+=d;return fr((a+b)*c)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=x-i,g=y-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return mix(mix(hh(i,j),hh(i+1,j),f),mix(hh(i,j+1),hh(i+1,j+1),f),g)};
-function groundY(x,z){const r=Math.hypot(x,z),[vh,vr]=volc(),vy=vh&&r<vr?vh*((1-r/vr)**1.7-.16*Math.exp(-r*r/(vr*vr*.0025))):0;if(S.env===2)return vy;const R0=(S.env===1?34000:26000)*farK(),A=hillA();
-  const m=sstep(R0,R0*2.2,r*(.8+.45*vn(x/21000+3,z/21000+3)));let h=0;
-  if(m>0){let p=x/17000+5,q=z/17000+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=1-Math.abs(vn(p,q)*2-1);s+=a*n*n*w;w=clamp(n*n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}h=(m*A*s*1.25+m*130)*sstep(7e5,2.5e5,r);if(EARTH.ok){const q=toLL(x,z);h*=1-sstep(.35,.65,mapAt(EARTH.w,q[0],q[1])/255)}}
-  else if(S.env!==1&&r>1500){let p=x/1800,q=z/1800,a=.5,s=0;for(let i=0;i<4;i++){s+=a*vn(p,q);a*=.5;[p,q]=[1.6*p-1.2*q+9.1,1.2*p+1.6*q+9.1]}h=sstep(1500,9000,r)*22*(s-.5)}
+function groundY(x,z){const r=Math.hypot(x,z),[vh,vr]=volc(),vy=vh&&r<vr?vh*((1-r/vr)**1.7-.16*Math.exp(-r*r/(vr*vr*.0025))):0;const R0=(S.env===1?34000:26000)*farK();
+  const m=r*1.25<=R0?0:sstep(R0,R0*2.2,r*(.8+.45*vn(x/21000+3,z/21000+3)));let h=0;
+  const fb=(p,q)=>{let a=.5,s=0;for(let i=0;i<4;i++){s+=a*vn(p,q);a*=.5;[p,q]=[1.6*p-1.2*q+9.1,1.2*p+1.6*q+9.1]}return s};
+  if(S.env!==1&&S.env!==2&&r>1500&&m<1)h=sstep(1500,9000,r)*22*(fb(x/1800,z/1800)-.5);
+  if(m>0){const[R,A]=hmAt(x,z);let p=x/11500+5,q=z/11500+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=(1-Math.abs(vn(p,q)*2-1))**2;s+=a*n*w;w=clamp(n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}
+    const y=R+A*s*1.25+Math.min(110,.6*A)*fb(x/2600,z/2600);h=S.env===2?Math.max(0,m*y-1):mix(h,y,m)}
   return h+vy;}
 const dirOf=(y,p)=>[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const eyeH=()=>[1.75,1.75,6,1.75,1.75][S.env];
@@ -530,7 +534,7 @@ function setCam(m){ // keep the current viewpoint where the new mode allows it, 
   else if(m==='orbit'){const d=[p[0]-cam.tx,p[1]-cam.ty*.35-8,p[2]-cam.tz];cam.gyaw=cam.yaw=Math.atan2(d[0],d[2]);cam.gpitch=cam.pitch=clamp(Math.asin(clamp(d[1]/(V.len(d)||1),-1,1)),-.02,1.5);cam.gzoom=cam.zoom=1;cam.gpan=[0,0,0];cam.pan=[0,0,0];S.follow=true}
 }
 function recenter(){if(S.cam==='orbit'){cam.gzoom=1;cam.gpan=[0,0,0];S.follow=true}else cam.aim=true;}
-function camera(dt){
+function camera(dt){hmSync();
   const D=S.dets[0],b=lastRed,ez=r=>1-Math.exp(-dt*r),k=ez(1.2),e=ez(14);
   if(S.follow||!D){
     let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);
@@ -599,8 +603,8 @@ function render(dtR){
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c;{let same=!!G.skK;const k=G.skK??=new Float32Array(SKYK.length);SKYK.forEach((j,i)=>{if(k[i]!==ubuf[j]){k[i]=ubuf[j];same=false}});if(!same){c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end()}}
   SHL.forEach((on,i)=>{if(!on)return;const v=G.shV??=new Float32Array(ubuf.length);v.set(ubuf);v.set(ubuf.subarray(132+MAXD*DF+i*16,132+MAXD*DF+i*16+16),0);v[132+MAXD*DF+103]=0;dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
-    if(S.env===4)w(P.stree,B,18,190*190);else{{let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
-  if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
+    if(S.env===4)w(P.stree,{...B,21:G.hmV},18,190*190);else{{let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
+  if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk,21:G.hmV},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
   roomPre(e);
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
   const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
@@ -608,13 +612,13 @@ function render(dtR){
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
   const wreck=broken(),SM={16:G.smT,17:G.smS};let f0=true;if(G.nIns&&!wreck)for(const t of seen(inView())){if(f0){f0=false;d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i)}else r.drawIndexed(36,thin(t),0,0,t.i)}
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
-  if(nr&&S.env===4){d(P.tree0,NB,900,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
+  if(nr&&(S.env===4||HM.wood>.05)){const TB={...NB,21:G.hmV};d(P.tree0,TB,900,72*72);d(P.tree1,TB,18,190*190);if(!lo)d(P.grass,TB,18,128*128)}
   if(nr&&S.env===1){const n=lo?5:9;const C={...NB,5:G.crB};d(P.lamp,C,216,128*n);if(CR.h)d(P.car,C,1014,CR.h);if(CR.n>CR.h)d(P.car,C,798,CR.n-CR.h,0,0,CR.h);if(CT.n)d(P.ctree,{...NB,5:G.ctB},2160,CT.n)}
   if(!S.dets.length||S.ep===0&&S.dets[0].t<(S.dets[0].chem?S.dets[0].ts*.5:8e-3)){const k=bombKind(),q=bombAt(k);if(S.num<2&&S.kind!=='vol'&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<Math.max(4000,bombBox(k).v*9))d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);
   if(S.fleet&&S.env===2)d(P.ship,{0:U,10:G.skyT,11:G.sC,13:G.lt},360,26);
   if(S.env===1)for(const t of fallen(inView())){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2]),B={...NB,5:G.insB};if(D-t.r<620)d(P.rub0,B,600,t.n,0,0,t.i);if(D-t.r<260)d(P.rub1,B,720,t.n,0,0,t.i);if(D+t.r>620)d(P.rub2,B,54,t.n,0,0,t.i)}
-  const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){d(inRoom()&&RM.b.sunk?P.terC:P.ter,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}
+  const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){d(inRoom()&&RM.b.sunk?P.terC:P.ter,{21:G.hmV,0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}
   if(wreck)d(P.shard,{0:U,3:G.nz,4:G.sR,18:G.eaA,20:G.sE},54,2400);else d(P.globe,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,...EA},3);r.end();
   c=e.beginComputePass();run(c,P.march,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
   const h=hs,h2=1-hs;run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
@@ -624,11 +628,11 @@ function render(dtR){
   if(inSpace()){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.aur,{0:U,2:R.dep,3:G.nz,4:G.sR},3);r.end()}
   // tiles the heat or the shock is working on right now
   if((S.env===1||S.env===4)&&S.dets.length){const hot=t=>S.dets.some(D=>{const d=Math.hypot(t.x-D.x,t.z-D.z),a=Math.hypot(Math.max(d-t.r,0),D.h),b=Math.hypot(d+t.r,D.h);return D.t<tabAt(D.T,b,0)+8&&(D.t>tabAt(D.T,a,0)||D.type<2&&2.78e6*D.W*D.thK/(a*a)>4)});
-    const L=seen(inView()).filter(hot),fo=S.env===4,B={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,6:R.hi[h2],7:R.vd,10:G.skyT,11:G.sC,12:G.shk};
-    {r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});if(S.t>5&&S.dets.some(D=>D.type<2)){const{5:_,12:_2,...C}=B;d(P.plume,C,72,4096)}for(const t of L.reverse())d(fo?P.shed2:P.shed0,B,18,t.n,0,0,t.i);if(fo&&nr)d(P.shed1,B,18,190*190);r.end()}}
+    const L=seen(inView()).filter(hot),fo=S.env===4,B={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,6:R.hi[h2],7:R.vd,10:G.skyT,11:G.sC,12:G.shk,21:G.hmV};
+    {r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});if(S.t>5&&S.dets.some(D=>D.type<2)){const{5:_,12:_2,21:_3,...C}=B;d(P.plume,C,72,4096)}for(const t of L.reverse())d(fo?P.shed2:P.shed0,B,18,t.n,0,0,t.i);if(fo&&nr)d(P.shed1,B,18,190*190);r.end()}}
   if(nr){const np=G.np[S.q];
     r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});
-    {const FB={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,12:G.shk};if(S.env===4)d(P.flame0,FB,24,72*72);
+    {const FB={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,12:G.shk,21:G.hmV};if(S.env===4)d(P.flame0,FB,24,72*72);
      if(S.env===1&&S.dets.length)for(const t of seen(inView()).filter(t=>t.k<460).reverse())d(P.flame1,FB,30,t.n,0,0,t.i)}
     d(P.psprite,{0:U,1:G.prt,2:R.dep,11:G.sC,13:G.lt,16:G.smT,17:G.smS},6,np-5000);if(FO.rain>.01||FO.ash>.01)d(P.fall,{0:U,2:R.dep,10:G.skyT,11:G.sC},6,11000);r.end()}
   const sparks=S.dets.some(D=>D.sp>0&&D.t<(D.sm===1?24:14*Math.sqrt(D.Rf/9.8)));

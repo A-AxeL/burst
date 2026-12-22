@@ -226,7 +226,10 @@ struct Uni{
  // vo: a volcano: height and half width of the mountain, how much lightning, speed of the vent. au: a burst in space: which shell of the magnetic field it is on, its longitude, seconds since, strength
  vo:vec4f,au:vec4f,
  // the room the viewer is in. rm: where, cosine and sine of its turn. rn: half width and depth, height of its floor (below zero: it takes up the whole plot), on (2: dug in)
- rm:vec4f,rn:vec4f
+ rm:vec4f,rn:vec4f,
+ // eo: what is left of the eye's place after rounding to single precision, and how wooded the real map is there
+ // hm: the real relief around the viewer, a grid of numbers in hmT: place of its first cell, size of a cell. mc: the middle of the ground mesh, always whole multiples of 16 m
+ eo:vec4f,hm:vec4f,mc:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
 const PI=3.14159265;
@@ -246,7 +249,13 @@ fn unb(p:vec3f)->vec3f{let h=RE+p.y;let r2=dot(p.xz,p.xz);
 fn turn(v:vec3f,s:f32)->vec3f{let u=U.cq.xy;let r=dot(v.xz,u);let k=s*v.y-s*s/(1.+U.cq.w)*r;if(U.cq.w<-.999){return vec3f(v.x-2.*u.x*r,-v.y,v.z-2.*u.y*r);}return vec3f(v.x+u.x*k,v.y*U.cq.w-s*r,v.z+u.y*k);}
 fn g2e(v:vec3f)->vec3f{return turn(v,U.cq.z);}
 fn e2g(v:vec3f)->vec3f{return turn(v,-U.cq.z);}
-fn bvp(p:vec3f)->vec4f{if(U.ce.w<=0.){return U.vp*vec4f(p,1.);}return U.vp*vec4f(bend(p),1.);}
+// from the eye to p in straight space. The same as bend(p) less the eye, but worked out from their difference, so that nothing trembles when both are hundreds of kilometres from ground zero:
+// a single-precision number that large only comes in steps of several centimetres
+fn sinS(x:f32)->f32{return x*snc(x);}
+fn rel(p:vec3f)->vec3f{let c=U.cam.xyz;let d=(p-c)-U.eo.xyz;let u=U.cq.xy;let rc=length(c.xz);let rp=length(p.xz);let dr=dot(d.xz,p.xz+c.xz)/max(rp+rc,1e-3);
+ let hd=.5*dr/RE;let md=.5*(rp+rc)/RE;let s2=sinS(.5*md);let sh=2.*sinS(hd);let H=RE+p.y;
+ let h=(d.xz-u*dr)*snc(rp/RE)*(1.+p.y/RE)+u*(H*(1.-2.*s2*s2)*sh+U.cq.z*d.y);return vec3f(h.x,d.y*U.cq.w-H*sinS(md)*sh,h.y);}
+fn bvp(p:vec3f)->vec4f{if(U.ce.w<=0.){return U.vp*vec4f(p,1.);}return U.vp*vec4f(rel(p),1.);}
 // where a look in direction d (level frame) crosses the ball of height h
 fn sph(h:f32,d:vec3f)->vec2f{let b=(RE+U.cam.y)*d.y;let c=(U.cam.y-h)*(U.cam.y+h+2.*RE);let q=b*b-c;if(q<0.){return vec2f(1e9,-1e9);}let s=sqrt(q);let m=-(b+select(-s,s,b>=0.));let e=c/select(m,1e-3,abs(m)<1e-3);return vec2f(min(m,e),max(m,e));}
 // the first stretch of that look between two heights, as far as the ground
@@ -710,17 +719,26 @@ fn shadC(p:vec3f)->f32{let L=U.dom.w*U.sim.z;let o=(p-U.dom.xyz)/L;let iv=1./(U.
  let s=.10+.90*exp(-.5*textureSampleLevel(ltT,smpL,o+U.sunD.xyz*(t0+.004),0.).x);return s;}
 `;
 const R_TER=/*wgsl*/`
-fn meshC()->vec2f{return select(vec2f(0.),floor(U.cam.xz/16.)*16.,U.obs3.w>.5&&dot(U.cam.xz,U.cam.xz)>1.6e8&&U.cam.y<6e3);}
-fn ridg(p0:vec2f)->f32{var p=p0;var a=.5;var s=0.;var w=1.;for(var i=0;i<6;i++){let n=1.-abs(vn2(p)*2.-1.);s+=a*n*n*w;w=sat(n*n*1.6);a*=.5;p=mat2x2f(1.6,1.2,-1.2,1.6)*p+17.3;}return s;}
-fn fb(p0:vec2f)->f32{var p=p0;var a=.5;var s=0.;for(var i=0;i<4;i++){s+=a*vn2(p);a*=.5;p=mat2x2f(1.6,1.2,-1.2,1.6)*p+9.1;}return s;}
+@group(0) @binding(21) var hmT:texture_2d<f32>;
+var<private> gSp:f32=0.; // how far apart the points are that ask for the height, metres. Ridges too fine for that are left out, or the mountains would crawl whenever the mesh moves with the viewer
+// k: size of the first ridges in metres
+fn ridg(p0:vec2f,k:f32)->f32{var p=p0;var a=.5;var s=0.;var w=1.;var l=k;for(var i=0;i<6;i++){let f=smoothstep(1.4,3.6,l/max(gSp,1.));if(f<=0.){s+=a*.42*w;break;}let n0=1.-abs(vn2(p)*2.-1.);let n=n0*n0;s+=a*mix(.42,n*w,f);w=mix(w*.6,sat(n*1.6),f);a*=.5;l*=.5;p=mat2x2f(1.6,1.2,-1.2,1.6)*p+17.3;}return s;}
+fn fb(p0:vec2f,k:f32)->f32{var p=p0;var a=.5;var s=0.;var l=k;for(var i=0;i<4;i++){let f=smoothstep(1.4,3.6,l/max(gSp,1.));if(f<=0.){s+=a;break;}s+=a*mix(.5,vn2(p),f);a*=.5;l*=.5;p=mat2x2f(1.6,1.2,-1.2,1.6)*p+9.1;}return s;}
+// the real relief here (see HM in 2f_ball.js): how far the land stands above the lowest ground around, how high its ridges are, and the slope of the first
+fn hmAt(p:vec2f)->vec4f{let u=(p-U.hm.xy)/U.hm.z;let i=floor(u+.5);let f=u-i;let wx=vec3f(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x));let wz=vec3f(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y));
+ let dx=vec3f(f.x-.5,-2.*f.x,.5+f.x);let dz=vec3f(f.y-.5,-2.*f.y,.5+f.y);var r=vec4f(0.);
+ for(var q=0;q<3;q++){for(var k=0;k<3;k++){let t=textureLoad(hmT,clamp(vec2i(i)+vec2i(k-1,q-1),vec2i(0),vec2i(i32(U.hm.w)-1)),0).xy;r+=vec4f(t*wx[k]*wz[q],t.x*dx[k]*wz[q],t.x*wx[k]*dz[q]);}}
+ return vec4f(r.xy,r.zw/U.hm.z);}
+fn farM(p:vec2f,r:f32)->f32{let R0=select(26000.,34000.,U.env.x==1.)*U.sim2.z;if(r*1.25<=R0){return 0.;}return smoothstep(R0,R0*2.2,r*(.8+.45*vn2(p/21000.+3.)));}
+fn farH(p:vec2f,q:vec4f)->f32{return q.x+q.y*ridg(p/11500.+5.,11500.)*1.25+min(110.,.6*q.y)*fb(p/2600.,2600.);}
 fn vo_h(r:f32)->f32{let k=max(1.-r/U.vo.y,0.);return U.vo.x*(pow(k,1.7)-.16*exp(-r*r/(U.vo.y*U.vo.y*.0025)));}
 fn terH(p:vec2f)->f32{let r=length(p);let t=U.env.x;var h=0.;
  if(t==2.){let q=p-vec2f(2600.,-1800.);let a=atan2(q.y,q.x);let rr=length(q);let R=9500.*(.8+.35*vn2(vec2f(cos(a),sin(a))*1.7+4.));
   let w=700.*(.35+1.1*vn2(vec2f(cos(a),sin(a))*9.));let e=(rr-R)/w;
   h=mix(-60.,-16.,smoothstep(1.2,-1.5,e))+ (18.5+6.*(vn2(p/160.)-.5))*exp(-e*e)*smoothstep(.36,.6,vn2(vec2f(cos(a),sin(a))*6.+20.))+10.*exp(-e*e*.4);}
- else{let R0=select(26000.,34000.,t==1.)*U.sim2.z;let m=smoothstep(R0,R0*2.2,r*(.8+.45*vn2(p/21000.+3.)));
-  let A=U.be0.w;
-  h=(m*A*ridg(p/17000.+5.)*1.25+m*120.*fb(p/2600.))*smoothstep(7e5,2.5e5,r);h+=smoothstep(1500.,9000.,r)*(1.-m)*select(22.,0.,t==1.)*(fb(p/1800.)-.5);}
+ else if(t!=1.&&r>1500.){h=smoothstep(1500.,9000.,r)*22.*(fb(p/1800.,1800.)-.5);}
+ // beyond the scene's own ground the real land takes over, at sea as well
+ {let m=farM(p,r);if(m>0.){let y=farH(p,hmAt(p));h=select(mix(h,y,m),max(h,m*y-1.),t==2.);}}
  if(U.vo.x>0.){let c=vo_h(r);h=select(h+c,max(h,c-32.),t==2.);}
  for(var i=0;i<i32(U.sim.w);i++){let D=U.det[i];if(D.c.x<=0.){continue;}let q=length(p-D.p.xz)/D.c.x;
   let w=1.+.12*(vn2(normalize(p-D.p.xz+.01)*5.+D.c.w)-.5);let x=q/w;
@@ -754,6 +772,8 @@ fn cld(q:vec3f,lod:f32,px:f32)->vec2f{let x=q*RE;let a=nzf(x,1.9e5,px);let b=nzf
 fn cH(k:vec2f)->f32{return k.y*smoothstep(.03,.30,k.x);}
 var<private> gTop:f32=0.; // height of what the look ended on
 var<private> gDet:f32=1.; // fine detail lent by the ground around ground zero
+var<private> gH:f32=0.; // height of the ground looked at: no sea on a hillside
+var<private> gN:vec4f=vec4f(0.); // which way the drawn hills face there (level with the ground), and how much to believe it
 // p: flat place, P: the same in straight space, d, dE: look, level and straight
 fn globe(p:vec3f,P:vec3f,d:vec3f,dE:vec3f,dist:f32)->vec3f{
  let up=normalize(vec3f(P.x,P.y+RE,P.z));let q=ecef(up);let x=q*RE;let V=ecef(dE);let S=ecef(U.sunT.xyz);
@@ -761,12 +781,13 @@ fn globe(p:vec3f,P:vec3f,d:vec3f,dE:vec3f,dist:f32)->vec3f{
  let n1=nzf(x,1.5e5,px);let n2=nzf(x.zxy,4.7e4,px);let n3=nzf(x.yzx,1.3e4,px);let n4=nzf(x,3.1e3,px);
  let near=sat(-lod*.8);let uv=euv(q)+((vec2f(n1.z,n2.z)-.5)*.00022+(vec2f(n2.y,n3.z)-.5)*.00014)*near;
  let B=textureSampleLevel(eaB,smpE,uv,l0);let map=textureSampleLevel(eaA,smpE,uv,l0).xyz;
- let sh=mix(.42,.10,near);let wat=smoothstep(.5-sh,.5+sh,B.y+((n2.x-.5)*.35+(n3.x-.5)*.25)*near);
+ let sh=mix(.42,.10,near);let wat=smoothstep(.5-sh,.5+sh,B.y+((n2.x-.5)*.35+(n3.x-.5)*.25)*near)*smoothstep(60.,12.,gH);
  // relief: the real mountains, with finer ridges wherever it is already steep
  let E0=vec3f(-q.y,q.x,0.);let E=E0/max(length(E0),1e-4);let Nn=cross(q,E);let e=exp2(l0)/f32(textureDimensions(eaB).x);let cl=max(length(E0),.08);
  let hx=textureSampleLevel(eaB,smpE,uv+vec2f(e/cl,0.),l0).x-textureSampleLevel(eaB,smpE,uv-vec2f(e/cl,0.),l0).x;let hy=textureSampleLevel(eaB,smpE,uv-vec2f(0.,e*2.),l0).x-textureSampleLevel(eaB,smpE,uv+vec2f(0.,e*2.),l0).x;
  let g=vec2f(hx,hy)*B.x*6400.*2./(2.*(4.0075e7/f32(textureDimensions(eaB).x))*exp2(l0))*U.pe[2].w*1.6;let rough=smoothstep(.02,.35,length(g))*.8+B.x*.25;
  var N=normalize(q-(E*g.x+Nn*g.y)*(1.-wat)+((n2.xyz-.5)+(n3.xyz-.5)*1.1+(n4.xyz-.5)*.8)*rough*(1.-wat)*.9);
+ if(gN.w>0.){let a=length(p.xz)/RE;let u=p.xz/max(length(p.xz),1e-3);let k=dot(gN.xz,u);let c=1.-2.*sinS(.5*a)*sinS(.5*a);let s=sinS(a);N=normalize(mix(N,normalize(ecef(vec3f(gN.x+u.x*(s*gN.y+(c-1.)*k),gN.y*c-s*k,gN.z+u.y*(s*gN.y+(c-1.)*k)))),gN.w*(1.-wat)));}
  // the satellite picture was brightened for the eye: bring it back to what the ground really reflects
  let lu=dot(map,vec3f(.3,.55,.15));var alb=mix(vec3f(lu),map,.80);alb=alb*(.92/(1.+.85*lu))+vec3f(.006,.005,.003);
  alb*=mix(1.,(.84+.32*n1.x)*(.86+.28*n2.x)*(.80+.40*n3.x)*(.8+.4*n4.x),1.-wat);alb*=mix(gDet,1.,wat);
@@ -885,15 +906,19 @@ W_R.sky=W_R.fs+R_SKY+R_SHK+/*wgsl*/`
 W_R.ter=R_SKY+R_FIRE+R_SHK+R_SHAD+R_TER+R_GLOBE+R_VEIL+/*wgsl*/`
 @group(0) @binding(3) var nz:texture_3d<f32>;
 @group(0) @binding(4) var smpR:sampler;
-struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f};
+struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) n:vec3f,@location(2) l:vec2f,@location(3) e:vec3f}; // l: from the middle of the mesh, e: from the eye in straight space
 @vertex fn vs(@builtin(vertex_index) vi:u32)->V{
  let S=512u;let ri=vi/S;let a=f32(vi%S)/f32(S)*2.*PI;
  var r=0.;if(ri>0u){let k=f32(ri-1u);r=4.*pow(1.0365,min(k,292.))*pow(1.0519,max(k-292.,0.));} // fine rings out to 140 km, wider ones to 750. The globe itself takes over from there
  // someone standing far out gets the fine part of the mesh under their own feet
- let p=vec2f(cos(a),sin(a))*r+meshC();let h=terH(p);let e=max(r*.012,3.);
- var y=h;if(U.env.x==2.){y=max(h,0.);}else if(length(p)>U.be1.w*.8){let P=bend(vec3f(p.x,0.,p.y));y*=1.-smoothstep(.35,.65,textureSampleLevel(eaB,smpE,euv(ecef(normalize(vec3f(P.x,P.y+RE,P.z)))),0.).y);} // no hills in the sea
+ let l=vec2f(cos(a),sin(a))*r;let p=l+U.mc.xy;gSp=r*.02;let h=terH(p);let e=max(r*.012,3.);
+ let edge=smoothstep(7.4e5,5.2e5,r);let y=select(h,max(h,0.),U.env.x==2.)*edge;
  var O:V;O.n=normalize(vec3f(h-terH(p+vec2f(e,0)),e,h-terH(p+vec2f(0,e))));
- O.p=vec3f(p.x,y,p.y);O.q=bvp(vec3f(p.x,y,p.y));return O;}
+ let P=vec3f(p.x,y,p.y);O.p=P;O.l=l;O.e=rel(P);O.q=U.vp*vec4f(O.e,1.);return O;}
+// where the finest patterns lie. Far from ground zero a place in metres is too coarse a number for them, and they would tremble. So the middle of the mesh, which is a whole number,
+// is turned into its share of a repeat with whole numbers, and only the short way from there is worked out in fractions. a, b: 4096ths of a repeat per metre along x and z
+var<private> pL:vec2f;
+fn tc(a:vec2i,b:vec2i)->vec2f{let H=vec2i(U.mc.xy);return vec2f(vec2i(H.x*a.x+H.y*a.y,H.x*b.x+H.y*b.y)&vec2i(4095))/4096.+vec2f(dot(pL,vec2f(a)),dot(pL,vec2f(b)))/4096.;}
 fn nt(p:vec2f,z:f32)->vec4f{return textureSampleLevel(nz,smpR,vec3f(p,z),0.);}
 fn lod(s:f32,px:f32)->f32{return smoothstep(.5,.12,px/s);}
 // detail too fine to see is never sampled
@@ -901,11 +926,29 @@ fn ntl(a:vec2f,za:f32,b:vec2f,zb:f32,l:f32)->vec4f{if(l<=0.){return vec4f(.5);}r
 fn nt1(a:vec2f,z:f32,l:f32)->vec4f{if(l<=0.){return vec4f(.5);}return mix(vec4f(.5),nt(a,z),l);}
 fn relief(a:vec2f,e:vec2f,z:f32,l:f32)->f32{if(l<=0.){return 0.;}return (nt(a+e,z).z-nt(a,z).z)*l;}
 override CEL:bool=false; // with a hole for a cellar
+// the ground of the real land far from ground zero, seen from close by. mp: what the satellite picture has here. It sets the colour; what grows and lies there is told from it
+fn landA(mp:vec3f,a0:vec4f,a1:vec4f,a2:vec4f,a3:vec4f,a4:vec4f,a5:vec4f,cp:f32,slope:f32,px:f32,y:f32)->vec3f{let lu=dot(mp,vec3f(.3,.55,.15));let gr0=smoothstep(.0,.3,(mp.y-mp.x)/(lu+.02));let base=mix(vec3f(lu),mp,mix(.80,.55,gr0))*(.92/(1.+.85*lu))*mix(1.,.72,gr0)+vec3f(.006,.005,.003); // close to, grass and leaves are duller than the picture taken from space
+ let gr=smoothstep(-.02,.20,(mp.y-mp.x)/(lu+.02));let wood=gr*smoothstep(.13,.05,lu);let snow=smoothstep(.42,.62,min(mp.x,mp.z));let open=(1.-wood)*(1.-snow);
+ var c=base*(.80+.28*a1.x+.22*(a2.z-.5)+.12);
+ // open land: bare and grown-over patches, low scrub, dry washes
+ let pt=smoothstep(.40,.62,a2.x*.45+a1.z*.45+.12*(a3.x-.5)+.05);c=mix(c,base*mix(vec3f(.60,.62,.46),vec3f(.62,.80,.50),gr),pt*.62*open);
+ c=mix(c,base*vec3f(1.22,1.14,1.02),smoothstep(.07,0.,abs(a1.z-.5+.25*(a2.z-.5)))*.45*open);
+ c=mix(c,base*mix(vec3f(.36,.40,.24),vec3f(.40,.56,.28),gr),smoothstep(.57,.67,a3.x*.6+a2.y*.5)*lod(9.,px)*.75*open);
+ // woods: crowns with dark between them
+ c*=mix(1.,(.42+1.2*smoothstep(.30,.66,mix(.5,cp,lod(26.,px)))),wood*smoothstep(.15,1.,px));
+ c*=mix(1.,.66+.68*a3.z,lod(7.,px)*(1.-.6*snow))*(.80+.22*a4.z+.2*a5.z-.01);
+ // steep ground is bare rock
+ let rk=smoothstep(.05,.20,slope+.12*(a2.x-.5)+.05*(a1.x-.5))*(1.-.65*snow);c=mix(c,mix(vec3f(.21,.19,.17),base,.30)*(.55+.9*a2.y)*(.7+.6*a3.x),rk);
+ // and high up, where the air never warms much above freezing, lies snow that does not melt
+ let sn=smoothstep(268.5,263.5,airT(y)+7.*(a1.x-.5)+3.*(a2.x-.5))*smoothstep(.30,.14,slope);return mix(c,vec3f(.74,.78,.83)*(.9+.2*a3.z),sn);}
 @fragment fn fs(i:V)->@location(0) vec4f{
  if(CEL){if(roomAt(i.p.xz,vec2f(0.))){discard;}}
- let PE=bend(i.p);let v=PE-U.ce.xyz;let dist=length(v);let dE=v/dist;let d=e2g(dE);let p=i.p.xz;let ty=U.env.x;
+ pL=i.l;let v=i.e;let PE=v+U.ce.xyz;let dist=length(v);let dE=v/dist;let d=e2g(dE);let p=i.p.xz;let ty=U.env.x;
  let px=dist*U.cr.w*2./U.res.x/pow(max(abs(d.y),.02),.72);var n=normalize(i.n);
- let a0=ntl(p/9000.,.13,vec2f(p.x*.6+p.y*.8,-p.x*.8+p.y*.6)/23700.,.43,lod(2400.,px));let a1=ntl(p/1400.,.37,vec2f(p.x*.83-p.y*.56,p.x*.56+p.y*.83)/2310.,.61,lod(400.,px));let a2=ntl(p/170.,.71,vec2f(p.x*.28+p.y*.96,-p.x*.96+p.y*.28)/287.,.17,lod(40.,px));let a3=ntl(p/19.,.29,vec2f(p.x*.73+p.y*.68,-p.x*.68+p.y*.73)/47.,.53,lod(7.,px));
+ let a0=ntl(p/9000.,.13,vec2f(p.x*.6+p.y*.8,-p.x*.8+p.y*.6)/23700.,.43,lod(2400.,px));let a1=ntl(p/1400.,.37,vec2f(p.x*.83-p.y*.56,p.x*.56+p.y*.83)/2310.,.61,lod(400.,px));let a2=ntl(tc(vec2i(24,0),vec2i(0,24)),.71,tc(vec2i(4,14),vec2i(-14,4)),.17,lod(40.,px));let c3=tc(vec2i(216,0),vec2i(0,216));let a3=ntl(c3,.29,tc(vec2i(64,59),vec2i(-59,64)),.53,lod(7.,px));let c4=tc(vec2i(886,-664),vec2i(664,886));let c5=tc(vec2i(4935,0),vec2i(0,4935));
+ let r00=length(p);gSp=px*1.3;
+ // the finer ridges of far mountains are too small for the mesh: light them pixel by pixel. Phones (few steps through the cloud) go without
+ if(ty!=1.||r00>3e4){let fm=farM(p,r00);if(fm>.01&&U.m0.z>150.&&px<900.){let q=hmAt(p);let e=max(px*1.6,6.);let h0=farH(p,q);let hx=farH(p+vec2f(e,0.),q+vec4f(q.z*e,0.,0.,0.));let hz=farH(p+vec2f(0.,e),q+vec4f(q.w*e,0.,0.,0.));n=normalize(mix(n,normalize(vec3f(h0-hx,e,h0-hz)),fm));}}
  var bu=0.;var alb=vec3f(.3);var plan=0.;var rough=1.;var em=vec3f(0);let slope=1.-n.y;
  if(ty==0.){alb=mix(vec3f(.52,.40,.28),vec3f(.40,.29,.20),sat(a0.z*1.6-.3));alb*=.78+.3*a1.x+.22*(a2.z-.5)+.25*(a3.z-.5);
   let veg=smoothstep(.30,.62,a0.x*.5+a1.z*.5+.10*(a2.x-.5))*(.25+.75*smoothstep(500.,2600.,length(p)+700.*(a1.x-.5)));let wash=smoothstep(.06,.0,abs(a1.z-.5+.25*(a2.z-.5)));
@@ -971,7 +1014,7 @@ override CEL:bool=false; // with a hole for a cellar
   let st=smoothstep(.42,.58,a1.z*.6+a2.z*.4);alb=mix(alb,alb*select(vec3f(.80,.86,.88),vec3f(1.20,1.10,.90),st>.5),.5*fr);alb=mix(alb,vec3f(.15,.17,.07),smoothstep(.62,.75,a0.x));alb=mix(alb,vec3f(.2,.19,.17),smoothstep(.3,.55,slope));
   // from the edge of space a forest is nearly black-green
   alb=mix(alb,vec3f(.050,.064,.040)*(.75+.5*a0.x),.85*smoothstep(25.,220.,px));}
- let a4=nt1(vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/3.7,.83,lod(.9,px));let a5=nt1(p/.83,.47,lod(.16,px));
+ let a4=nt1(c4,.83,lod(.9,px));let a5=nt1(c5,.47,lod(.16,px));
  if(ty==1.&&plan<.5&&bu>.5){var bb=(fract(p/110.+.5)-.5)*110.;if(abs(riverD(p))<97.&&onBr(p)){bb.x=50.;}let ee=min(abs(bb.x),abs(bb.y));let walk=smoothstep(9.95,10.05,ee)*smoothstep(13.05,12.95,ee);let f1=lod(2.,px);
   let jo=step(.97,max(fract(p.x/1.5),fract(p.y/1.5)));alb=mix(alb,vec3f(.30,.295,.28)*(1.-.35*jo*lod(.2,px)),walk*f1);alb*=1.-.6*f1*smoothstep(.12,.0,abs(ee-10.));
   let crk=smoothstep(.022,.0,abs(a4.z-.5))*lod(.3,px)*smoothstep(.52,.66,a2.z+.25*(a3.z-.5));alb*=1.-.32*crk*step(ee,10.);
@@ -981,12 +1024,16 @@ override CEL:bool=false; // with a hole for a cellar
  else if(ty==4.){let tr=smoothstep(3.6,2.6,abs(p.x)+.9*(a4.z-.5)*2.);let litr=mix(vec3f(.105,.070,.036),vec3f(.055,.065,.022),smoothstep(.45,.62,a4.x+.3*(a2.z-.5)));let nr=lod(30.,px)*.9;
   alb=mix(alb,litr*(.55+.9*a5.x),nr);let rut=smoothstep(.45,.15,abs(abs(p.x)-.85));alb=mix(alb,vec3f(.20,.155,.105)*(1.-.35*rut)*(.75+.5*a5.z),tr*lod(25.,px));}
  else{alb*=.82+.22*a4.z+.2*a5.z-.02;}
- let nn=relief(p/.83,vec2f(.02),.47,lod(.16,px))+relief(vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/3.7,vec2f(.0151,.0114),.83,lod(.9,px));
- let nd=relief(p/19.,vec2f(.013),.29,lod(4.,px))+nn*1.4;let pr=vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8);let l5=lod(50.,px);let nd2=(relief(p/211.,vec2f(.013),.71,l5)*.6+relief(pr/83.,vec2f(.013),.22,l5)*.35+relief(pr/641.,vec2f(.013),.4,l5)*.7)*(.35+1.1*a0.z)*select(1.,2.4,ty==4.);
+ let nn=relief(c5,vec2f(.02),.47,lod(.16,px))+relief(c4,vec2f(.0151,.0114),.83,lod(.9,px));
+ let nd=relief(c3,vec2f(.013),.29,lod(4.,px))+nn*1.4;let pr=vec2f(p.x*.8-p.y*.6,p.x*.6+p.y*.8);let l5=lod(50.,px);let nd2=(relief(p/211.,vec2f(.013),.71,l5)*.6+relief(pr/83.,vec2f(.013),.22,l5)*.35+relief(pr/641.,vec2f(.013),.4,l5)*.7)*(.35+1.1*a0.z)*select(1.,2.4,ty==4.);
  if(ty!=2.){n=normalize(n+vec3f(nd+nd2,0.,nd-nd2)*.45);}
 
  if(U.vo.x>0.){let k=smoothstep(U.vo.y,U.vo.y*.45,length(p)+U.vo.y*.25*(a1.x-.5));alb=mix(alb,mix(vec3f(.085,.078,.072),vec3f(.12,.085,.065),a2.z)*(.6+.8*a3.x),k);}
  if(length(p)>U.be1.w*.8){gDet=mix(1.,clamp(dot(alb,vec3f(.3,.55,.15))/select(select(select(.31,.155,ty==1.),.80,ty==3.),mix(.07,.11,smoothstep(1.,14.,px)),ty==4.),.55,1.7),step(.1,abs(ty-2.))*smoothstep(2.6e5,9e4,length(p))*smoothstep(5e4,1.5e4,U.cam.y));}
+ // further out the made-up country around ground zero gives way to the real one
+ let wfar=smoothstep(1.,3.6,r00/U.be1.w+(a0.x-.5)*1.6+(a1.x-.5)*.7);var sea=false;
+ if(wfar>0.&&px<220.){let q=ecef(normalize(vec3f(PE.x,PE.y+RE,PE.z)));let uv=euv(q)+((a0.xz-.5)*.00030+(a1.xz-.5)*.00006);let mp=textureSampleLevel(eaA,smpE,uv,0.).xyz;let wm=textureSampleLevel(eaB,smpE,uv,0.).y+(a1.x-.5)*.25;
+  sea=wm>.5&&wfar>.5&&i.p.y<14.;if(!sea){let cp=nt(p/96.,.33).x*.5+nt(vec2f(p.x*.7+p.y*.7,p.y*.7-p.x*.7)/37.,.77).x*.5;alb=mix(alb,landA(mp,a0,a1,a2,a3,a4,a5,mix(cp,a1.y*.4+a2.y*.6,.35),slope,px,i.p.y),wfar);}}
  // blast marks
  var wet=0.;var ring=vec3f(0);var mdp=0.;
  for(var k=0;k<i32(U.sim.w);k++){let D=U.det[k];if(D.p.w<0.){continue;}let r=distance(p,D.p.xz);let s=shkAt(k,distance(i.p,D.p.xyz));mdp=max(mdp,s.y*step(s.x,D.p.w));
@@ -1000,6 +1047,8 @@ override CEL:bool=false; // with a hole for a cellar
   let gr=max(smoothstep(.66,.74,g1.x)*(.35+.65*pat),smoothstep(.74,.80,g2.x)*pat);alb=mix(alb,mix(vec3f(.185,.172,.155),vec3f(.125,.085,.070),step(.60,g2.y))*(.6+.8*g1.y),gr*g*.7);alb*=1.-.22*sat((.42-g1.x)*4.)*g*lod(.05,px);
   alb*=1.-.22*g*smoothstep(.50,.74,vn2(p/9.)*.6+a3.x*.4);n=normalize(n+vec3f(g1.x-.5,0.,g1.z-.5)*.8*g*lod(.05,px)+vec3f(g2.x-.5,0.,g2.z-.5)*.5*g*lod(.18,px));}
  var c=vec3f(0);let sh=shadow(i.p);let up=vec3f(0,1,0);
+ // a few hundred kilometres away the sun stands somewhere else
+ let fS=smoothstep(1e5,3.5e5,r00);var sD=U.sunD.xyz;var sC=U.sunC0.xyz;var aC=U.amb.xyz;if(fS>0.){sD=normalize(mix(sD,U.sl.xyz,fS));sC=mix(sC,sunTr(U.sl.y,0.)*U.sunT.w,fS);aC=mix(aC,skyE(U.sl.y),fS);}
  // the river lies 5.5 m below the streets, between stone banks. The mesh is level, so follow the look on down to the water and see what it meets on the way
  let riv=ty==1.&&dot(p,p)<2.4e8&&!landR(p);var wp=p;var ush=1.;var wall=false;
  if(riv&&px<3.){let hz=max(length(d.xz),1e-4);let dir=d.xz/hz;let sl=max(-d.y,.004)/hz;let L=min(5.5/sl,170.);var t0=0.;var t1=-1.;
@@ -1013,8 +1062,8 @@ override CEL:bool=false; // with a hole for a cellar
     alb=mix(alb,vec3f(.040,.050,.026),smoothstep(4.1,5.0,y+.5*vn2(vec2f(al*.8,3.))));if(!bank){alb*=mix(.45,1.,step(y,1.5))*mix(1.,.7,step(1.25,y));}}
    else{ush=.16;}}
  }
- if((ty==2.&&terH(p)<0.)||(riv&&!wall)){
-  let t=U.sim.y;let dp=select(-terH(p),40.,riv);var g=vec2f(0);var amp=select(.10,.035,riv);var s=select(90.,34.,riv);
+ if((ty==2.&&!sea&&terH(p)<0.)||sea||(riv&&!wall)){
+  let t=U.sim.y;let dp=select(-terH(p),40.,riv||sea);var g=vec2f(0);var amp=select(.10,.035,riv);var s=select(90.,34.,riv);
   let wd=normalize(U.env.zw+vec2f(.01));
   for(var k=0;k<5;k++){let f=lod(s*.25,px);let q=wp/s+wd*t*(.9/sqrt(s));let a=nt(q,.17*f32(k)).z;g+=vec2f(nt(q+vec2f(.01,0),.17*f32(k)).z-a,nt(q+vec2f(0,.01),.17*f32(k)).z-a)*amp*22.*f;s*=.37;amp*=.82;}
   n=normalize(vec3f(-g.x,1.,-g.y));let lost=sat(px/40.);let a=.0012+.012*lost+.002;
@@ -1029,21 +1078,21 @@ override CEL:bool=false; // with a hole for a cellar
   var slick=0.;for(var k=0;k<i32(U.sim.w);k++){let D=U.det[k];if(D.b.y>1.5&&D.b.y<2.5&&D.p.w>0.&&D.p.w<16.){let m=1750.*pow(D.a.x/23.,.3333);let rs=m*(1.-exp(-(D.a.z+60.)/m*1.12))*1.06;let q=length(p-D.p.xz);wet=0.;
    slick=max(slick,smoothstep(rs*1.004,rs*.988,q)*smoothstep(16.,3.5,D.p.w)*(1.+.35*(a2.x-.5)+.5*(a1.x-.5)-.15*smoothstep(.5,.95,q/rs)));}}
   let body=mix(sea,vec3f(.85),max(max(foam,sat(slick)),wet*.4*smoothstep(.2,.7,a1.x+a2.z*.3)));
-  let E=U.sunC0.xyz*sat(U.sunD.y)*sh+U.amb.xyz*PI+fireAt(i.p,up,0.);
+  let E=sC*sat(sD.y)*sh+aC*PI+fireAt(i.p,up,0.);
   c=body/PI*E*(1.-F)+refl*F*(1.-.8*sat(slick));
   if(riv){c*=mix(1.,ush,.75);}
-  let hv=normalize(U.sunD.xyz-d);let al=a*3.+.004;let nh=sat(dot(n,hv));c+=U.sunC0.xyz*sh*ush*F*min(al/(PI*pow(nh*nh*(al-1.)+1.,2.)),60.)*.25;
+  let hv=normalize(sD-d);let al=a*3.+.004;let nh=sat(dot(n,hv));c+=sC*sh*ush*F*min(al/(PI*pow(nh*nh*(al-1.)+1.,2.)),60.)*.25;
   for(var k=0;k<=i32(U.sim.w);k++){var lp=U.fire.xyz;var I=U.fire.w;var col=vec3f(1.,.45,.14);var sz=U.sim2.y;
    if(k<i32(U.sim.w)){lp=vec3f(U.det[k].p.x,max(U.det[k].p.y,U.det[k].d.x*.5),U.det[k].p.z);I=U.det[k].b.x;col=FC;sz=U.det[k].d.x;}
    if(I>0.){let lv=lp-i.p;let l2=dot(lv,lv);let h2=normalize(lv/sqrt(l2)-d);let al2=al*2.+min(sz*sz/l2*.12,.2);let nh2=sat(dot(n,h2));c+=col*I/l2*F*min(al2/(PI*pow(nh2*nh2*(al2-1.)+1.,2.)),50.)*.25;}}
  }else{
   if(ty==2.){alb=vec3f(.72,.64,.48)*(.8+.4*a2.z);alb=mix(alb,vec3f(.06,.12,.035),smoothstep(3.,6.,i.p.y)*smoothstep(.4,.5,a2.x));}
-  let sm=sunMap(i.p+i.n*.05);let E=U.sunC0.xyz*sat(dot(n,U.sunD.xyz))*sh*sm+U.amb.xyz*PI*(.5+.5*n.y)*(.6+.4*sh)*(.72+.28*sm)+fireAt(i.p,n,.05)*burstMap(i.p+i.n*.05);
+  let sm=sunMap(i.p+i.n*.05);let E=sC*sat(dot(n,sD))*sh*sm+aC*PI*(.5+.5*n.y)*(.6+.4*sh)*(.72+.28*sm)+fireAt(i.p,n,.05)*burstMap(i.p+i.n*.05);
   c=alb/PI*E+em;}
  if(U.m1.w>.5&&U.sim.w>.5){let L=array<vec2f,4>(vec2f(1.38,0.),vec2f(.345,.33),vec2f(.138,.66),vec2f(.069,1.));
   for(var k=0;k<4;k++){let w=fwidth(mdp);let e=abs(mdp-L[k].x)/max(w,1e-6);c=mix(c,mix(vec3f(1.,.12,.05),vec3f(1.,.85,.3),L[k].y)*8.,smoothstep(1.8,.8,e)*.9);}}
- // further out the made-up country around ground zero gives way to the real one
- let lr=max(select(select(4e3,1.05e4,ty==1.),1.6e4,ty==2.),U.vo.y*1.3*step(1.,U.vo.x));let wr=max(smoothstep(1.,3.6,length(p)/U.be1.w+(a0.x-.5)*1.6+(a1.x-.5)*.7),smoothstep(3e4,1e5,U.cam.y)*smoothstep(lr,lr*1.5,length(p)+(a1.x-.5)*lr*.3));var hy=i.p.y;if(wr>0.){let g=veilG(globe(i.p,PE,d,dE,dist),i.p,PE);c=mix(c,g.xyz*mix(1.,mix(.22,1.,shadC(i.p)),smoothstep(0.,.05,U.sunD.y)*step(U.sunC0.w,.5)),wr);hy+=(4e4*g.w+gTop)*wr;}
+ // from far off it is the satellite picture itself that is seen, up close the ground made from it above
+ let lr=max(select(select(4e3,1.05e4,ty==1.),1.6e4,ty==2.),U.vo.y*1.3*step(1.,U.vo.x));gH=i.p.y;gN=vec4f(n,smoothstep(2500.,700.,px)*smoothstep(2.6e4,6e4,r00));let wr=max(wfar*smoothstep(25.,110.,px),smoothstep(3e4,1e5,U.cam.y)*smoothstep(lr,lr*1.5,length(p)+(a1.x-.5)*lr*.3));var hy=i.p.y;if(wr>0.){let g=veilG(globe(i.p,PE,d,dE,dist),i.p,PE);c=mix(c,g.xyz*mix(1.,mix(.22,1.,shadC(i.p)),smoothstep(0.,.05,U.sunD.y)*step(U.sunC0.w,.5)),wr);hy+=(4e4*g.w+gTop)*wr;}
  return vec4f(min(aerial(c,d,dist,hy),vec3f(3e4)),1);}`;
 W_R.bld=R_SKY+R_FIRE+R_SHK+R_SHAD+/*wgsl*/`
 struct I{p:vec4f,s:vec4f};
@@ -1553,7 +1602,7 @@ fn corner(k:u32)->vec2f{return array<vec2f,6>(vec2f(0,0),vec2f(1,0),vec2f(0,1),v
 const R_TREE=/*wgsl*/`
 struct TR{p:vec2f,H:f32,r:f32,ok:bool};
 fn treeAt(c:vec2f)->TR{var T:TR;T.r=h12(c+.37);let j=vec2f(h12(c*1.31+7.),h12(c*1.73+3.));T.p=(c+.12+.76*j)*7.;
- let cl=vn2(T.p/95.+11.);T.ok=!roomAt(T.p,vec2f(2.5))&&abs(T.p.x)>6.5+2.*j.y&&T.r>.10+.75*smoothstep(.62,.78,cl)&&length(T.p)>25.;T.H=(11.+17.*h12(c*2.1+9.)*(.6+.4*j.x))*(1.-.3*smoothstep(.5,.62,cl));return T;}
+ let cl=vn2(T.p/95.+11.);T.ok=T.r<U.eo.w&&!roomAt(T.p,vec2f(2.5))&&abs(T.p.x)>6.5+2.*j.y&&T.r>.10+.75*smoothstep(.62,.78,cl)&&length(T.p)>25.;T.H=(11.+17.*h12(c*2.1+9.)*(.6+.4*j.x))*(1.-.3*smoothstep(.5,.62,cl));return T;}
 `;
 const W_N={};
 W_N.tree=R_SKY+R_FIRE+R_SHK+R_SHAD+R_TER+R_BLAST+R_TREE+/*wgsl*/`
@@ -1656,7 +1705,7 @@ W_N.grass=R_SKY+R_FIRE+R_SHK+R_SHAD+R_TER+R_BLAST+/*wgsl*/`
 struct V{@builtin(position) q:vec4f,@location(0) p:vec3f,@location(1) u:vec2f,@location(2) @interpolate(flat) m:vec4f};
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->V{
  var O:V;O.q=vec4f(0,0,-1,0);let G=128u;let c=floor(U.cam.xz/.8)+vec2f(f32(ii%G),f32(ii/G))-f32(G)*.5;let r=h12(c+.7);let j=vec2f(h12(c*1.7+1.),h12(c*2.3+5.));let p=(c+j)*.8;
- let dc=distance(p,U.cam.xz);let cover=vn2(p/6.)*.6+vn2(p/31.)*.5;if(dc>50.||r<.25||cover<.34||abs(p.x)<3.1+1.2*j.x||roomAt(p,vec2f(.4))){return O;}
+ let dc=distance(p,U.cam.xz);let cover=vn2(p/6.)*.6+vn2(p/31.)*.5;if(dc>50.||r<1.25-U.eo.w||cover<.34||abs(p.x)<3.1+1.2*j.x||roomAt(p,vec2f(.4))){return O;}
  let k=corner(vi%6u);let a=f32(vi/6u)*PI/3.+r*6.;let x=k.x*2.-1.;let h=(.16+.42*h12(c*3.1)*cover)*smoothstep(50.,38.,dc);let fern=step(.72,h12(c*5.3));
  let b=blast(vec3f(p.x,.2,p.y));let w=b.w.xz*.055+U.env.zw*.02*(1.+sin(U.cam.w*2.1+p.x*.6+p.y*.4));let fl=sat(b.dp*5.)*sat(b.t*4.);
  var P=vec3f(p.x+cos(a)*x*.33,k.y*h*(1.-.65*fl),p.y+sin(a)*x*.33);let bd=w/(1.+length(w))*k.y*h*1.1+b.o*fl*k.y*h*.8;P.x+=bd.x;P.z+=bd.y;P.y+=terH(p)-.02;
@@ -2286,12 +2335,12 @@ fn at(T:I,s:f32)->vec4f{let toGo=max(T.a.w-U.sim.y,0.)*T.d.w;let q=s*s*min(T.d.w
  var O:V;O.q=vec4f(0,0,-1,0);let T=inc[ii];let k=corner(vi%6u);let go=U.sim.y<T.a.w;
  if(vi>=960u){ // the head
   if(!go){return O;}let A=at(T,0.);let big=T.s.x>250.;if(A.y>1.1e5&&!big){return O;}let dist=distance(A.xyz,U.ce.xyz);let px=U.cr.w*2./U.res.x*dist;let hot=smoothstep(1.05e5,5e4,A.y-T.s.x*.5);let r=select(max(T.s.x*7.,px*26.)*(.5+hot),max(T.s.x*.5,px*2.)*1.5,big);let u=k*2.-1.;
-  O.q=U.vp*vec4f(A.xyz+(U.cr.xyz/length(U.cr.xyz)*u.x+U.cu.xyz/length(U.cu.xyz)*u.y)*r,1);O.u=u;O.c=vec4f(vec3f(1.,.86,.66)*hot,max(T.s.x*.9,px*1.6)/r);O.p=vec4f(A.xyz,dist);O.k=1.;if(big){O.k=2.;O.c=vec4f(dot(T.d.xyz,U.cr.xyz)/length(U.cr.xyz),dot(T.d.xyz,U.cu.xyz)/length(U.cu.xyz),-dot(T.d.xyz,U.cf.xyz),hot);}return O;}
+  O.q=U.vp*vec4f(A.xyz-U.ce.xyz+(U.cr.xyz/length(U.cr.xyz)*u.x+U.cu.xyz/length(U.cu.xyz)*u.y)*r,1);O.u=u;O.c=vec4f(vec3f(1.,.86,.66)*hot,max(T.s.x*.9,px*1.6)/r);O.p=vec4f(A.xyz,dist);O.k=1.;if(big){O.k=2.;O.c=vec4f(dot(T.d.xyz,U.cr.xyz)/length(U.cr.xyz),dot(T.d.xyz,U.cu.xyz)/length(U.cu.xyz),-dot(T.d.xyz,U.cf.xyz),hot);}return O;}
  let s=(f32(vi/6u)+k.x)/NS;let A=at(T,s);let B=at(T,s+.5/NS);let g=sqrt(T.s.x/19.);let age=A.w;
  let v=A.xyz-U.ce.xyz;let dist=length(v);let dr=v/dist;let ax=B.xyz-A.xyz;let Y=normalize(cross(dr,ax));
  let r=max(T.s.x*1.2+g*(30.*pow(age,.62)+10.)*min(T.s.z+.1,1.),U.cr.w*2./U.res.x*dist*1.2);
  let thick=smoothstep(8.5e4,4.5e4,A.y)*step(0.,A.y)*smoothstep(1.,.75,s);let P=A.xyz+Y*(k.y*2.-1.)*r;
- O.q=U.vp*vec4f(P,1);O.u=vec2f(s*s*38.,k.y*2.-1.);O.c=vec4f(thick*exp(-age/240.)*T.s.z,exp(-age*2.2/(g+.15)),age,T.s.y);O.p=vec4f(P,dist);O.k=0.;return O;}
+ O.q=U.vp*vec4f(P-U.ce.xyz,1);O.u=vec2f(s*s*38.,k.y*2.-1.);O.c=vec4f(thick*exp(-age/240.)*T.s.z,exp(-age*2.2/(g+.15)),age,T.s.y);O.p=vec4f(P,dist);O.k=0.;return O;}
 @fragment fn fs(i:V)->@location(0) vec4f{if(i.q.z<textureLoad(dep,vec2i(i.q.xy),0)){discard;}let w=veil(i.q,i.p.w);
  // a mountain of rock: lit by the sun, glowing where it meets the air
  if(i.k>1.5){let u=i.u*1.5;let n0=textureSampleLevel(nz,smpR,vec3f(u*.23,.3),0.);let l=length(u)/(.93+.16*n0.z);let z=sqrt(max(1.-l*l,0.));let X=U.cr.xyz/length(U.cr.xyz);let Y=U.cu.xyz/length(U.cu.xyz);
@@ -2309,12 +2358,11 @@ W_R.globe=R_SKY+R_SHK+R_GLOBE+R_VEIL+/*wgsl*/`
 @group(0) @binding(3) var nz:texture_3d<f32>;
 @group(0) @binding(4) var smpR:sampler;
 @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32((i&1)*4)-1.,f32((i&2)*2)-1.,0.,1.);}
-fn meshC()->vec2f{return select(vec2f(0.),floor(U.cam.xz/16.)*16.,U.obs3.w>.5&&dot(U.cam.xz,U.cam.xz)>1.6e8&&U.cam.y<6e3);}
 struct F{@location(0) c:vec4f,@builtin(frag_depth) z:f32};
 @fragment fn fs(@builtin(position) f:vec4f)->F{
  let n=vec2f(f.x/U.res.x*2.-1.,1.-f.y/U.res.y*2.);let rd=U.cf.xyz+U.cr.xyz*n.x+U.cu.xyz*n.y;let rl=length(rd);let d=rd/rl;
  let s=sph(0.,d);if(s.y<=0.||s.x<=0.||s.x>5e8||U.gy.y>0.){discard;}
- let dE=g2e(d);let P=U.ce.xyz+dE*s.x;let p=unb(P);if(distance(p.xz,meshC())<7.2e5){discard;}
+ let dE=g2e(d);let P=U.ce.xyz+dE*s.x;let p=unb(P);if(distance(p.xz,U.mc.xy)<7.2e5){discard;}
  var O:F;O.z=U.cf.w*rl/s.x;let g=veilG(globe(vec3f(p.x,0.,p.z),P,d,dE,s.x),p,P);O.c=vec4f(min(aerial(g.xyz,d,s.x,4e4*g.w+gTop),vec3f(3e4)),1.);return O;}`;
 /* the planet in pieces: a shell of rock cut into 2400 plates, which move as about ninety large fragments. Each keeps its own patch of the map on top and glows inside.
    It starts where the burst was and goes round to the far side */
@@ -2341,7 +2389,7 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
  let up=vec3f(0.,1.,0.);let far=acos(clamp(dot(c,up),-1.,1.))/PI;let s=U.gy.y;let sp=7e3*pow(clamp(s,1.,1e7),.5);let t0=far*1200./pow(max(s,1.),.35);let t=max(U.gy.x-t0,0.);
  let v=normalize(c*1.1-up*.35+(h33(c*9.)-.5)*.8)*sp*(.35+.75*h11(f32(g)*2.9))*(1.15-.6*far);let go=v*t*smoothstep(0.,240.,t);
  let ax=normalize(h33(c*5.)-.5);let an=t*sp/RE*(.25+.6*h11(f32(g)*9.1))*smoothstep(0.,300.,t);
- let X=rot(P0-c*RE*.9,ax,an)+c*RE*.9+go;var O:V;O.p=X-vec3f(0.,RE,0.);O.q=U.vp*vec4f(O.p,1.);O.o=P0;O.k=vec4f(ax,an);O.dp=dp*th;return O;}
+ let X=rot(P0-c*RE*.9,ax,an)+c*RE*.9+go;var O:V;O.p=X-vec3f(0.,RE,0.);O.q=U.vp*vec4f(O.p-U.ce.xyz,1.);O.o=P0;O.k=vec4f(ax,an);O.dp=dp*th;return O;}
 @fragment fn fs(i:V,@builtin(front_facing) ff:bool)->@location(0) vec4f{
  let v=i.p-U.ce.xyz;let dist=length(v);let dE=v/dist;let n0=normalize(i.o);let x=i.o;let N0=normalize(cross(dpdx(i.p),dpdy(i.p)));let N=select(N0,-N0,dot(N0,dE)>0.);
  let n=nzw(x/1.6e6).x*.5+nzw(x.zxy/5e5).x*.3+nzw(x.yzx/1.5e5).x*.2;let S=U.sunT.xyz;let px=dist*U.cr.w*2./U.res.x;var c=vec3f(0);var T=0.;
@@ -2732,8 +2780,24 @@ async function loadEarth(){
   const read=b=>{const c=document.createElement('canvas');c.width=2048;c.height=1024;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0,2048,1024);return x.getImageData(0,0,2048,1024).data};EARTH.g=read(gr);EARTH.w=read(wa);EARTH.h=read(he);EARTH.ok=true;[gr,he,wa,li,cl].forEach(b=>b.close())}
 // a map value between its pixels
 const mapAt=(m,la,lo)=>{const x=(lo+180)/360*2048-.5,y=clamp((90-la)/180*1024-.5,0,1022.99),i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,v=(a,b)=>m[(b*2048+((a%2048)+2048)%2048)*4];return mix(mix(v(i,j),v(i+1,j),f),mix(v(i,j+1),v(i+1,j+1),f),g)};
-// how high the hills on the horizon are: as high as the real ones within a hundred kilometres
-const HILL={};function hillA(){if(!EARTH.ok||S.env===2)return[2300,1300,0,2900,900][S.env];const k=S.lat+','+S.lon;if(HILL.k===k)return HILL.v;let a=1e9,b=0;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const h=(mapAt(EARTH.h,S.lat+i*.3,S.lon+j*.3/Math.max(Math.cos(S.lat*RAD),.2))/255)**2*6400;a=Math.min(a,h);b=Math.max(b,h)}HILL.k=k;return HILL.v=clamp((b-a)*1.25,60,4500)}
+/* the real relief around the viewer. A grid of 16 km squares, laid out in flat metres so that the program and the shaders read the very same numbers and nobody ends up under the ground.
+   a: how far the land rises above the lowest ground near it. b: how high the ridges on it are, from how much the map's heights differ from square to square (the map is too coarse to hold single peaks and valleys, which differ by about twice as much). Both shrink to nothing at the sea */
+const HM={x:0,z:0,c:16e3,n:128,k:'',wood:1,mc:[0,0],d:null};
+function hmFill(cx,cz){const c=HM.c,n=HM.n,m=n+6,x0=(Math.round(cx/c)-n/2)*c,z0=(Math.round(cz/c)-n/2)*c,h=new Float32Array(m*m),l=new Float32Array(m*m),A=axes(S.lat,S.lon);
+  for(let j=0;j<m;j++)for(let i=0;i<m;i++){const b=bendJ([x0+(i-3)*c,0,z0+(j-3)*c]),q=[b[0]/RE,b[1]/RE+1,b[2]/RE],e=[0,1,2].map(k=>A.e[k]*q[0]+A.u[k]*q[1]+A.s[k]*q[2]),la=Math.asin(clamp(e[2],-1,1))/RAD,lo=Math.atan2(e[1],e[0])/RAD;
+    h[j*m+i]=(mapAt(EARTH.h,la,lo)/255)**2*6400;l[j*m+i]=1-sstep(.3,.6,mapAt(EARTH.w,la,lo)/255)}
+  const d=HM.d=new Float32Array(n*n*2);for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=(j+3)*m+i+3;let lo=1e9,a=1e9,b=-1e9;for(let v=-3;v<=3;v++)for(let u=-3;u<=3;u++){const y=h[k+v*m+u];lo=Math.min(lo,y);if(Math.abs(u)<2&&Math.abs(v)<2){a=Math.min(a,y);b=Math.max(b,y)}}
+    d[(j*n+i)*2]=.6*(h[k]-lo)*l[k];d[(j*n+i)*2+1]=clamp((b-a)*2.2+h[k]*.09,25,4200)*l[k]}
+  HM.x=x0;HM.z=z0;if(dev){G.hmT??=dev.createTexture({size:[n,n],format:'rg32float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});G.hmV??=G.hmT.createView();dev.queue.writeTexture({texture:G.hmT},d,{bytesPerRow:n*8},[n,n])}}
+// keeps the grid under the ground mesh. The mesh stays round ground zero unless the viewer is down in the air a long way from it
+function hmSync(){const p=cam.p,r=Math.hypot(p[0],p[2]);HM.mc=!away()&&!S.bomb&&r>Math.max(12650,3*p[1])?[Math.floor(p[0]/16)*16,Math.floor(p[2]/16)*16]:[0,0];if(!EARTH.ok)return HM.mc;
+  const[x,z]=HM.mc,k=S.lat+','+S.lon,h=HM.c*HM.n/2;if(HM.k!==k||Math.hypot(x-HM.x-h,z-HM.z-h)>2.2e5){HM.k=k;hmFill(x,z)}
+  // are there woods here? On the scene's own ground that is settled, further out the map says so: dark, greener than red, dry land
+  let w=S.env===4?1:0;if(r>2.5e4&&(HM.wl!==k||Math.hypot(p[0]-HM.wp[0],p[2]-HM.wp[1])>2e3)){HM.wp=[p[0],p[2]];HM.wl=k;const[la,lo]=toLL(p[0],p[2]),R=mapAt(EARTH.g,la,lo),i=mapAt(EARTH.g.subarray(1),la,lo),dry=1-sstep(.2,.5,mapAt(EARTH.w,la,lo)/255);HM.wv=dry*sstep(100,55,R)*sstep(.98,1.12,i/Math.max(R,1))}
+  if(r>2.5e4)w=mix(w,HM.wv??w,sstep(2.5e4,4.5e4,r));HM.wood=w;return HM.mc}
+// quadratic B-spline through the grid: smooth, without creases along the squares
+function hmAt(x,z){const d=HM.d,n=HM.n;if(!d)return[0,0];const u=(x-HM.x)/HM.c,v=(z-HM.z)/HM.c,i=Math.floor(u+.5),j=Math.floor(v+.5),f=u-i,g=v-j,wx=[.5*(.5-f)**2,.75-f*f,.5*(.5+f)**2],wz=[.5*(.5-g)**2,.75-g*g,.5*(.5+g)**2];let a=0,b=0;
+  for(let q=0;q<3;q++)for(let p=0;p<3;p++){const k=(clamp(j+q-1,0,n-1)*n+clamp(i+p-1,0,n-1))*2,w=wx[p]*wz[q];a+=d[k]*w;b+=d[k+1]*w}return[a,b]}
 /* volcanoes: the mountain stands there before it goes off */
 const volc=()=>S.kind!=='vol'?[0,1]:S.voS==='sea'?[170,2600]:[1900,8800];
 // a burst in space: the shell of the magnetic field it lies on. Field lines stay on one shell, r = L cos^2(latitude)
@@ -2879,7 +2943,7 @@ const save=()=>{try{localStorage.setItem('burst',JSON.stringify({q:S.q,rs:S.rs})
 /* ---------- gpu ---------- */
 let dev,ctx,fmt,G={},N=160,cv=$('#c');
 const DF=32; // numbers per burst in the uniforms
-const ubuf=new Float32Array(4*(33+MAXD*DF/4+44));
+const ubuf=new Float32Array(4*(33+MAXD*DF/4+44));if(ubuf.length!==500)throw Error('uniforms '+ubuf.length);
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
 function mod(code,label){const m=dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});m.getCompilationInfo?.().then(i=>{for(const x of i.messages)if(x.type!=='info'&&G.cmsg.length<16)G.cmsg.push(`${label}: ${x.type} line ${x.lineNum}: ${x.message.slice(0,200)}`)}).catch(()=>{});return m;}
@@ -3244,7 +3308,8 @@ const veil=R=>{const a=5.5*Math.min(Math.max(1,(LT.L0||dom.L)/(7.5*R))**1.8,14);
 function writeU(dt,to=G.U){
   const u=ubuf,s=last.sun??(last.sun=sunState()),c=last.c;if(!c)return;
   const set=(i,a,w)=>{u[i*4]=a[0];u[i*4+1]=a[1];u[i*4+2]=a[2];u[i*4+3]=w};
-  u.set(c.vp,0);set(4,c.r,c.tx);set(5,c.u,c.ty);set(6,c.f,c.near);u.set(pvp,28);
+  // the shaders work out every place relative to the eye (rel in 1_common.js), so the picture's matrix only turns and does not shift
+  u.set(c.vp,0);u[12]=u[13]=u[15]=0;u[14]=c.near;set(4,c.r,c.tx);set(5,c.u,c.ty);set(6,c.f,c.near);u.set(pvp,28);
   set(11,c.p,clk);set(12,c.p,frame);u.set([R.w,R.h,R.vw,R.vh],52);
   set(14,s.d,s.E);set(15,s.c0,s.night?1:0);set(16,s.c1,skyNow()[4]);set(17,s.am,[.35,.18,.08,.8,.1][S.env]);
   const h=dom.L/N;set(18,[dom.x-dom.L/2,dom.y,dom.z-dom.L/2],h);set(19,[dom.ox-dom.oL/2,dom.oy,dom.oz-dom.oL/2],dom.oL/N);
@@ -3270,9 +3335,10 @@ function writeU(dt,to=G.U){
   {const k=bombKind(),B=bombBox(k),q=bombAt(k),D=S.dets[0],R_=D&&D.type<2?D.Rf*ballF(D):0,o=132+MAXD*DF+88,sp=D&&k===0?sstep(2e-5,8e-5,D.t)*sstep(6e-3,2.5e-3,D.t):0,g=sp?R_*2.2:0;
     u.set([k,k===20?['ice','stone','iron'].indexOf(S.asM):Math.abs(S.h),modelS(k),R_, g?Math.min(B.b[0],0):B.b[0],Math.max(B.b[1],g),Math.max(B.b[2],g),Math.max(B.b[3],g), ...q,D?1+(sp?.5+.5*sp:0):0],o)}
   {const o=132+MAXD*DF+100,A=axes(S.lat,S.lon),y=Math.max(c.p[1],1.5),q=c.q,B=boxE([dom.x-dom.L/2,dom.y,dom.z-dom.L/2],[dom.x+dom.L/2,dom.y+dom.L,dom.z+dom.L/2]),w=worldFx();
-    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],hillA(), ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],window.__RO??kickOf(),window.__SG??.029, LT.kh,LT.kz,LT.vt,cv.height, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur(), ...roomRm()],o);
+    u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],0, ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],window.__RO??kickOf(),window.__SG??.029, LT.kh,LT.kz,LT.vt,cv.height, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur(), ...roomRm()],o);
     // the rows above are the axes one by one, the shader wants them as columns
-    for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}}
+    for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}
+    const M=hmSync(),f=Math.fround;u.set([c.p[0]-f(c.p[0]),c.p[1]-f(c.p[1]),c.p[2]-f(c.p[2]),HM.wood, HM.x,HM.z,HM.c,HM.n, M[0],M[1],0,0],o+64)}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*DF+51]=Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
 // light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
 const SHL=[0,0,0];
@@ -3291,10 +3357,12 @@ function shadowCams(u,sd){
 // CPU copy of the terrain shader, so the camera stays above ground
 const fr=x=>x-Math.floor(x),hh=(x,y)=>{let a=fr(x*.1031),b=fr(y*.1031),c=a;const d=a*(b+33.33)+b*(c+33.33)+c*(a+33.33);a+=d;b+=d;c+=d;return fr((a+b)*c)};
 const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let f=x-i,g=y-j;f=f*f*(3-2*f);g=g*g*(3-2*g);return mix(mix(hh(i,j),hh(i+1,j),f),mix(hh(i,j+1),hh(i+1,j+1),f),g)};
-function groundY(x,z){const r=Math.hypot(x,z),[vh,vr]=volc(),vy=vh&&r<vr?vh*((1-r/vr)**1.7-.16*Math.exp(-r*r/(vr*vr*.0025))):0;if(S.env===2)return vy;const R0=(S.env===1?34000:26000)*farK(),A=hillA();
-  const m=sstep(R0,R0*2.2,r*(.8+.45*vn(x/21000+3,z/21000+3)));let h=0;
-  if(m>0){let p=x/17000+5,q=z/17000+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=1-Math.abs(vn(p,q)*2-1);s+=a*n*n*w;w=clamp(n*n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}h=(m*A*s*1.25+m*130)*sstep(7e5,2.5e5,r);if(EARTH.ok){const q=toLL(x,z);h*=1-sstep(.35,.65,mapAt(EARTH.w,q[0],q[1])/255)}}
-  else if(S.env!==1&&r>1500){let p=x/1800,q=z/1800,a=.5,s=0;for(let i=0;i<4;i++){s+=a*vn(p,q);a*=.5;[p,q]=[1.6*p-1.2*q+9.1,1.2*p+1.6*q+9.1]}h=sstep(1500,9000,r)*22*(s-.5)}
+function groundY(x,z){const r=Math.hypot(x,z),[vh,vr]=volc(),vy=vh&&r<vr?vh*((1-r/vr)**1.7-.16*Math.exp(-r*r/(vr*vr*.0025))):0;const R0=(S.env===1?34000:26000)*farK();
+  const m=r*1.25<=R0?0:sstep(R0,R0*2.2,r*(.8+.45*vn(x/21000+3,z/21000+3)));let h=0;
+  const fb=(p,q)=>{let a=.5,s=0;for(let i=0;i<4;i++){s+=a*vn(p,q);a*=.5;[p,q]=[1.6*p-1.2*q+9.1,1.2*p+1.6*q+9.1]}return s};
+  if(S.env!==1&&S.env!==2&&r>1500&&m<1)h=sstep(1500,9000,r)*22*(fb(x/1800,z/1800)-.5);
+  if(m>0){const[R,A]=hmAt(x,z);let p=x/11500+5,q=z/11500+5,a=.5,w=1,s=0;for(let i=0;i<6;i++){const n=(1-Math.abs(vn(p,q)*2-1))**2;s+=a*n*w;w=clamp(n*1.6,0,1);a*=.5;[p,q]=[1.6*p-1.2*q+17.3,1.2*p+1.6*q+17.3]}
+    const y=R+A*s*1.25+Math.min(110,.6*A)*fb(x/2600,z/2600);h=S.env===2?Math.max(0,m*y-1):mix(h,y,m)}
   return h+vy;}
 const dirOf=(y,p)=>[Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const eyeH=()=>[1.75,1.75,6,1.75,1.75][S.env];
@@ -3311,7 +3379,7 @@ function setCam(m){ // keep the current viewpoint where the new mode allows it, 
   else if(m==='orbit'){const d=[p[0]-cam.tx,p[1]-cam.ty*.35-8,p[2]-cam.tz];cam.gyaw=cam.yaw=Math.atan2(d[0],d[2]);cam.gpitch=cam.pitch=clamp(Math.asin(clamp(d[1]/(V.len(d)||1),-1,1)),-.02,1.5);cam.gzoom=cam.zoom=1;cam.gpan=[0,0,0];cam.pan=[0,0,0];S.follow=true}
 }
 function recenter(){if(S.cam==='orbit'){cam.gzoom=1;cam.gpan=[0,0,0];S.follow=true}else cam.aim=true;}
-function camera(dt){
+function camera(dt){hmSync();
   const D=S.dets[0],b=lastRed,ez=r=>1-Math.exp(-dt*r),k=ez(1.2),e=ez(14);
   if(S.follow||!D){
     let want=S.dist*1000;if(S.cam==='orbit'&&D&&b)want=Math.max(want,Math.max(b.y1,(b.x1-b.x0)*.95)*1.75);
@@ -3380,8 +3448,8 @@ function render(dtR){
   const e=dev.createCommandEncoder(),P=G.P,U=G.U;let c;{let same=!!G.skK;const k=G.skK??=new Float32Array(SKYK.length);SKYK.forEach((j,i)=>{if(k[i]!==ubuf[j]){k[i]=ubuf[j];same=false}});if(!same){c=e.beginComputePass();run(c,P.skylut,{0:U,1:G.skyT},24,24);c.end()}}
   SHL.forEach((on,i)=>{if(!on)return;const v=G.shV??=new Float32Array(ubuf.length);v.set(ubuf);v.set(ubuf.subarray(132+MAXD*DF+i*16,132+MAXD*DF+i*16+16),0);v[132+MAXD*DF+103]=0;dev.queue.writeBuffer(G.SU[i],0,v);
     const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.smL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}}),w=(p,m,...n)=>{q.setPipeline(p);q.setBindGroup(0,bg(p,m));q.setIndexBuffer(G.ibQ,'uint32');q.drawIndexed(...n)},B={0:G.SU[i],12:G.shk};
-    if(S.env===4)w(P.stree,B,18,190*190);else{{let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
-  if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
+    if(S.env===4)w(P.stree,{...B,21:G.hmV},18,190*190);else{{let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
+  if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk,21:G.hmV},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
   roomPre(e);
   let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
   const d=(p,m,...n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
@@ -3389,13 +3457,13 @@ function render(dtR){
   d(P.sky,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk},3);
   const wreck=broken(),SM={16:G.smT,17:G.smS};let f0=true;if(G.nIns&&!wreck)for(const t of seen(inView())){if(f0){f0=false;d(P.bld,{0:U,5:G.insB,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM},36,thin(t),0,0,t.i)}else r.drawIndexed(36,thin(t),0,0,t.i)}
   const nr=near(),lo=S.q==='Low',NB={0:U,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM};
-  if(nr&&S.env===4){d(P.tree0,NB,900,72*72);d(P.tree1,NB,18,190*190);if(!lo)d(P.grass,NB,18,128*128)}
+  if(nr&&(S.env===4||HM.wood>.05)){const TB={...NB,21:G.hmV};d(P.tree0,TB,900,72*72);d(P.tree1,TB,18,190*190);if(!lo)d(P.grass,TB,18,128*128)}
   if(nr&&S.env===1){const n=lo?5:9;const C={...NB,5:G.crB};d(P.lamp,C,216,128*n);if(CR.h)d(P.car,C,1014,CR.h);if(CR.n>CR.h)d(P.car,C,798,CR.n-CR.h,0,0,CR.h);if(CT.n)d(P.ctree,{...NB,5:G.ctB},2160,CT.n)}
   if(!S.dets.length||S.ep===0&&S.dets[0].t<(S.dets[0].chem?S.dets[0].ts*.5:8e-3)){const k=bombKind(),q=bombAt(k);if(S.num<2&&S.kind!=='vol'&&Math.hypot(last.c.p[0]-q[0],last.c.p[1]-q[1],last.c.p[2]-q[2])<Math.max(4000,bombBox(k).v*9))d(P.bomb,{0:U,10:G.skyT,11:G.sC},36)}
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);
   if(S.fleet&&S.env===2)d(P.ship,{0:U,10:G.skyT,11:G.sC,13:G.lt},360,26);
   if(S.env===1)for(const t of fallen(inView())){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2]),B={...NB,5:G.insB};if(D-t.r<620)d(P.rub0,B,600,t.n,0,0,t.i);if(D-t.r<260)d(P.rub1,B,720,t.n,0,0,t.i);if(D+t.r>620)d(P.rub2,B,54,t.n,0,0,t.i)}
-  const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){d(inRoom()&&RM.b.sunk?P.terC:P.ter,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}
+  const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){d(inRoom()&&RM.b.sunk?P.terC:P.ter,{21:G.hmV,0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}
   if(wreck)d(P.shard,{0:U,3:G.nz,4:G.sR,18:G.eaA,20:G.sE},54,2400);else d(P.globe,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,...EA},3);r.end();
   c=e.beginComputePass();run(c,P.march,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
   const h=hs,h2=1-hs;run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
@@ -3405,11 +3473,11 @@ function render(dtR){
   if(inSpace()){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.aur,{0:U,2:R.dep,3:G.nz,4:G.sR},3);r.end()}
   // tiles the heat or the shock is working on right now
   if((S.env===1||S.env===4)&&S.dets.length){const hot=t=>S.dets.some(D=>{const d=Math.hypot(t.x-D.x,t.z-D.z),a=Math.hypot(Math.max(d-t.r,0),D.h),b=Math.hypot(d+t.r,D.h);return D.t<tabAt(D.T,b,0)+8&&(D.t>tabAt(D.T,a,0)||D.type<2&&2.78e6*D.W*D.thK/(a*a)>4)});
-    const L=seen(inView()).filter(hot),fo=S.env===4,B={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,6:R.hi[h2],7:R.vd,10:G.skyT,11:G.sC,12:G.shk};
-    {r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});if(S.t>5&&S.dets.some(D=>D.type<2)){const{5:_,12:_2,...C}=B;d(P.plume,C,72,4096)}for(const t of L.reverse())d(fo?P.shed2:P.shed0,B,18,t.n,0,0,t.i);if(fo&&nr)d(P.shed1,B,18,190*190);r.end()}}
+    const L=seen(inView()).filter(hot),fo=S.env===4,B={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,6:R.hi[h2],7:R.vd,10:G.skyT,11:G.sC,12:G.shk,21:G.hmV};
+    {r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});if(S.t>5&&S.dets.some(D=>D.type<2)){const{5:_,12:_2,21:_3,...C}=B;d(P.plume,C,72,4096)}for(const t of L.reverse())d(fo?P.shed2:P.shed0,B,18,t.n,0,0,t.i);if(fo&&nr)d(P.shed1,B,18,190*190);r.end()}}
   if(nr){const np=G.np[S.q];
     r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});
-    {const FB={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,12:G.shk};if(S.env===4)d(P.flame0,FB,24,72*72);
+    {const FB={0:U,2:R.dep,3:G.nz,4:G.sR,5:G.insB,12:G.shk,21:G.hmV};if(S.env===4)d(P.flame0,FB,24,72*72);
      if(S.env===1&&S.dets.length)for(const t of seen(inView()).filter(t=>t.k<460).reverse())d(P.flame1,FB,30,t.n,0,0,t.i)}
     d(P.psprite,{0:U,1:G.prt,2:R.dep,11:G.sC,13:G.lt,16:G.smT,17:G.smS},6,np-5000);if(FO.rain>.01||FO.ash>.01)d(P.fall,{0:U,2:R.dep,10:G.skyT,11:G.sC},6,11000);r.end()}
   const sparks=S.dets.some(D=>D.sp>0&&D.t<(D.sm===1?24:14*Math.sqrt(D.Rf/9.8)));

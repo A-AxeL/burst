@@ -2,12 +2,11 @@ W_R.globe=R_SKY+R_SHK+R_GLOBE+R_VEIL+/*wgsl*/`
 @group(0) @binding(3) var nz:texture_3d<f32>;
 @group(0) @binding(4) var smpR:sampler;
 @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32((i&1)*4)-1.,f32((i&2)*2)-1.,0.,1.);}
-fn meshC()->vec2f{return select(vec2f(0.),floor(U.cam.xz/16.)*16.,U.obs3.w>.5&&dot(U.cam.xz,U.cam.xz)>1.6e8&&U.cam.y<6e3);}
 struct F{@location(0) c:vec4f,@builtin(frag_depth) z:f32};
 @fragment fn fs(@builtin(position) f:vec4f)->F{
  let n=vec2f(f.x/U.res.x*2.-1.,1.-f.y/U.res.y*2.);let rd=U.cf.xyz+U.cr.xyz*n.x+U.cu.xyz*n.y;let rl=length(rd);let d=rd/rl;
  let s=sph(0.,d);if(s.y<=0.||s.x<=0.||s.x>5e8||U.gy.y>0.){discard;}
- let dE=g2e(d);let P=U.ce.xyz+dE*s.x;let p=unb(P);if(distance(p.xz,meshC())<7.2e5){discard;}
+ let dE=g2e(d);let P=U.ce.xyz+dE*s.x;let p=unb(P);if(distance(p.xz,U.mc.xy)<7.2e5){discard;}
  var O:F;O.z=U.cf.w*rl/s.x;let g=veilG(globe(vec3f(p.x,0.,p.z),P,d,dE,s.x),p,P);O.c=vec4f(min(aerial(g.xyz,d,s.x,4e4*g.w+gTop),vec3f(3e4)),1.);return O;}`;
 /* the planet in pieces: a shell of rock cut into 2400 plates, which move as about ninety large fragments. Each keeps its own patch of the map on top and glows inside.
    It starts where the burst was and goes round to the far side */
@@ -34,7 +33,7 @@ fn rot(v:vec3f,k:vec3f,a:f32)->vec3f{let c=cos(a);let s=sin(a);return v*c+cross(
  let up=vec3f(0.,1.,0.);let far=acos(clamp(dot(c,up),-1.,1.))/PI;let s=U.gy.y;let sp=7e3*pow(clamp(s,1.,1e7),.5);let t0=far*1200./pow(max(s,1.),.35);let t=max(U.gy.x-t0,0.);
  let v=normalize(c*1.1-up*.35+(h33(c*9.)-.5)*.8)*sp*(.35+.75*h11(f32(g)*2.9))*(1.15-.6*far);let go=v*t*smoothstep(0.,240.,t);
  let ax=normalize(h33(c*5.)-.5);let an=t*sp/RE*(.25+.6*h11(f32(g)*9.1))*smoothstep(0.,300.,t);
- let X=rot(P0-c*RE*.9,ax,an)+c*RE*.9+go;var O:V;O.p=X-vec3f(0.,RE,0.);O.q=U.vp*vec4f(O.p,1.);O.o=P0;O.k=vec4f(ax,an);O.dp=dp*th;return O;}
+ let X=rot(P0-c*RE*.9,ax,an)+c*RE*.9+go;var O:V;O.p=X-vec3f(0.,RE,0.);O.q=U.vp*vec4f(O.p-U.ce.xyz,1.);O.o=P0;O.k=vec4f(ax,an);O.dp=dp*th;return O;}
 @fragment fn fs(i:V,@builtin(front_facing) ff:bool)->@location(0) vec4f{
  let v=i.p-U.ce.xyz;let dist=length(v);let dE=v/dist;let n0=normalize(i.o);let x=i.o;let N0=normalize(cross(dpdx(i.p),dpdy(i.p)));let N=select(N0,-N0,dot(N0,dE)>0.);
  let n=nzw(x/1.6e6).x*.5+nzw(x.zxy/5e5).x*.3+nzw(x.yzx/1.5e5).x*.2;let S=U.sunT.xyz;let px=dist*U.cr.w*2./U.res.x;var c=vec3f(0);var T=0.;
