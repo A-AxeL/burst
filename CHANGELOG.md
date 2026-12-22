@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0 - 2026-12-21
+- No more trembling ground far from ground zero. Every place is now worked out from the eye instead of from ground zero. 500 km out the old way was off by up to 4 cm and 2,000 km out by 17 cm, differently in every frame; the new way stays within 0.02 mm even 8,000 km out. The finest ground patterns are placed with whole numbers for the same reason.
+- The far country follows the real height map, on every scene and every spot you pick: the Alps, the Himalayas and the Nevada ranges stand where they stand, with bare rock on steep slopes and snow where it is cold enough. The program and the picture read the same numbers, so the camera no longer floats above or sinks into far hills.
+- Anywhere on Earth can be looked at from close by: real ground in the colours of the satellite picture, waves on the sea, woods where the map has woods. Before, it was a blurred patch of the picture.
+- Ridges too fine for the ground mesh are left out of it and lit pixel by pixel instead, so mountains no longer crawl as you fly.
+- Sound: the crackle is gone. In the blast it came from the way tearing was made, out of about 110 to 160 single clicks a second; it is now a fluttering noise (2 to 5 a second are left, about what plain noise has). The wind, fire and rumble loops also clicked each time they came round, and fires popped too often and too sharply. The blast no longer goes through a hard clipper.
+
 ## 0.25.0 - 2026-12-21
 - Debris lands on the real ground outside a house, instead of hanging 22 cm above it, and comes to rest on pieces that are already down.
 - Debris is kept out to 160 m instead of vanishing past 40 m. In the Annie scene half the house ends up more than 25 m away, and the furthest pieces at 80 to 90 m.
