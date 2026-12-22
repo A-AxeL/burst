@@ -143,7 +143,7 @@ fn pat(k:i32,c:vec3f,u:vec2f,l:vec3f,s:f32,f:f32)->Pa{var o=Pa(c,0.,0.);let fine
   let w=fb2(u*1.3);let w2=fb2(u*13.);o.a=c*(.60+.60*w)*(.75+.45*w2);o.h=w2*.01;}
  else if(k==18){ // bricks
   let v=u/vec2f(.225,.075);let row=floor(v.y);let x=v.x+.5*fract(row*.5)*2.;let q=vec2f(fract(x)*.225,fract(v.y)*.075);let e=min(min(q.x,.225-q.x),min(q.y,.075-q.y));let id=h12(vec2f(floor(x),row)+1.);let mo=smoothstep(.0065,.004,e);let w=fb3(l*14.);o.a=mix(c*(.60+.55*id)*(.75+.5*w),vec3f(.36,.34,.31)*(.8+.3*w),mo);o.h=-mo*.005+w*.001;}
- else if(k==19){ // clapboard: painted boards lapped one over the next, a line of shadow under each lap, the paint worn thin at the bottom edges
+ else if(k==21){ // clapboard: painted boards lapped one over the next, a line of shadow under each lap, the paint worn thin at the bottom edges
   let ex=.105;let v=u.y/ex;let row=floor(v);let t=fract(v);let id=h11(row*1.7+s*3.);let w=fb2(vec2f(u.x*.9+id*20.,u.y*4.));let g=vn2(vec2f(u.x*9.+id*30.,u.y*260.));let sh=smoothstep(.10,0.,t);let wear=smoothstep(.35,.95,fb2(vec2f(u.x*3.+id*9.,u.y*30.)))*smoothstep(.3,0.,t);
   o.a=c*(.90+.10*id)*(.92+.12*w)*(1.-.45*sh*mid)*(1.-.10*g*fine);o.a=mix(o.a,vec3f(.42,.33,.24)*(.8+.3*w),wear*.55);o.h=t*.012*mid-sh*.002*mid+g*.00005*fine;o.r=.12*w+.2*wear;}
  else if(k==20){ // asphalt shingles: courses of tabs, each a slightly different batch, the slots between tabs and the shadow of the course above
@@ -177,14 +177,16 @@ fn crk(p:vec2f,am:f32,f:f32)->f32{if(am<=0.){return 0.;}var m=0.;for(var i=0;i<2
  let metal=step(.5,M.d.x);let f0=mix(vec3f(M.d.x),A.a,metal);let df=A.a*(1.-metal);let V0=-d;
  // close corners are darker: how far the nearest thing is at three distances from the surface
  var ao=1.;if(inside(i.p)){let q=R.cl.z;let s1=sdv(i.p+n*.05*q).w/q;let s2=sdv(i.p+n*.13*q).w/q;let s3=sdv(i.p+n*.36*q).w/q;ao=sat(1.-(.05-clamp(s1,0.,.05))*4.-(.13-clamp(s2,0.,.13))*2.2-(.36-clamp(s3,0.,.36))*.8);ao=mix(.22,1.,ao);}
- let inr=all(i.p>R.lo.xyz-.4)&&all(i.p<R.hi.xyz+.4);
+ // a house you can walk round: its outside (siding, shingles, and anything past the walls or below the floor) takes its light from the sky, not from the probes inside
+ let ext=R.fl[0].y>.5&&(k==21||k==20||i.p.x<R.lo.x-.03||i.p.x>R.hi.x+.03||i.p.z<R.lo.z-.03||i.p.z>R.hi.z+.03||i.p.y<-.04);
+ let inr=all(i.p>R.lo.xyz-.4)&&all(i.p<R.hi.xyz+.4)&&!ext;
  var E=vec3f(0);var Sp=vec3f(0);let gp=clamp(i.p+n*.10,R.lo.xyz,R.hi.xyz);
  var gi=giS(gA,gp,n)+R.buC.xyz*giS(gB,gp,n);if(!inr){gi=U.amb.xyz*PI*(.55+.45*n.y)+R.buC.xyz*R.grd.xyz*max(R.bu.y,.03)*(.5-.5*n.y);}if(thinS){gi=gi*.65+(giS(gA,gp,-n)+R.buC.xyz*giS(gB,gp,-n))*.35;}
  E+=gi*ao;
  let ns=dot(n,R.sun.xyz);let nb=dot(n,R.bu.xyz);let tr=select(0.,.55,thinS);
  if(R.sunC.x+R.sunC.y>0.&&(ns>0.||thinS)){let s=soft(0,i.p,n,R.sun.xyz,.0047,a0);E+=R.sunC.xyz*s*(max(ns,0.)+tr*max(-ns,0.));Sp+=R.sunC.xyz*s*ggx(n,V0,R.sun.xyz,ro,f0,.004);}
  if(R.buC.x>0.&&(nb>-.1||thinS)){let s=soft(1,i.p,n,R.bu.xyz,R.bu.w,a0);let w=min(R.bu.w,.6);E+=R.buC.xyz*s*(max((nb+w*.5)/(1.+w*.5),0.)+tr*max(-nb,0.));Sp+=R.buC.xyz*s*ggx(n,V0,R.bu.xyz,ro,f0,R.bu.w);}
- for(var j=0;j<4;j++){let l=R.lp[j];if(l.w<=0.){continue;}let q=l.xyz-i.p;let d2=dot(q,q);let dl=sqrt(d2);let m=q/dl;let nl=dot(n,m);if(nl<=0.&&!thinS){continue;}let o=see(i.p+n*.05,m,dl-l.w*1.5-.05,l.w/dl);let c=R.lc[j].xyz*select(1.,2.*max(m.y,0.),R.lc[j].w>.5)/(d2+l.w*l.w)*o;E+=c*(max(nl,0.)+tr*.5*max(-nl,0.));Sp+=c*ggx(n,V0,m,ro,f0,l.w/dl*.5);}
+ for(var j=0;j<4;j++){let l=R.lp[j];if(l.w<=0.||ext){continue;}let q=l.xyz-i.p;let d2=dot(q,q);let dl=sqrt(d2);let m=q/dl;let nl=dot(n,m);if(nl<=0.&&!thinS){continue;}let o=see(i.p+n*.05,m,dl-l.w*1.5-.05,l.w/dl);let c=R.lc[j].xyz*select(1.,2.*max(m.y,0.),R.lc[j].w>.5)/(d2+l.w*l.w)*o;E+=c*(max(nl,0.)+tr*.5*max(-nl,0.));Sp+=c*ggx(n,V0,m,ro,f0,l.w/dl*.5);}
  // small fires on what the flash lit
  for(var j=2;j<4;j++){let l=R.fl[j];if(l.w<=0.){continue;}let q=l.xyz-i.p;let d2=dot(q,q);let m=q/sqrt(d2);E+=vec3f(1.,.42,.12)*l.w*(.8+.2*sin(R.fy.w*13.+f32(j)*3.)*sin(R.fy.w*7.3))*sat(dot(n,m)*.7+.3)/(d2+.06);}
  // smooth things mirror the room, and through its openings the sky

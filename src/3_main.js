@@ -440,8 +440,9 @@ function observe(p,dt){
   const ds=Math.max(S.t-OB.lastT,0);OB.nP=clamp(Math.ceil(ds/.05),1,6);OB.dtP=Math.min(ds/OB.nP,.05);OB.lastT=S.t;if(!S.dets.length){OB.nP=1;OB.dtP=Math.min(dt,.04)}
   OB.conc*=Math.exp(-dt*.32);OB.kd=Math.max(0,OB.kd-dt);
   for(const D of S.dets)if(!D.felt){const d=Math.hypot(p[0]-D.x,p[1]-D.h,p[2]-D.z);if(D.t>=tabAt(D.T,d,0)){D.felt=true;const dp=tabAt(D.T,d,1),o=[(p[0]-D.x)/d,(p[2]-D.z)/d];
-    const rm=inRoom()&&RM.in,IN=rm?ROOMK[RM.k]:[1,1,1];cam.shake=Math.min(1.6,cam.shake+(dp*6+.03)*IN[2]);if(!away()&&!CALM){OB.conc=Math.max(OB.conc,sstep(.06,.55,dp*IN[0]));if(dp*IN[1]>.10&&S.cam==='ground'){OB.kd=Math.min(2+dp*IN[1]*9,6.5);OB.kt=OB.kd}OB.kv=[o[0]*Math.min(dp*38,24),o[1]*Math.min(dp*38,24)]}
-    hit(dp,d,D.W,D);if(rm){RM.kx=toRm([OB.kv[0]*IN[1]*.35,0,OB.kv[1]*IN[1]*.35]);RM.kx=[RM.kx[0],RM.kx[2]];OB.kv=[0,0];roomHit(dp,o)}}}
+    const rm=inRoom()&&RM.in,IN=rm?ROOMK[RM.k]:[1,1,1];cam.shake=Math.min(1.6,cam.shake+(dp*6+.03)*IN[2]*(S.film?.5:1));if(!away()&&!CALM&&!S.film){OB.conc=Math.max(OB.conc,sstep(.06,.55,dp*IN[0]));if(dp*IN[1]>.10&&S.cam==='ground'){OB.kd=Math.min(2+dp*IN[1]*9,6.5);OB.kt=OB.kd}OB.kv=[o[0]*Math.min(dp*38,24),o[1]*Math.min(dp*38,24)]}
+    hit(dp,d,D.W,D);if(inRoom()){ // the house takes the shock whether you are in it or out on the ground beside it; outside, it is the open air that throws you
+      const k=rm?IN[1]*.35:.35;RM.kx=toRm([OB.kv[0]*k,0,OB.kv[1]*k]);RM.kx=[RM.kx[0],RM.kx[2]];OB.kv=[0,0];roomHit(dp,o)}}}
 }
 /* ---------- uniforms ---------- */
 // mountains stand further back for bursts big enough to reach them

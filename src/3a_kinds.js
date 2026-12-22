@@ -110,6 +110,7 @@ PRE.push(
  {n:'Stuck in traffic',W:100,h:900,env:1,tod:8.4,rh:.45,wind:3,cam:'ground',d:3.6,fu:.5,jk:'uranium',p:{shel:'car'},s:'In the driving seat, 3.6 km away.'},
  {n:'High-rise office',W:340,h:1500,env:1,tod:10.5,rh:.4,wind:4,cam:'ground',d:6,fu:.5,jk:'uranium',p:{shel:'office'},s:'Glass from floor to ceiling, many floors up. The worst place to stand and watch.'},
  {n:'Down in the basement',W:150,h:1000,env:1,tod:21.5,rh:.5,wind:3,cam:'ground',d:3.2,fu:.5,jk:'uranium',p:{shel:'base',siren:true},s:'One small window, a bare bulb and shelves of jars. The house above takes the blow.'},
+ {n:'Annie house',yr:1953,W:16,h:91,env:0,tod:6.4,rh:.3,wind:2,cam:'ground',d:1.07,p:{shel:'house',h2:1,hv:'out',film:1},s:'Nevada, 17 March 1953. 16 kt on a 91 m tower, and a two-storey wooden house 1,070 m away, filmed from outside. The heat pulse makes the paint smoke, then the shock takes the house apart. The real shot was at 5:20 in the dark; here the sun is just up. Walk round it, or go in.'},
  {n:'Observation bunker',W:23,h:150,env:0,tod:5.6,rh:.3,wind:4,cam:'ground',d:1.6,p:{shel:'bunk'},s:'Desert test site, 1950s. Behind 90 cm of concrete and two blocks of armoured glass, 1.6 km from 23 kt.'},
  {n:'Gas tanker on fire',kind:'gas',env:1,tod:19.2,rh:.45,wind:3,cam:'ground',d:.45,kg:5e4,p:{gaT:'propane'}},
  {n:'Fireworks factory',kind:'sto',env:4,tod:20.2,rh:.45,wind:3,cam:'orbit',d:.6,kg:2e5,p:{stT:'works'}},
