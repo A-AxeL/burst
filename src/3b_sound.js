@@ -49,7 +49,12 @@ function audioInit(){
   {const m=g(0);for(const[f,v]of[[100,.5],[200,.22],[300,.09],[50,.4]]){const o=ac.createOscillator(),q=g(v);o.frequency.value=f;chain(o,q,m);o.start()}m.connect(ins);A.hum=m;
    const lp2=(b,...n)=>{const s=ac.createBufferSource();s.buffer=b;s.loop=true;const o=n[n.length-1];chain(s,...n,ins);s.start(0,Math.random());return o};A.fan=lp2(brown,bq('bandpass',210,.7),g(0));A.air=lp2(white,bq('lowpass',900,.4),g(0));
    A.eng=lp2(buf(1.5,(d,n)=>{const z=n/40;let l=0;for(let k=0;k<40;k++){const a=.8+.25*((k*7)%4)/4;for(let i=0;i<z*1.6;i++){const j=(k*z+i|0)%n;d[j]+=a*Math.exp(-i/(z*.22))*Math.sin(i/n*1.5*6.283*(62+(k%4)*5))}}for(let i=0;i<n;i++){l+=(d[i]+(Math.random()-.5)*.10-l)*.10;d[i]=l}},1),bq('lowpass',420,.6),g(0));
-   A.rat=lp2(buf(3,(d,n)=>{let i=0;while(i<n){const f=1500+3500*Math.random(),a=Math.random()**2,q=Math.min(n-i,900);for(let k=0;k<q;k++)d[i+k]+=a*Math.sin(k*f*6.283/sr)*Math.exp(-k/130);i+=sr*(.018+.05*Math.random())|0}}),g(0))}
+   // a shaking building: panes knocking in their frames in clusters, in step with the ground going back and forth, each knock ringing the pane's own low notes;
+   // and, for wood, the frame grinding at its joints (stick and slip, a run of little catches that speeds up and slows)
+   const pk=b=>{let m=1e-9;for(let c=0;c<b.numberOfChannels;c++)for(const v of b.getChannelData(c))m=Math.max(m,Math.abs(v));for(let c=0;c<b.numberOfChannels;c++){const x=b.getChannelData(c);for(let i=0;i<x.length;i++)x[i]*=.8/m}return b};
+   const res=(d,i0,len,modes,a)=>{for(const[f,dec,w]of modes){const r=Math.exp(-1/(dec*sr)),c=2*r*Math.cos(6.283*f/sr);let y1=0,y2=0;for(let k=0;k<len&&i0+k<d.length;k++){const x=k<sr*.0025?(Math.random()*2-1)*a*w:0,y=x+c*y1-r*r*y2;y2=y1;y1=y;d[i0+k]+=y*.06}}};
+   A.rat=lp2(pk(buf(4,(d,n)=>{let i=sr*.05|0;while(i<n-sr*.12){const panes=1+(Math.random()*3|0);for(let j=0;j<panes;j++){const at=i+(Math.random()*sr*.03|0),f0=170+Math.random()*120;res(d,at,sr*.09|0,[[f0,.045,1],[f0*2.31,.03,.55],[f0*4.1,.018,.3],[2400+Math.random()*900,.006,.25]],.35+Math.random()*.65)}i+=sr*(.19+.12*Math.random())|0}})),bq('highpass',120,.6),g(0));
+   A.creak=lp2(pk(buf(6,(d,n)=>{let i=sr*.2|0;while(i<n-sr){const dur=sr*(.25+.6*Math.random())|0,f0=25+40*Math.random(),f1=f0*(1.5+1.5*Math.random()),fm=260+260*Math.random();let ph=0;for(let k=0;k<dur;k++){const u=k/dur,f=f0+(f1-f0)*Math.sin(u*3.1416);ph+=f/sr;if(ph>=1){ph-=1;res(d,i+k,sr*.02|0,[[fm,.006,1],[fm*1.9,.004,.5]],.5*Math.sin(u*3.1416))}}i+=dur+(sr*(.3+1.2*Math.random())|0)}})),bq('lowpass',1400,.5),g(0))}
   loadClips();
 }
 // cutoff and loudness of what comes through the closed walls, and the note the room itself booms at
@@ -59,7 +64,7 @@ function roomTone(t,set,dt){const on=inRoom()&&RM.b,k=RM.k,w=on&&WALLS[k],o=on?R
   set(A.rvg.gain,on?w[3]:0,.1);set(A.ins.gain,on?1:0,.1);set(A.feet.gain,1);set(A.feetIn.gain,on?.9:0,.1);
   const pw=on?RM.pw:0,v={car:[0,0,.004,.34],house:[.004,.006,.002,0],office:[.010,.05,.020,0],base:[.010,.05,.003,0],bunk:[.022,.16,.012,0]}[on?k:'']||[0,0,0,0];
   set(A.hum.gain,v[0]*pw,.1);set(A.fan.gain,v[1]*pw,.35);set(A.air.gain,v[2]*pw+(on?RM.fires.length*.02:0),.3);set(A.eng.gain,v[3]*(H&&RM.dp>.3?0:1),.1);
-  set(A.rat.gain,on&&!RM.down?Math.min(OB.seis*(k==='bunk'?.35:.9)+RM.jolt*.25,.5):0,.05);
+  {const sh=on&&!RM.down?Math.min(OB.seis*1.3+RM.jolt*.3,1):0,gl=RM.b?.panes?.filter(q=>!q.st).length||0;set(A.rat.gain,sh*.22*Math.min(gl/3,1)*(k==='bunk'?.3:1),.06);set(A.creak.gain,sh*(k==='house'||k==='base'?.35:k==='office'?.12:0),.1)}
   // a clock ticks on while nobody has knocked it off the wall
   if(on&&RM.b.clock&&RM.b.dyn.some(d=>d.clock&&!d.on)&&t>(A.tick||0)){A.tick=Math.max(t,A.tick||0)+1;const s=ac.createBufferSource(),g=A.g(.10);s.buffer=A.white;A.chain(s,A.bq('bandpass',(A.tk=!A.tk)?2600:2100,9),g,A.ins);g.gain.setValueAtTime(.16,t+.02);g.gain.exponentialRampToValueAtTime(.0005,t+.045);s.start(t+.02,Math.random()*2,.04)}
   // the television says it over and over
