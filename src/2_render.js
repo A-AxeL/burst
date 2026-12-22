@@ -891,7 +891,9 @@ fn foS(p:vec2f)->vec2f{let a=max(abs(p.x),abs(p.y));var l=0;var E=U.fo2.x;if(a>E
 fn foC(l:f32)->vec3f{var c=mix(vec3f(1.,.84,.30),vec3f(1.,.55,.05),sat(l+1.));c=mix(c,vec3f(.94,.22,.014),sat(l));c=mix(c,vec3f(.67,.03,.018),sat(l-1.));c=mix(c,vec3f(.26,.005,.10),sat(l-2.));return mix(c,vec3f(.042,.003,.093),sat(l-3.));}
 struct UP{v:vec4f,m:f32};
 // depth aware upsample of the clouds and dust for a surface at distance sd
-fn ups(uv:vec2f,sd:f32)->UP{let vp=uv*U.res.zw-.5;let bi=vec2i(floor(vp));let f=fract(vp);var a=vec4f(0);var w=0.;var md=0.;let S=vec2i(U.res.zw)-1;
+fn ups(uv:vec2f,sd:f32)->UP{
+ if((U.sim.w<.5&&U.cl2.x<.5)||U.gy.x>2.){return UP(vec4f(0.,0.,0.,1.),1e9);} // nothing in the air, so nothing to look up
+ let vp=uv*U.res.zw-.5;let bi=vec2i(floor(vp));let f=fract(vp);var a=vec4f(0);var w=0.;var md=0.;let S=vec2i(U.res.zw)-1;
  for(var k=0;k<16;k++){let o=vec2i(k&3,k>>2)-1;let j=clamp(bi+o,vec2i(0),S);let l=max(1.-abs(vec2f(o)-f)*.72,vec2f(0));let g=textureLoad(dp,j,0);
   let s=min(sd,6e4*DSC())/DSC();let rd2=select(abs(g.y-s)/(min(g.y,s)+.004),0.,g.x<.8*min(g.y,s));let ww=(l.x*l.x*l.y*l.y+.00002)/(1.+900.*rd2*rd2+30.*rd2);a+=textureLoad(vo,j,0)*ww;md+=g.x*ww;w+=ww;}
  // a gap between leaves can have nothing but leaves around it: look further out for haze that reaches as far as this does
