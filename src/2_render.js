@@ -790,7 +790,8 @@ fn itm(c:vec4f)->vec4f{return vec4f(c.xyz/max(1.-max(c.x,max(c.y,c.z)),1e-4)/cla
  m1/=ws;let sg=sqrt(max(m2/ws-m1*m1,vec4f(0)));
  let uv=(vec2f(i)+.5)/vec2f(S);let nd=vec2f(uv.x*2.-1.,1.-uv.y*2.);let d=g2e(normalize(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y));
  let p=U.ce.xyz+d*dz.x*DSC();let q=U.pvp*vec4f(p,1);let pu=vec2f(q.x/q.w*.5+.5,.5-.5*q.y/q.w)+dz.zw;
- var r=c;if(q.w>0.&&all(pu>vec2f(0))&&all(pu<vec2f(1))){var h=tm(textureSampleLevel(his,sm,pu,0.));h=clamp(h,m1-sg*1.5-.003,m1+sg*1.5+.003);r=mix(h,c,.12);}
+ // where the last frame did not reach (the edge of a shaking or turning view) take the nearest of it, held to what is around here now, rather than one noisy sample that shows as a band
+ var r=c;if(q.w>0.){let ins=all(pu>vec2f(0))&&all(pu<vec2f(1));let pc=clamp(pu,vec2f(.5)/vec2f(S),vec2f(1)-vec2f(.5)/vec2f(S));var h=tm(textureSampleLevel(his,sm,pc,0.));h=clamp(h,m1-sg*1.5-.003,m1+sg*1.5+.003);r=mix(h,c,select(.3,.12,ins));}
  textureStore(o,id.xy,max(itm(r),vec4f(0)));}`;
 W_R.comp=W_R.fs+R_FIRE+/*wgsl*/`
 @group(0) @binding(1) var sc:texture_2d<f32>;
