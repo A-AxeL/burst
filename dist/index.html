@@ -2978,13 +2978,29 @@ const DF=32; // numbers per burst in the uniforms
 const ubuf=new Float32Array(4*(33+MAXD*DF/4+44));if(ubuf.length!==500)throw Error('uniforms '+ubuf.length);
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
-function mod(code,label){const m=dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});m.getCompilationInfo?.().then(i=>{for(const x of i.messages)if(x.type!=='info'&&G.cmsg.length<16)G.cmsg.push(`${label}: ${x.type} line ${x.lineNum}: ${x.message.slice(0,200)}`)}).catch(()=>{});return m;}
+/* Two things a card may lack. AA: how many samples a pixel has. 4 is the normal thing. 1 is for cards that cannot do it with these colours, or get it wrong (Snapdragon laptops): the view is then shifted by a part of a pixel every frame and the averaging over time (W_R.still) smooths the edges.
+   CM: compatibility mode, for older cards that have no full WebGPU. The shaders are written for the full thing; port() rewrites them where the older rules differ */
+let AA=4,CM=false;
+// the last argument of every textureLoad(name, ..) becomes 0, and tail is put after it
+function loads(c,name,tail){let o='',i=0;for(;;){const k=c.indexOf('textureLoad('+name+',',i);if(k<0)return o+c.slice(i);let d=0,j=k+11,q=0;for(;;j++){const x=c[j];if(x==='('||x==='[')d++;else if(x===')'||x===']'){if(!--d)break}else if(x===','&&d===1)q=j}o+=c.slice(i,q)+',0)'+tail;i=j+1}}
+function port(c){
+  if(AA===1){c=loads(loads(c.replace(/texture_depth_multisampled_2d|texture_multisampled_2d<f32>/g,'texture_2d<f32>'),'dep','.x'),'ms','');
+    // leaves: how much of a pixel they cover becomes how often they are drawn
+    c=c.replace(/if\(al<([.\d]+)\)\{discard;\}/g,'if(al<$1||al<.04+.92*fract(52.9829189*fract(dot(i.q.xy+fract(U.pcam.w*.125)*44.7,vec2f(.06711056,.00583715))))){discard;}')}
+  if(CM){c=c.replace(/@interpolate\(flat\)/g,'@interpolate(flat,either)').replace(/@workgroup_size\(8,8,4\)/g,'@workgroup_size(8,8,2)');
+    // a depth picture may be compared with or read, but not both under one name
+    if(c.includes('textureLoad(sT,'))c=c.replace(/textureLoad\(sT,([^;]*?),k,0\)/g,'textureLoad(sTf,$1,k,0).x').replace(/(@group\(0\) @binding\(7\) var sT:texture_depth_2d_array;)/,'$1@group(0) @binding(17) var sTf:texture_2d_array<f32>;')}
+  return c}
+// where in the pixel this frame looks, in pixels from its middle
+const shift=()=>{if(AA>1)return[0,0];const h=(i,b)=>{let f=1,r=0;for(;i>0;i=Math.floor(i/b)){f/=b;r+=f*(i%b)}return r},n=frame%8+1;return[h(n,2)-.5,h(n,3)-.5]};
+const shiftVp=u=>{const[x,y]=shift();if(x||y)for(let k=0;k<4;k++){u[k*4]+=2*x/R.w*u[k*4+3];u[k*4+1]+=2*y/R.h*u[k*4+3]}};
+function mod(code,label){code=port(code);const m=dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});m.getCompilationInfo?.().then(i=>{for(const x of i.messages)if(x.type!=='info'&&G.cmsg.length<16)G.cmsg.push(`${label}: ${x.type} line ${x.lineNum}: ${x.message.slice(0,200)}`)}).catch(()=>{});return m;}
 // at most four shaders are compiled at a time. All at once is no faster, and takes so much memory that small PCs run out of it
 const gate=(q=>{let n=0;const go=()=>{while(n<4&&q.length){n++;const[f,a,b]=q.shift();f().then(a,b).finally(()=>{n--;go()})}};return f=>new Promise((a,b)=>{q.push([f,a,b]);go()})})([]);
-function cp(code,label,constants){return gate(()=>dev.createComputePipelineAsync({layout:'auto',label,compute:{module:mod(code,label),entryPoint:'main',constants}}));}
+function cp(code,label,constants){return gate(()=>dev.createComputePipelineAsync({layout:'auto',label,compute:{module:mod(code,label),entryPoint:'main',constants}}).then(p=>{if(CM&&code.includes('@workgroup_size(8,8,4)'))p.zk=2;return p}));}
 function bg(pipe,map){const k=key(pipe)+'|'+Object.entries(map).map(([a,b])=>a+':'+key(b)).join(',');let g=cacheBG.get(k);if(!g){
   g=dev.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:Object.entries(map).map(([b,r])=>({binding:+b,resource:r instanceof GPUBuffer?{buffer:r}:r}))});cacheBG.set(k,g);}return g;}
-const run=(pass,pipe,map,x,y=1,z=1)=>{if(!pipe)return;pass.setPipeline(pipe);pass.setBindGroup(0,bg(pipe,map));pass.dispatchWorkgroups(x,y,z)};
+const run=(pass,pipe,map,x,y=1,z=1)=>{if(!pipe)return;pass.setPipeline(pipe);pass.setBindGroup(0,bg(pipe,map));pass.dispatchWorkgroups(x,y,z*(pipe.zk||1))};
 const tex3=(n,format,u=0)=>dev.createTexture({size:[n,n,n],dimension:'3d',format,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.COPY_DST|u});
 /* How fast is the card? A small, known piece of work of the kind the clouds are made of (looking things up in a block of numbers), timed, against the desktop card Burst is tuned on (1).
    Without this a slow card would get everything at full quality for its first picture, and anything that keeps a card busy for two seconds makes Windows restart the driver, which can take the browser down with it */
@@ -3023,10 +3039,16 @@ async function settle(){let had=null,q='';try{had=JSON.parse(localStorage.getIte
    So keep asking, with every kind of request there is, and tell the viewer what is going on meanwhile */
 async function getCard(){
   if(!navigator.gpu)throw Error('nogpu');let why='';const t0=performance.now();
+  const dv=async(a,o)=>{const L=a.limits,tq=a.features.has('timestamp-query')?['timestamp-query']:[],lim={maxStorageBufferBindingSize:Math.min(L.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(L.maxBufferSize,268435456)};
+    if(CM)for(const[k,v]of[['maxStorageBuffersInVertexStage',4],['maxStorageBuffersInFragmentStage',5],['maxTextureDimension2D',8192]])if(L[k])lim[k]=Math.min(L[k],v);
+    try{dev=await a.requestDevice({requiredFeatures:tq,requiredLimits:lim})}catch(e){why=e.message;const b=await navigator.gpu.requestAdapter(o);dev=await b.requestDevice()}CLK.init();waiting(0);return a};
+  // #compat and #aa1 at the end of the address: try the ways of drawing meant for other cards on this one
+  const tc=/compat/.test(location.hash);if(/aa1/.test(location.hash))AA=1;
   for(let n=0;;n++){
-    for(const o of[{powerPreference:'high-performance'},{},{powerPreference:'low-power'}])try{const a=await navigator.gpu.requestAdapter(o);if(!a)continue;
-      const L=a.limits;const tq=a.features.has('timestamp-query')?['timestamp-query']:[];try{dev=await a.requestDevice({requiredFeatures:tq,requiredLimits:{maxStorageBufferBindingSize:Math.min(L.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(L.maxBufferSize,268435456)}})}catch(e){why=e.message;const b=await navigator.gpu.requestAdapter(o);dev=await b.requestDevice()}
-      CLK.init();waiting(0);return a}catch(e){why=e.message||String(e)}
+    if(!tc)for(const o of[{powerPreference:'high-performance'},{},{powerPreference:'low-power'}])try{const a=await navigator.gpu.requestAdapter(o);if(!a)continue;
+      if(/qualcomm/i.test(a.info?.vendor||'')&&/Windows/.test(navigator.userAgent))AA=1;return await dv(a,o)}catch(e){why=e.message||String(e)}
+    // no full WebGPU here. Older cards may still have the smaller set of it
+    if(n>0||tc)try{const o={featureLevel:'compatibility'},a=await navigator.gpu.requestAdapter(o);if(a&&(tc||!a.features.has('core-features-and-limits'))){if((a.limits.maxStorageBuffersInVertexStage??8)<3)why='this card cannot read lists while it places corners';else{CM=true;AA=1;return await dv(a,o)}}}catch(e){CM=false;why=e.message||String(e)}
     const s=(performance.now()-t0)/1000;if(s>600)throw Error('nocard '+why);if(s>1.5)waiting(s,why);await new Promise(r=>setTimeout(r,n<4?400:2500))}}
 async function initGPU(){
   const ad=await getCard();if(!window.__manual)await settle();dev.lost.then(i=>{if(i.reason!=='destroyed'){G.dead=true;lost()}});
@@ -3056,7 +3078,7 @@ async function initGPU(){
   for(const k of ['skylut','march','taa','expo','blank'])add(k,()=>cp(W_R[k],k));
   for(const k of ['part'])add(k,()=>cp(W_N[k],k));
   const rp=(n,code,format,depth,o={})=>{add(n,()=>{const m=mod(code,n);return dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:o.k},fragment:{module:m,entryPoint:'fs',constants:o.kf,targets:[{format,...(o.blend?{blend:o.blend}:{})}]},primitive:{topology:'triangle-list',cullMode:o.cull||'none'},
-    ...(depth?{depthStencil:{format:'depth32float',depthWriteEnabled:depth===2,depthCompare:depth===2?'greater':'greater-equal'},multisample:{count:4,alphaToCoverageEnabled:!!o.a2c}}:{})})})};
+    ...(depth?{depthStencil:{format:'depth32float',depthWriteEnabled:depth===2,depthCompare:depth===2?'greater':'greater-equal'},multisample:{count:AA,alphaToCoverageEnabled:AA>1&&!!o.a2c}}:{})})})};
   const H='rgba16float';rp('sky',W_R.sky,H,1);rp('ter',W_R.ter,H,2);rp('terC',W_R.ter,H,2,{kf:{CEL:1}});rp('bld',W_R.bld,H,2);rp('globe',W_R.globe,H,2);rp('shard',W_R.shard,H,2);rp('ship',W_N.ship,H,2);
   rp('tree0',W_N.tree,H,2,{a2c:1,k:{LOD:0}});rp('tree1',W_N.tree,H,2,{a2c:1,k:{LOD:1}});rp('grass',W_N.grass,H,2,{a2c:1});rp('car',W_N.prop,H,2,{k:{KD:0}});rp('lamp',W_N.prop,H,2,{k:{KD:1}});rp('ctree',W_N.ctree,H,2);for(const i of[0,1,2])rp('rub'+i,W_N.rub,H,2,{k:{MODE:i}});
   // the same geometry seen from the light
@@ -3097,7 +3119,7 @@ function resize(){
   // the last picture of the clouds is kept for one more frame, whatever its size, so a change of size does not show
   const was=R.hiT?.[hs],wasV=R.hi?.[hs];rt.forEach(t=>t!==was&&t.destroy());R.old?.destroy();rt=[];cacheBG.clear();R={w,h,vw,vh,old:was,oldV:wasV};
   const T=(w,h,format,u,sampleCount=1)=>{const t=dev.createTexture({size:[w,h],format,usage:u,sampleCount});rt.push(t);return t.createView()},H='rgba16float',RA=GPUTextureUsage.RENDER_ATTACHMENT,TB=GPUTextureUsage.TEXTURE_BINDING,SB=GPUTextureUsage.STORAGE_BINDING;
-  R.ms=T(w,h,H,RA|TB,4);R.dep=T(w,h,'depth32float',RA|TB,4);R.sc=T(w,h,H,RA|TB);R.hdr=T(w,h,H,RA|TB);R.air=T(Math.ceil(w/2),Math.ceil(h/2),H,RA|TB);R.ta=[T(w,h,H,RA|TB),T(w,h,H,RA|TB)];R.tk=0;
+  R.ms=AA>1?T(w,h,H,RA|TB,AA):null;R.dep=T(w,h,'depth32float',RA|TB,AA);R.sc=T(w,h,H,RA|TB);R.hdr=T(w,h,H,RA|TB);R.air=T(Math.ceil(w/2),Math.ceil(h/2),H,RA|TB);R.ta=[T(w,h,H,RA|TB),T(w,h,H,RA|TB)];R.tk=0;
   R.vo=T(vw,vh,H,TB|SB|GPUTextureUsage.COPY_SRC);R.voT=rt[rt.length-1];R.vd=T(vw,vh,H,TB|SB);R.hi=[T(vw,vh,H,TB|SB),T(vw,vh,H,TB|SB)];R.hiT=rt.slice(-2);
   R.bl=[];for(let i=0,a=w,b=h;i<6;i++){a=Math.max(1,a>>1);b=Math.max(1,b>>1);R.bl.push(T(a,b,H,RA|TB))}
   if(!was)frame=0}
@@ -3408,7 +3430,7 @@ function writeU(dt,to=G.U){
   const u=ubuf,s=last.sun??(last.sun=sunState()),c=last.c;if(!c)return;
   const set=(i,a,w)=>{u[i*4]=a[0];u[i*4+1]=a[1];u[i*4+2]=a[2];u[i*4+3]=w};
   // the shaders work out every place relative to the eye (rel in 1_common.js), so the picture's matrix only turns and does not shift
-  u.set(c.vp,0);u[12]=u[13]=u[15]=0;u[14]=c.near;set(4,c.r,c.tx);set(5,c.u,c.ty);set(6,c.f,c.near);u.set(pvp,28);
+  u.set(c.vp,0);u[12]=u[13]=u[15]=0;u[14]=c.near;set(4,c.r,c.tx);set(5,c.u,c.ty);set(6,c.f,c.near);u.set(pvp,28);if(to===G.U)shiftVp(u);
   set(11,c.p,clk);set(12,c.p,frame);u.set([R.w,R.h,R.vw,R.vh],52);
   set(14,s.d,s.E);set(15,s.c0,s.night?1:0);set(16,s.c1,skyNow()[4]);set(17,s.am,[.35,.18,.08,.8,.1][S.env]);
   const h=dom.L/N;set(18,[dom.x-dom.L/2,dom.y,dom.z-dom.L/2],h);set(19,[dom.ox-dom.oL/2,dom.oy,dom.oz-dom.oL/2],dom.oL/N);
@@ -3551,7 +3573,7 @@ function render(dtR){
     if(S.env===4){const p=P.stree;if(p){q.setPipeline(p);q.setBindGroup(0,bg(p,{...B,21:G.hmV}));q.setIndexBuffer(G.ibQ,'uint32');for(const[a,n]of gridRuns(190,7,656,S.dets.length?95:35,...span(),lightPl(i)))q.drawIndexed(18,n,0,0,a)}}else{if(P.sbld){let f=true;for(const t of seen(inLight(i))){if(f){f=false;w(P.sbld,{...B,5:G.insB},36,thin(t),0,0,t.i)}else q.drawIndexed(36,thin(t),0,0,t.i)}}if(near()&&CT.n)w(P.sctree,{...B,5:G.ctB},2160,CT.n);if(i!==1){const C={...B,5:G.crB};w(P.slamp,C,216,384);if(CR.s)w(P.scar,C,798,CR.s,0,0,CR.n);for(const t of fallen(inLight(i))){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2])-t.r;if(D<620)w(P.srub0,{...B,5:G.insB},600,t.n,0,0,t.i);if(D<260)w(P.srub1,{...B,5:G.insB},720,t.n,0,0,t.i)}}}q.end()});
   if(near()){c=e.beginComputePass();for(let i=0;i<(OB.rs?1:OB.nP||1);i++)run(c,P.part,{0:U,1:G.prt,12:G.shk,21:G.hmV},Math.ceil(G.np[S.q]/64));c.end();OB.rs=0}
   roomPre(e);
-  let r=e.beginRenderPass({colorAttachments:[{view:R.ms,resolveTarget:R.sc,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
+  let r=e.beginRenderPass({colorAttachments:[{...(R.ms?{view:R.ms,resolveTarget:R.sc}:{view:R.sc}),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}],depthStencilAttachment:{view:R.dep,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'store'}});
   const d=(p,m,...n)=>{if(!p)return;r.setPipeline(p);r.setBindGroup(0,bg(p,m));if(n[0]%6)r.draw(...n);else if(n[0]){r.setIndexBuffer(G.ibQ,'uint32');r.drawIndexed(...n)}};
   // the stretches of a grid that can be seen, see gridRuns()
   const rows=(p,m,n,l)=>{if(!p||!l.length)return;r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.setIndexBuffer(G.ibQ,'uint32');for(const q of l)r.drawIndexed(n,q[1],0,0,q[0])};
@@ -3570,7 +3592,7 @@ function render(dtR){
   c=e.beginComputePass();const clouds=P.march;if(clouds)run(c,clouds,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
   const h=hs,h2=1-hs;if(!clouds)run(c,P.blank,{0:U,1:R.hi[h2],2:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));else run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.oldV||R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
   const fs=(p,v,m,load)=>{r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:load||'clear',storeOp:'store'}]});d(p,m,3);r.end()};
-  fs(P.comp,R.hdr,{0:U,1:R.sc,2:R.hi[h2],3:R.vd,4:G.sC,5:R.dep,6:G.foV,7:R.ms});
+  fs(P.comp,R.hdr,{0:U,1:R.sc,2:R.hi[h2],3:R.vd,4:G.sC,5:R.dep,6:G.foV,7:R.ms||R.sc});
   if(wreck){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.core,{0:U,2:R.dep,3:G.nz,4:G.sR},3);r.end()}
   if(inSpace()){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.aur,{0:U,2:R.dep,3:G.nz,4:G.sR},3);r.end()}
   // tiles the heat or the shock is working on right now
@@ -3588,7 +3610,7 @@ function render(dtR){
     if(sparks)d(P.spark,B,6,3000*S.dets.length);r.end()}
   roomPost(e);
   // still scenes on Low (phones) do without
-  let pic=R.hdr;if(P.still&&!wreck&&(!lo||inRoom())){const a=R.ti=1-(R.ti||0),on=R.tk===gen+S.cam+S.shel&&frame>2;R.tk=gen+S.cam+S.shel;dev.queue.writeBuffer(G.stB,0,new Float32Array([on?1:0,window.__st0??.08,window.__st1??.14,0]));fs(P.still,R.ta[a],{0:U,1:R.hdr,2:R.ta[1-a],3:R.dep,4:G.sC,5:G.exp,6:R.hi[h2],7:R.vd,8:G.stB});pic=R.ta[a]}
+  let pic=R.hdr;if(P.still&&!wreck&&(!lo||AA===1||inRoom())){const a=R.ti=1-(R.ti||0),on=R.tk===gen+S.cam+S.shel&&frame>2;R.tk=gen+S.cam+S.shel;dev.queue.writeBuffer(G.stB,0,new Float32Array([on?1:0,window.__st0??.08,window.__st1??.14,0]));fs(P.still,R.ta[a],{0:U,1:R.hdr,2:R.ta[1-a],3:R.dep,4:G.sC,5:G.exp,6:R.hi[h2],7:R.vd,8:G.stB});pic=R.ta[a]}
   c=e.beginComputePass();run(c,P.expo,{0:U,1:pic,2:G.exp},1);c.end();
   let s=pic;for(const b of R.bl){fs(P.down,b,{0:U,1:s,2:G.sC});s=b}
   for(let i=R.bl.length-2;i>=0;i--)fs(P.up,R.bl[i],{0:U,1:R.bl[i+1],2:G.sC},'load');
@@ -4421,7 +4443,7 @@ function roomLight(){const u=ubuf,s=last.sun,p=RM.O;let best=0,dir=null,E=[0,0,0
   let sh=1;if(CP[3]>60&&s.d[1]>.02){const q=CP[2]/s.d[1]*1;sh=mix(.12,1,sstep(.8,1.25,Math.hypot(p[0]+s.d[0]*q-CP[0],p[2]+s.d[2]*q-CP[1])/CP[3]))}sh*=Math.exp(-OB.dust*9)*(1-gloom());
   return{bu:toRm(dir),E:E.map(x=>x*RM.buV*.86),ang,sun:toRm(s.d),sc:s.d[1]>0?s.c0.map(x=>x*RM.suV*sh*.88):[0,0,0]}}
 function roomU(dt){const U=RM.u,b=RM.b,c=last.c,L=roomLight(),lr=V.norm(c.r),lu=V.norm(c.u),r=toRm(lr),up=toRm(lu),f=toRm(c.f),X=1/c.tx,Y=1/c.ty;U.fill(0);
-  U.set([r[0]*X,up[0]*Y,0,f[0],r[1]*X,up[1]*Y,0,f[1],r[2]*X,up[2]*Y,0,f[2],0,0,c.near,0],0);const eye=toRm(V.sub(c.p,RM.O));RM.eyeR=eye;U.set([...eye,c.near],16);const M=RM.M;U.set([M[0],M[1],M[2],RM.O[0],M[3],M[4],M[5],RM.O[1],M[6],M[7],M[8],RM.O[2]],20);
+  U.set([r[0]*X,up[0]*Y,0,f[0],r[1]*X,up[1]*Y,0,f[1],r[2]*X,up[2]*Y,0,f[2],0,0,c.near,0],0);shiftVp(U);const eye=toRm(V.sub(c.p,RM.O));RM.eyeR=eye;U.set([...eye,c.near],16);const M=RM.M;U.set([M[0],M[1],M[2],RM.O[0],M[3],M[4],M[5],RM.O[1],M[6],M[7],M[8],RM.O[2]],20);
   // the shadow and scorch maps cover the room, or for a house you can walk round, the whole of the outside up to the chimney
   const C=b.out?[0,(b.ext.y-.7)/2,0]:V.mul(V.add(b.lo,b.hi),.5),R_=b.out?Math.hypot(b.ext.w,(b.ext.y+.7)/2,b.ext.d)+.2:Math.hypot((b.hi[0]-b.lo[0])/2,(b.hi[1]-b.lo[1])/2,(b.hi[2]-b.lo[2])/2)+(b.hard?.9:b.car?.9:.35),Z=R_*2.2;U.set([...b.lo,R_*2,...b.hi,Z],32);U.set([...L.sun,1,...L.sc,0,...L.bu,Math.tan(L.ang),...L.E,RM.buV],40);
   RM.Q=OB.q*RM.buV*.8;U.set([RM.dust,RM.Q,RM.hitT,RM.crack, RM.pw,RM.scor?1:0,RM.gi<30?1/(RM.gi+1):S.dets.length?.16:.10,RM.t%4096, RM.cw,RM.cr,b.car?.42:1,RM.nb||0],56);
@@ -4451,7 +4473,7 @@ function roomUpload(){const b=RM.b;RM.pf??=new Float32Array(0);if(RM.pf.length!=
   RM.nbt=all.length;if(all.length){const a=RM.btF??=new Float32Array(BITN*12);for(let i=0;i<all.length;i++){const q=all[i],o=i*12;a[o]=q.p[0];a[o+1]=q.p[1];a[o+2]=q.p[2];a[o+3]=q.dl>0?0:q.s;a[o+4]=q.a[0];a[o+5]=q.a[1];a[o+6]=q.a[2];a[o+7]=q.k;a[o+8]=q.c[0];a[o+9]=q.c[1];a[o+10]=q.c[2];a[o+11]=q.al}dev.queue.writeBuffer(RM.btB,0,a,0,all.length*12)}}
 // the clock on the wall shows the time of the scene and stops with the shock
 // The depth is drawn first, a fifth of a millimetre per metre too far away, so that the colour pass always gets through. Without that slack some graphics chips dropped a whole floor from one frame to the next
-function roomPipes(add,cp,rp,mod){add('probe',cp(W_I.probe,'probe'));add('gi',cp(W_I.gi,'gi'));add('sdf',cp(W_I.sdf,'sdf'));{const m=mod(W_I.rz,'rz'),r=mod(W_I.room,'room'),q=(n,o,w,c)=>add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:o,entryPoint:'vs'},fragment:{module:w?m:r,entryPoint:'fs',targets:[{format:'rgba16float',writeMask:w?0:15}]},primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:c},multisample:{count:4}}));
+function roomPipes(add,cp,rp,mod){add('probe',cp(W_I.probe,'probe'));add('gi',cp(W_I.gi,'gi'));add('sdf',cp(W_I.sdf,'sdf'));{const m=mod(W_I.rz,'rz'),r=mod(W_I.room,'room'),q=(n,o,w,c)=>add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:o,entryPoint:'vs'},fragment:{module:w?m:r,entryPoint:'fs',targets:[{format:'rgba16float',writeMask:w?0:15}]},primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:c},multisample:{count:AA}}));
     q('rz',m,true,'greater');q('room',r,false,'greater-equal')}const H='rgba16float',PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};rp('glass',W_I.glass,H,0,{blend:PM});rp('bits',W_I.bits,H,0,{blend:PM});rp('rair',W_I.air,H,0);;rp('rairU',W_I.airU,H,0,{blend:PM});
   for(const i of[0,1,2]){const m=mod(W_I.rsh,'rsh');add('rsh'+i,dev.createRenderPipelineAsync({label:'rsh'+i,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:{K:i}},primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}}))}
   G.RU=dev.createBuffer({size:172*4,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});const t=dev.createTexture({size:[G.smN,G.smN,3],format:'depth32float',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});G.rsT=t.createView({dimension:'2d-array'});G.rsL=[0,1,2].map(i=>t.createView({dimension:'2d',baseArrayLayer:i,arrayLayerCount:1}));
@@ -4463,7 +4485,7 @@ let roomPre=function(e){if(!inRoom())return;const P=G.P;RM.gs=1-(RM.gs||0);const
     // nothing moved and the light stands still: last frame's map is as good as new
     const k=RM.key+(i?RM.L.bu:RM.L.sun).map(x=>x.toFixed(4));if(i<2){if(!RM.moved&&RM.sk?.[i]===k)continue;(RM.sk??=[])[i]=k}const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.rsL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}});q.setPipeline(P['rsh'+i]);q.setBindGroup(0,bg(P['rsh'+i],{0:U,1:G.RU,2:RM.bbB,5:RM.vbB,6:RM.pbB}));q.draw(RM.b.n);q.end();if(i===2)RM.scDone=1}}
 ;const tex3v=s=>dev.createTexture({size:s,dimension:'3d',format:'rgba16float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING});const roomGi=()=>({3:G.gi[RM.gs*2],4:G.gi[RM.gs*2+1]});
-let roomDraw=function(r){if(!inRoom())return;const p=G.P.room,z=G.P.rz;r.setPipeline(z);r.setBindGroup(0,bg(z,{0:G.U,1:G.RU,2:RM.bbB,5:RM.vbB,6:RM.pbB}));r.draw(RM.b.n);r.setPipeline(p);r.setBindGroup(0,bg(p,{0:G.U,1:G.RU,...roomGi(),14:G.sdV,5:RM.vbB,6:RM.pbB,7:G.rsT,8:G.smS,9:G.mtB,10:G.skyT,11:G.sC,12:G.atV,13:G.sA}));r.draw(RM.b.n)}
+let roomDraw=function(r){if(!inRoom())return;const p=G.P.room,z=G.P.rz;r.setPipeline(z);r.setBindGroup(0,bg(z,{0:G.U,1:G.RU,2:RM.bbB,5:RM.vbB,6:RM.pbB}));r.draw(RM.b.n);r.setPipeline(p);r.setBindGroup(0,bg(p,{0:G.U,1:G.RU,...roomGi(),14:G.sdV,5:RM.vbB,6:RM.pbB,7:G.rsT,...(CM?{17:G.rsT}:{}),8:G.smS,9:G.mtB,10:G.skyT,11:G.sC,12:G.atV,13:G.sA}));r.draw(RM.b.n)}
 let roomPost=function(e){if(!inRoom())return;if(RM.in){const P=G.P.rair,q=e.beginRenderPass({colorAttachments:[{view:R.air,loadOp:'clear',clearValue:[0,0,0,0],storeOp:'store'}]});q.setPipeline(P);q.setBindGroup(0,bg(P,{0:G.U,1:G.RU,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,11:G.sC}));q.draw(3);q.end()}const r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]}),B={0:G.U,1:G.RU,2:RM.bbB,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,10:G.skyT,11:G.sC},w=(p,m,v,n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.draw(v,n)};
 const{2:b2,7:a7,8:a8,...A2}=B,{2:a2,...D}=B;
   if(RM.b.panes.length)w(G.P.glass,{...A2,5:RM.pnB,14:G.sdV},6,RM.b.panes.length);if(RM.nbt)w(G.P.bits,{...D,5:RM.btB},6,RM.nbt);if(RM.in)w(G.P.rairU,{0:R.dep,1:R.air},3,1);r.end()}
