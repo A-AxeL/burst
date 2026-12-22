@@ -1475,7 +1475,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
    if(U.sunC0.w>.5){s=scat(p0,dl,e2g(U.sunD.xyz),bM,6,m);l+=s.L*U.sunD.w*vec3f(1.02,.99,1.)*exp(-U.cam.y/2e5);}
    X=mix(X,s.T,hA);A=mix(A,l,hA);}
   C=C*X+A*(1.-T);}
- textureStore(o,id.xy,vec4f(min(C,vec3f(3e4)),T));var sm=vec2f(0);if(mw>.002){let P=ro+d*m;let q0=U.pvp*vec4f(P,1);let q1=U.pvp*vec4f(P-mv/mw*U.sim.x,1);if(q0.w>0.&&q1.w>0.){sm=clamp((q1.xy/q1.w-q0.xy/q0.w)*vec2f(.5,-.5),vec2f(-.1),vec2f(.1));}}
+ textureStore(o,id.xy,vec4f(min(C,vec3f(3e4)),T));var sm=vec2f(0);if(mw>.002){let P=ro-U.ce.xyz+d*m;let q0=U.pvp*vec4f(P,1);let q1=U.pvp*vec4f(P-mv/mw*U.sim.x,1);if(q0.w>0.&&q1.w>0.){sm=clamp((q1.xy/q1.w-q0.xy/q0.w)*vec2f(.5,-.5),vec2f(-.1),vec2f(.1));}}
  textureStore(od,id.xy,vec4f(min(m,6e4*DSC())/DSC(),min(sd,6e4*DSC())/DSC(),sm));}`;
 // a clear view, for the moments before the cloud's own shader is ready
 W_R.blank=/*wgsl*/`
@@ -1498,10 +1498,45 @@ fn itm(c:vec4f)->vec4f{return vec4f(c.xyz/max(1.-max(c.x,max(c.y,c.z)),1e-4)/cla
  for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let j=clamp(i+vec2i(x,y),vec2i(0),S-1);let s=tm(textureLoad(cur,j,0));let g=textureLoad(dp,j,0).y;let w=step(abs(g-dz.y),.35*min(g,dz.y)+.01);m1+=s*w;m2+=s*s*w;ws+=w;}}
  m1/=ws;let sg=sqrt(max(m2/ws-m1*m1,vec4f(0)));
  let uv=(vec2f(i)+.5)/vec2f(S);let nd=vec2f(uv.x*2.-1.,1.-uv.y*2.);let d=g2e(normalize(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y));
- let p=U.ce.xyz+d*dz.x*DSC();let q=U.pvp*vec4f(p,1);let pu=vec2f(q.x/q.w*.5+.5,.5-.5*q.y/q.w)+dz.zw;
+ let q=U.pvp*vec4f(d*dz.x*DSC(),1);let pu=vec2f(q.x/q.w*.5+.5,.5-.5*q.y/q.w)+dz.zw;
  // where the last frame did not reach (the edge of a shaking or turning view) take the nearest of it, held to what is around here now, rather than one noisy sample that shows as a band
  var r=c;if(q.w>0.){let ins=all(pu>vec2f(0))&&all(pu<vec2f(1));let pc=clamp(pu,vec2f(.5)/vec2f(S),vec2f(1)-vec2f(.5)/vec2f(S));var h=tm(textureSampleLevel(his,sm,pc,0.));h=clamp(h,m1-sg*1.5-.003,m1+sg*1.5+.003);r=mix(h,c,select(.3,.12,ins));}
  textureStore(o,id.xy,max(itm(r),vec4f(0)));}`;
+/* The finished picture is averaged over time, so that bricks, blinds, leaves and thin edges smaller than a pixel hold still instead of glittering as the view moves.
+   Every spot is looked up where the last frame had it: by the depth of the ground or wall there, or of the cloud where a cloud hides it. What it finds is held to the colours that surround the spot now, so nothing drags a trail.
+   par: 1 when there is a last frame, how much of the new picture goes in when the view stands still, and when it moves, - */
+W_R.still=W_R.fs+/*wgsl*/`
+@group(0) @binding(1) var cur:texture_2d<f32>;
+@group(0) @binding(2) var old:texture_2d<f32>;
+@group(0) @binding(3) var dep:texture_depth_multisampled_2d;
+@group(0) @binding(4) var sm:sampler;
+@group(0) @binding(5) var<storage,read> EX:array<f32,4>;
+@group(0) @binding(6) var vo:texture_2d<f32>;
+@group(0) @binding(7) var vd:texture_2d<f32>;
+@group(0) @binding(8) var<uniform> par:vec4f;
+fn lum(c:vec3f)->f32{return max(c.x,max(c.y,c.z));}
+fn tmp(c:vec3f)->vec3f{let k=clamp(EX[0],1e-5,1e3);return c/(1.+lum(c)*k);}
+fn unt(c:vec3f)->vec3f{let k=clamp(EX[0],1e-5,1e3);return c/max(1.-lum(c)*k,1e-3);}
+fn ycc(c:vec3f)->vec3f{return vec3f(.25*c.x+.5*c.y+.25*c.z,.5*c.x-.5*c.z,-.25*c.x+.5*c.y-.25*c.z);}
+fn rgb(c:vec3f)->vec3f{let t=c.x-c.z;return vec3f(t+c.y,c.x+c.z,t-c.y);}
+// the last picture between its pixels, by a curve that keeps it sharp however often it is moved
+fn look(uv:vec2f,S:vec2f)->vec3f{let p=uv*S;let c=floor(p-.5)+.5;let f=p-c;let w0=f*(-.5+f*(1.-.5*f));let w1=1.+f*f*(-2.5+1.5*f);let w2=f*(.5+f*(2.-1.5*f));let w3=f*f*(-.5+.5*f);let w=w1+w2;
+ let a=(c-1.)/S;let b=(c+w2/w)/S;let d=(c+2.)/S;
+ var r=vec4f(textureSampleLevel(old,sm,vec2f(b.x,a.y),0.).xyz,1.)*(w.x*w0.y)+vec4f(textureSampleLevel(old,sm,vec2f(a.x,b.y),0.).xyz,1.)*(w0.x*w.y)+vec4f(textureSampleLevel(old,sm,b,0.).xyz,1.)*(w.x*w.y)+vec4f(textureSampleLevel(old,sm,vec2f(d.x,b.y),0.).xyz,1.)*(w3.x*w.y)+vec4f(textureSampleLevel(old,sm,vec2f(b.x,d.y),0.).xyz,1.)*(w.x*w3.y);
+ return max(r.xyz/r.w,vec3f(0.));}
+@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let i=vec2i(q.xy);let S=vec2i(U.res.xy);let c0=min(textureLoad(cur,i,0).xyz,vec3f(6e4));if(par.x<.5){return vec4f(c0,1.);}
+ let c=ycc(tmp(c0));var m=vec3f(0);var s=vec3f(0);var z=0.;
+ for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let j=clamp(i+vec2i(x,y),vec2i(0),S-1);let v=ycc(tmp(min(textureLoad(cur,j,0).xyz,vec3f(6e4))));m+=v;s+=v*v;z=max(z,textureLoad(dep,j,0));}}
+ m/=9.;s=sqrt(max(s/9.-m*m,vec3f(0)));
+ let uv=q.xy/U.res.xy;let nd=vec2f(uv.x*2.-1.,1.-uv.y*2.);let r=U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y;
+ var P=vec4f(g2e(r)*(U.cf.w/max(z,1e-12)),1.);if(z<1e-11){P=vec4f(g2e(r),0.);}
+ // where a cloud covers more than half of what is behind it, it is the cloud's own distance that counts. It has been averaged once already, so less of it here
+ let cl=textureSampleLevel(vo,sm,uv,0.).w;let vj=vec2i(uv*U.res.zw);let cd=textureLoad(vd,clamp(vj,vec2i(0),vec2i(U.res.zw)-1),0);var k=0.;if(cl<.5&&cd.x>0.){P=vec4f(g2e(normalize(r))*cd.x*DSC(),1.);k=1.;}
+ let h=U.pvp*P;if(h.w<=0.){return vec4f(c0,1.);}let pu=vec2f(h.x/h.w*.5+.5,.5-.5*h.y/h.w)+cd.zw*k;if(any(pu<vec2f(0.))||any(pu>vec2f(1.))){return vec4f(c0,1.);}
+ let mv=length(pu*U.res.xy-q.xy);let o=ycc(tmp(look(pu,U.res.xy)));let w=s*1.25+.0015+abs(m.x)*.004;
+ // pull it to the middle of the box, not to its corners: corners change colour
+ let e=(o-m)/w;let l=max(abs(e.x),max(abs(e.y),abs(e.z)));let g=select(o,m+(o-m)/l,l>1.);
+ let a=max(mix(par.y,par.z,sat(mv*.5)),k*.35);return vec4f(unt(max(rgb(mix(g,c,a)),vec3f(0.))),1.);}`;
 W_R.comp=W_R.fs+R_FIRE+/*wgsl*/`
 @group(0) @binding(1) var sc:texture_2d<f32>;
 @group(0) @binding(2) var vo:texture_2d<f32>;
@@ -2726,30 +2761,6 @@ W_I.airU=W_R.fs+/*wgsl*/`
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let sz=vec2i(textureDimensions(air));let ds=vec2i(textureDimensions(dep));let z=textureLoad(dep,vec2i(q.xy),0);let h=q.xy*.5-.5;let b=vec2i(floor(h+.5));var s=vec4f(0);var w=1e-5;
  for(var j=-2;j<3;j++){for(var i=-2;i<3;i++){let c=clamp(b+vec2i(i,j),vec2i(0),sz-1);let d=textureLoad(dep,min(c*2+1,ds-1),0);let e=abs(d-z)/max(max(d,z),1e-7);let v=vec2f(c)-h;let k=exp(-dot(v,v)*.28)*(1./(1.+e*e*900.)+1e-4);s+=textureLoad(air,c,0)*k;w+=k;}}
  return s/w;}`;
-// the wide soft shadows are sampled sparsely, differently every frame; this averages them over time, following the camera
-W_I.rta=W_R.fs+R_SKY+R_RU+/*wgsl*/`
-struct Pv{vp:mat4x4f,ro:vec4f};
-@group(0) @binding(4) var<uniform> Q:Pv;
-@group(0) @binding(9) var dep:texture_depth_multisampled_2d;
-@group(0) @binding(5) var cur:texture_2d<f32>;
-@group(0) @binding(6) var old:texture_2d<f32>;
-@group(0) @binding(11) var sL:sampler;
-@group(0) @binding(12) var<storage,read> EX:array<f32>;
-fn cmp(c:vec3f)->vec3f{return c/(1.+max(c.x,max(c.y,c.z))*EX[0]);}
-fn unc(c:vec3f)->vec3f{return c/max(1.-max(c.x,max(c.y,c.z))*EX[0],1e-3);}
-@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let px=vec2i(q.xy);let z=textureLoad(dep,px,0);if(z<1e-9){return vec4f(0);}
- let nd=vec2f(q.x/U.res.x*2.-1.,1.-q.y/U.res.y*2.);let p=R.ro.xyz+toR(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y)*R.ro.w/z;
- if(any(p<R.lo.xyz-.3)||any(p>R.hi.xyz+.3)){return vec4f(0);}
- let sz=vec2i(U.res.xy);var m=vec3f(0);var s=vec3f(0);var c=vec3f(0);
- for(var j=-1;j<2;j++){for(var i=-1;i<2;i++){let v=cmp(textureLoad(cur,clamp(px+vec2i(i,j),vec2i(0),sz-1),0).xyz);m+=v;s+=v*v;if(i==0&&j==0){c=v;}}}
- m/=9.;s=sqrt(max(s/9.-m*m,vec3f(0)));
- let h=Q.vp*vec4f(p-Q.ro.xyz,1.);let uv=vec2f(h.x/h.w*.5+.5,.5-h.y/h.w*.5);if(h.w<=0.||any(uv<vec2f(0.))||any(uv>vec2f(1.))){return vec4f(unc(c),1.);}
- let o=textureSampleLevel(old,sL,uv,0.);if(o.w<.5){return vec4f(unc(c),1.);}
- let mv=length(uv*U.res.xy-q.xy);let w=s*1.6+m*.015;let g=clamp(cmp(o.xyz/o.w),m-w,m+w);
- return vec4f(unc(mix(g,c,mix(.10,.34,sat(mv*.6)))),1.);}`;
-W_I.rtb=W_R.fs+/*wgsl*/`
-@group(0) @binding(0) var a:texture_2d<f32>;
-@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let c=textureLoad(a,vec2i(q.xy),0);if(c.w<.5){discard;}return c;}`;
 // a check for the graphics report: three corners of the room read back as the drawing would read them
 W_I.probe=R_RU+R_RV+/*wgsl*/`
 @group(0) @binding(15) var<storage,read_write> PO:array<vec4f>;
@@ -3026,11 +3037,11 @@ async function initGPU(){
   const PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};
   rp('psprite',W_N.psprite,H,0,{blend:PM});for(const i of[0,1])rp('flame'+i,W_N.flame,H,0,{blend:PM,k:{MODE:i}});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,2);rp('plume',W_N.plume,H,0,{blend:PM});
   rp('bomb',W_N.bomb,H,2);rp('spark',W_N.spark,H,0,{blend:PM});rp('core',W_R.core,H,0,{blend:PM});rp('aur',W_R.aur,H,0,{blend:PM});rp('trail',W_N.trail,H,0,{blend:PM});G.inB=dev.createBuffer({size:MAXD*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});rp('fall',W_N.fall,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
-  rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);
+  rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);rp('still',W_R.still,H);G.stB=dev.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   // the rooms are made the first time someone goes inside: their shaders are the biggest, and most visits never need them
   G.roomInit=()=>G.roomP??=(sink=[],roomPipes(add,cp,rp,mod),roomAtlas(),Promise.all(sink.splice(0)).then(()=>{sink=null;G.roomOK=1},e=>{sink=null;console.error(e);G.errs?.push('rooms: '+String(e).slice(0,300))}));
   // the first picture, then what an explosion needs, then the rest one after another so the page stays smooth
-  const FIRST=['skylut','sky','globe','taa','expo','blank','comp','down','up','post','noise'],SIM=['march','advect','div','rb0','rb1','restrict','prolong','project','dA','dB','vkeep','occ','light','glow','reduce'];
+  const FIRST=['skylut','sky','globe','taa','expo','blank','comp','down','up','post','still','noise'],SIM=['march','advect','div','rb0','rb1','restrict','prolong','project','dA','dB','vkeep','occ','light','glow','reduce'];
   let d=0;const jobs=[loadEarth(),...FIRST.map(ask)];jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));ask('ter');await Promise.all(jobs);G.P=P;
   G.simOK=()=>G.sOK||(G.sOK=G.has(...SIM));
   G.later=async()=>{await Promise.all(SIM.map(ask));for(const n of Object.keys(PL))if(n!=='terC'&&!P_[n]){await ask(n);await new Promise(r=>setTimeout(r,30))}};
@@ -3483,7 +3494,8 @@ function camera(dt){hmSync();
   // everything up to here was level with the ground under the eye. The picture itself is taken in straight space
   const q=frameAt(p),pE=bendJ(p),a=turnJ(r,q),b2=turnJ(u,q),g=turnJ(f,q);
   const v=[a[0]*X,b2[0]*Y,0,g[0], a[1]*X,b2[1]*Y,0,g[1], a[2]*X,b2[2]*Y,0,g[2], -V.dot(a,pE)*X,-V.dot(b2,pE)*Y,near,-V.dot(g,pE)];
-  if(last.c)pvp.set(last.c.vp);else pvp.set(v);
+  // the last frame's view, taking places measured from where the eye is now, so that nothing trembles far out
+  {const m=[...(last.c?last.c.vp:v)];for(let j=0;j<4;j++)m[12+j]+=m[j]*pE[0]+m[4+j]*pE[1]+m[8+j]*pE[2];pvp.set(m)}
   last.c={vp:v,r:V.mul(r,tx),u:V.mul(u,ty2),f,p,q,pE,tx,ty:ty2,near};}
 
 /* ---------- frame ---------- */
@@ -3533,10 +3545,12 @@ function render(dtR){
     if(INC.length){const a=new Float32Array(MAXD*12),n=Math.min(INC.length,MAXD);for(let i=0;i<n;i++){const q=INC[INC.length-n+i],d=incDir(q);a.set([q.x,q.h,q.z,q.t,...d,q.v,q.size,q.lum,q.smoke,0],i*12)}dev.queue.writeBuffer(G.inB,0,a);d(P.trail,{...B,3:G.nz,4:G.sR,5:G.inB,10:G.skyT,11:G.sC},966,n)}
     if(sparks)d(P.spark,B,6,3000*S.dets.length);r.end()}
   roomPost(e);
-  c=e.beginComputePass();run(c,P.expo,{0:U,1:R.hdr,2:G.exp},1);c.end();
-  let s=R.hdr;for(const b of R.bl){fs(P.down,b,{0:U,1:s,2:G.sC});s=b}
+  // still scenes on Low (phones) do without
+  let pic=R.hdr;if(P.still&&!wreck&&(!lo||inRoom())){const a=R.ti=1-(R.ti||0),on=R.tk===gen+S.cam+S.shel&&frame>2;R.tk=gen+S.cam+S.shel;dev.queue.writeBuffer(G.stB,0,new Float32Array([on?1:0,window.__st0??.08,window.__st1??.14,0]));fs(P.still,R.ta[a],{0:U,1:R.hdr,2:R.ta[1-a],3:R.dep,4:G.sC,5:G.exp,6:R.hi[h2],7:R.vd,8:G.stB});pic=R.ta[a]}
+  c=e.beginComputePass();run(c,P.expo,{0:U,1:pic,2:G.exp},1);c.end();
+  let s=pic;for(const b of R.bl){fs(P.down,b,{0:U,1:s,2:G.sC});s=b}
   for(let i=R.bl.length-2;i>=0;i--)fs(P.up,R.bl[i],{0:U,1:R.bl[i+1],2:G.sC},'load');
-  fs(P.post,(R.out??ctx.getCurrentTexture().createView()),{0:U,1:R.hdr,2:R.bl[0],3:G.sC,4:G.exp});
+  fs(P.post,(R.out??ctx.getCurrentTexture().createView()),{0:U,1:pic,2:R.bl[0],3:G.sC,4:G.exp});
   dev.queue.submit([e.finish()]);if(R.old){R.old.destroy();R.old=R.oldV=null}frame++;}
 /* When to draw. Pictures have to come at an even beat: three quick ones and then a slow one look worse than four that are all a little slow. So every picture is shown for the same whole number of screen refreshes,
    just enough for what the graphics card needs, and never more than about 120 a second.
@@ -4391,7 +4405,7 @@ function roomUpload(){const b=RM.b;RM.pf??=new Float32Array(0);if(RM.pf.length!=
   RM.nbt=all.length;if(all.length){const a=RM.btF??=new Float32Array(BITN*12);for(let i=0;i<all.length;i++){const q=all[i],o=i*12;a[o]=q.p[0];a[o+1]=q.p[1];a[o+2]=q.p[2];a[o+3]=q.dl>0?0:q.s;a[o+4]=q.a[0];a[o+5]=q.a[1];a[o+6]=q.a[2];a[o+7]=q.k;a[o+8]=q.c[0];a[o+9]=q.c[1];a[o+10]=q.c[2];a[o+11]=q.al}dev.queue.writeBuffer(RM.btB,0,a,0,all.length*12)}}
 // the clock on the wall shows the time of the scene and stops with the shock
 function roomPipes(add,cp,rp,mod){add('probe',cp(W_I.probe,'probe'));add('gi',cp(W_I.gi,'gi'));add('sdf',cp(W_I.sdf,'sdf'));{const m=mod(W_I.rz,'rz'),r=mod(W_I.room,'room'),q=(n,o,w,c)=>add(n,dev.createRenderPipelineAsync({label:n,layout:'auto',vertex:{module:o,entryPoint:'vs'},fragment:{module:w?m:r,entryPoint:'fs',targets:[{format:'rgba16float',writeMask:w?0:15}]},primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:w,depthCompare:c},multisample:{count:4}}));
-    q('rz',m,true,'greater');q('room',r,false,'greater-equal')}const H='rgba16float',PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};rp('glass',W_I.glass,H,0,{blend:PM});rp('bits',W_I.bits,H,0,{blend:PM});rp('rair',W_I.air,H,0);rp('rta',W_I.rta,H,0);rp('rtb',W_I.rtb,H,0);G.RQ=dev.createBuffer({size:80,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});rp('rairU',W_I.airU,H,0,{blend:PM});
+    q('rz',m,true,'greater');q('room',r,false,'greater-equal')}const H='rgba16float',PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};rp('glass',W_I.glass,H,0,{blend:PM});rp('bits',W_I.bits,H,0,{blend:PM});rp('rair',W_I.air,H,0);;rp('rairU',W_I.airU,H,0,{blend:PM});
   for(const i of[0,1,2]){const m=mod(W_I.rsh,'rsh');add('rsh'+i,dev.createRenderPipelineAsync({label:'rsh'+i,layout:'auto',vertex:{module:m,entryPoint:'vs',constants:{K:i}},primitive:{topology:'triangle-list',cullMode:'none'},depthStencil:{format:'depth32float',depthWriteEnabled:true,depthCompare:'less',depthBias:2,depthBiasSlopeScale:1.5}}))}
   G.RU=dev.createBuffer({size:172*4,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});const t=dev.createTexture({size:[G.smN,G.smN,3],format:'depth32float',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});G.rsT=t.createView({dimension:'2d-array'});G.rsL=[0,1,2].map(i=>t.createView({dimension:'2d',baseArrayLayer:i,arrayLayerCount:1}));
   const f=new Float32Array(MT.length*8);MT.forEach((m,i)=>f.set(m,i*8));G.mtB=dev.createBuffer({size:f.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(G.mtB,0,f);G.sA=dev.createSampler({magFilter:'linear',minFilter:'linear',mipmapFilter:'linear',maxAnisotropy:8})}
@@ -4403,13 +4417,9 @@ let roomPre=function(e){if(!inRoom())return;const P=G.P;RM.gs=1-(RM.gs||0);const
     const k=RM.key+(i?RM.L.bu:RM.L.sun).map(x=>x.toFixed(4));if(i<2){if(!RM.moved&&RM.sk?.[i]===k)continue;(RM.sk??=[])[i]=k}const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.rsL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}});q.setPipeline(P['rsh'+i]);q.setBindGroup(0,bg(P['rsh'+i],{0:U,1:G.RU,2:RM.bbB,5:RM.vbB,6:RM.pbB}));q.draw(RM.b.n);q.end();if(i===2)RM.scDone=1}}
 ;const tex3v=s=>dev.createTexture({size:s,dimension:'3d',format:'rgba16float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING});const roomGi=()=>({3:G.gi[RM.gs*2],4:G.gi[RM.gs*2+1]});
 let roomDraw=function(r){if(!inRoom())return;const p=G.P.room,z=G.P.rz;r.setPipeline(z);r.setBindGroup(0,bg(z,{0:G.U,1:G.RU,2:RM.bbB,5:RM.vbB,6:RM.pbB}));r.draw(RM.b.n);r.setPipeline(p);r.setBindGroup(0,bg(p,{0:G.U,1:G.RU,...roomGi(),14:G.sdV,5:RM.vbB,6:RM.pbB,7:G.rsT,8:G.smS,9:G.mtB,10:G.skyT,11:G.sC,12:G.atV,13:G.sA}));r.draw(RM.b.n)}
-// what the last frame's camera saw, to find each spot of the room in it again
-function roomSteady(e){const k=RM.key+'|'+R.w,ok=R.tk===k&&RM.pv,i=RM.ti=1-(RM.ti||0),q=RM.pv??=new Float32Array(20);const pass=(v,p,m,l)=>{const r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:l,clearValue:[0,0,0,0],storeOp:'store'}]});r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.draw(3);r.end()};
-  if(!ok){q.set(RM.u.subarray(0,20));q[0]=0;q[15]=-1;q.fill(0,0,16);}dev.queue.writeBuffer(G.RQ,0,q);R.tk=k;
-  pass(R.ta[i],G.P.rta,{0:G.U,1:G.RU,4:G.RQ,9:R.dep,5:R.hdr,6:R.ta[1-i],11:G.sC,12:G.exp},'clear');pass(R.hdr,G.P.rtb,{0:R.ta[i]},'load');q.set(RM.u.subarray(0,20))}
 let roomPost=function(e){if(!inRoom())return;if(RM.in){const P=G.P.rair,q=e.beginRenderPass({colorAttachments:[{view:R.air,loadOp:'clear',clearValue:[0,0,0,0],storeOp:'store'}]});q.setPipeline(P);q.setBindGroup(0,bg(P,{0:G.U,1:G.RU,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,11:G.sC}));q.draw(3);q.end()}const r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]}),B={0:G.U,1:G.RU,2:RM.bbB,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,10:G.skyT,11:G.sC},w=(p,m,v,n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.draw(v,n)};
 const{2:b2,7:a7,8:a8,...A2}=B,{2:a2,...D}=B;
-  if(RM.b.panes.length)w(G.P.glass,{...A2,5:RM.pnB,14:G.sdV},6,RM.b.panes.length);if(RM.nbt)w(G.P.bits,{...D,5:RM.btB},6,RM.nbt);if(RM.in)w(G.P.rairU,{0:R.dep,1:R.air},3,1);r.end();roomSteady(e)}
+  if(RM.b.panes.length)w(G.P.glass,{...A2,5:RM.pnB,14:G.sdV},6,RM.b.panes.length);if(RM.nbt)w(G.P.bits,{...D,5:RM.btB},6,RM.nbt);if(RM.in)w(G.P.rairU,{0:R.dep,1:R.air},3,1);r.end()}
 // for the graphics report: does the graphics chip read the room's corners as they were written?
 async function roomProbe(){if(!inRoom()||!G.P.probe)return 'not in a room';const o=dev.createBuffer({size:144,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),rb=dev.createBuffer({size:144,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder(),c=e.beginComputePass();
   run(c,G.P.probe,{1:G.RU,5:RM.vbB,6:RM.pbB,15:o},1);c.end();e.copyBufferToBuffer(o,0,rb,0,144);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);const g=new Float32Array(rb.getMappedRange().slice(0)),gu=new Uint32Array(g.buffer);rb.destroy();o.destroy();

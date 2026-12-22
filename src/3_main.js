@@ -172,11 +172,11 @@ async function initGPU(){
   const PM={color:{srcFactor:'one',dstFactor:'one-minus-src-alpha',operation:'add'},alpha:{srcFactor:'zero',dstFactor:'one',operation:'add'}};
   rp('psprite',W_N.psprite,H,0,{blend:PM});for(const i of[0,1])rp('flame'+i,W_N.flame,H,0,{blend:PM,k:{MODE:i}});for(const i of[0,1,2])rp('shed'+i,W_N.shed,H,0,{blend:PM,k:{MODE:i}});rp('pchunk',W_N.pchunk,H,2);rp('plume',W_N.plume,H,0,{blend:PM});
   rp('bomb',W_N.bomb,H,2);rp('spark',W_N.spark,H,0,{blend:PM});rp('core',W_R.core,H,0,{blend:PM});rp('aur',W_R.aur,H,0,{blend:PM});rp('trail',W_N.trail,H,0,{blend:PM});G.inB=dev.createBuffer({size:MAXD*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});rp('fall',W_N.fall,H,0,{blend:PM});rp('comp',W_R.comp,H);rp('down',W_R.down,H);
-  rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);
+  rp('up',W_R.up,H,0,{blend:{color:{srcFactor:'one',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'add'}}});rp('post',W_R.post,fmt);rp('still',W_R.still,H);G.stB=dev.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   // the rooms are made the first time someone goes inside: their shaders are the biggest, and most visits never need them
   G.roomInit=()=>G.roomP??=(sink=[],roomPipes(add,cp,rp,mod),roomAtlas(),Promise.all(sink.splice(0)).then(()=>{sink=null;G.roomOK=1},e=>{sink=null;console.error(e);G.errs?.push('rooms: '+String(e).slice(0,300))}));
   // the first picture, then what an explosion needs, then the rest one after another so the page stays smooth
-  const FIRST=['skylut','sky','globe','taa','expo','blank','comp','down','up','post','noise'],SIM=['march','advect','div','rb0','rb1','restrict','prolong','project','dA','dB','vkeep','occ','light','glow','reduce'];
+  const FIRST=['skylut','sky','globe','taa','expo','blank','comp','down','up','post','still','noise'],SIM=['march','advect','div','rb0','rb1','restrict','prolong','project','dA','dB','vkeep','occ','light','glow','reduce'];
   let d=0;const jobs=[loadEarth(),...FIRST.map(ask)];jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));ask('ter');await Promise.all(jobs);G.P=P;
   G.simOK=()=>G.sOK||(G.sOK=G.has(...SIM));
   G.later=async()=>{await Promise.all(SIM.map(ask));for(const n of Object.keys(PL))if(n!=='terC'&&!P_[n]){await ask(n);await new Promise(r=>setTimeout(r,30))}};
@@ -629,7 +629,8 @@ function camera(dt){hmSync();
   // everything up to here was level with the ground under the eye. The picture itself is taken in straight space
   const q=frameAt(p),pE=bendJ(p),a=turnJ(r,q),b2=turnJ(u,q),g=turnJ(f,q);
   const v=[a[0]*X,b2[0]*Y,0,g[0], a[1]*X,b2[1]*Y,0,g[1], a[2]*X,b2[2]*Y,0,g[2], -V.dot(a,pE)*X,-V.dot(b2,pE)*Y,near,-V.dot(g,pE)];
-  if(last.c)pvp.set(last.c.vp);else pvp.set(v);
+  // the last frame's view, taking places measured from where the eye is now, so that nothing trembles far out
+  {const m=[...(last.c?last.c.vp:v)];for(let j=0;j<4;j++)m[12+j]+=m[j]*pE[0]+m[4+j]*pE[1]+m[8+j]*pE[2];pvp.set(m)}
   last.c={vp:v,r:V.mul(r,tx),u:V.mul(u,ty2),f,p,q,pE,tx,ty:ty2,near};}
 
 /* ---------- frame ---------- */
@@ -679,10 +680,12 @@ function render(dtR){
     if(INC.length){const a=new Float32Array(MAXD*12),n=Math.min(INC.length,MAXD);for(let i=0;i<n;i++){const q=INC[INC.length-n+i],d=incDir(q);a.set([q.x,q.h,q.z,q.t,...d,q.v,q.size,q.lum,q.smoke,0],i*12)}dev.queue.writeBuffer(G.inB,0,a);d(P.trail,{...B,3:G.nz,4:G.sR,5:G.inB,10:G.skyT,11:G.sC},966,n)}
     if(sparks)d(P.spark,B,6,3000*S.dets.length);r.end()}
   roomPost(e);
-  c=e.beginComputePass();run(c,P.expo,{0:U,1:R.hdr,2:G.exp},1);c.end();
-  let s=R.hdr;for(const b of R.bl){fs(P.down,b,{0:U,1:s,2:G.sC});s=b}
+  // still scenes on Low (phones) do without
+  let pic=R.hdr;if(P.still&&!wreck&&(!lo||inRoom())){const a=R.ti=1-(R.ti||0),on=R.tk===gen+S.cam+S.shel&&frame>2;R.tk=gen+S.cam+S.shel;dev.queue.writeBuffer(G.stB,0,new Float32Array([on?1:0,window.__st0??.08,window.__st1??.14,0]));fs(P.still,R.ta[a],{0:U,1:R.hdr,2:R.ta[1-a],3:R.dep,4:G.sC,5:G.exp,6:R.hi[h2],7:R.vd,8:G.stB});pic=R.ta[a]}
+  c=e.beginComputePass();run(c,P.expo,{0:U,1:pic,2:G.exp},1);c.end();
+  let s=pic;for(const b of R.bl){fs(P.down,b,{0:U,1:s,2:G.sC});s=b}
   for(let i=R.bl.length-2;i>=0;i--)fs(P.up,R.bl[i],{0:U,1:R.bl[i+1],2:G.sC},'load');
-  fs(P.post,(R.out??ctx.getCurrentTexture().createView()),{0:U,1:R.hdr,2:R.bl[0],3:G.sC,4:G.exp});
+  fs(P.post,(R.out??ctx.getCurrentTexture().createView()),{0:U,1:pic,2:R.bl[0],3:G.sC,4:G.exp});
   dev.queue.submit([e.finish()]);if(R.old){R.old.destroy();R.old=R.oldV=null}frame++;}
 /* When to draw. Pictures have to come at an even beat: three quick ones and then a slow one look worse than four that are all a little slow. So every picture is shown for the same whole number of screen refreshes,
    just enough for what the graphics card needs, and never more than about 120 a second.

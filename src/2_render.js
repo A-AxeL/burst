@@ -811,7 +811,7 @@ fn wx(p:vec3f,t:f32,fine:bool)->f32{let h=(p.y-U.cl.y)/U.cl.z;if(h<=0.||h>=1.){r
    if(U.sunC0.w>.5){s=scat(p0,dl,e2g(U.sunD.xyz),bM,6,m);l+=s.L*U.sunD.w*vec3f(1.02,.99,1.)*exp(-U.cam.y/2e5);}
    X=mix(X,s.T,hA);A=mix(A,l,hA);}
   C=C*X+A*(1.-T);}
- textureStore(o,id.xy,vec4f(min(C,vec3f(3e4)),T));var sm=vec2f(0);if(mw>.002){let P=ro+d*m;let q0=U.pvp*vec4f(P,1);let q1=U.pvp*vec4f(P-mv/mw*U.sim.x,1);if(q0.w>0.&&q1.w>0.){sm=clamp((q1.xy/q1.w-q0.xy/q0.w)*vec2f(.5,-.5),vec2f(-.1),vec2f(.1));}}
+ textureStore(o,id.xy,vec4f(min(C,vec3f(3e4)),T));var sm=vec2f(0);if(mw>.002){let P=ro-U.ce.xyz+d*m;let q0=U.pvp*vec4f(P,1);let q1=U.pvp*vec4f(P-mv/mw*U.sim.x,1);if(q0.w>0.&&q1.w>0.){sm=clamp((q1.xy/q1.w-q0.xy/q0.w)*vec2f(.5,-.5),vec2f(-.1),vec2f(.1));}}
  textureStore(od,id.xy,vec4f(min(m,6e4*DSC())/DSC(),min(sd,6e4*DSC())/DSC(),sm));}`;
 // a clear view, for the moments before the cloud's own shader is ready
 W_R.blank=/*wgsl*/`
@@ -834,10 +834,45 @@ fn itm(c:vec4f)->vec4f{return vec4f(c.xyz/max(1.-max(c.x,max(c.y,c.z)),1e-4)/cla
  for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let j=clamp(i+vec2i(x,y),vec2i(0),S-1);let s=tm(textureLoad(cur,j,0));let g=textureLoad(dp,j,0).y;let w=step(abs(g-dz.y),.35*min(g,dz.y)+.01);m1+=s*w;m2+=s*s*w;ws+=w;}}
  m1/=ws;let sg=sqrt(max(m2/ws-m1*m1,vec4f(0)));
  let uv=(vec2f(i)+.5)/vec2f(S);let nd=vec2f(uv.x*2.-1.,1.-uv.y*2.);let d=g2e(normalize(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y));
- let p=U.ce.xyz+d*dz.x*DSC();let q=U.pvp*vec4f(p,1);let pu=vec2f(q.x/q.w*.5+.5,.5-.5*q.y/q.w)+dz.zw;
+ let q=U.pvp*vec4f(d*dz.x*DSC(),1);let pu=vec2f(q.x/q.w*.5+.5,.5-.5*q.y/q.w)+dz.zw;
  // where the last frame did not reach (the edge of a shaking or turning view) take the nearest of it, held to what is around here now, rather than one noisy sample that shows as a band
  var r=c;if(q.w>0.){let ins=all(pu>vec2f(0))&&all(pu<vec2f(1));let pc=clamp(pu,vec2f(.5)/vec2f(S),vec2f(1)-vec2f(.5)/vec2f(S));var h=tm(textureSampleLevel(his,sm,pc,0.));h=clamp(h,m1-sg*1.5-.003,m1+sg*1.5+.003);r=mix(h,c,select(.3,.12,ins));}
  textureStore(o,id.xy,max(itm(r),vec4f(0)));}`;
+/* The finished picture is averaged over time, so that bricks, blinds, leaves and thin edges smaller than a pixel hold still instead of glittering as the view moves.
+   Every spot is looked up where the last frame had it: by the depth of the ground or wall there, or of the cloud where a cloud hides it. What it finds is held to the colours that surround the spot now, so nothing drags a trail.
+   par: 1 when there is a last frame, how much of the new picture goes in when the view stands still, and when it moves, - */
+W_R.still=W_R.fs+/*wgsl*/`
+@group(0) @binding(1) var cur:texture_2d<f32>;
+@group(0) @binding(2) var old:texture_2d<f32>;
+@group(0) @binding(3) var dep:texture_depth_multisampled_2d;
+@group(0) @binding(4) var sm:sampler;
+@group(0) @binding(5) var<storage,read> EX:array<f32,4>;
+@group(0) @binding(6) var vo:texture_2d<f32>;
+@group(0) @binding(7) var vd:texture_2d<f32>;
+@group(0) @binding(8) var<uniform> par:vec4f;
+fn lum(c:vec3f)->f32{return max(c.x,max(c.y,c.z));}
+fn tmp(c:vec3f)->vec3f{let k=clamp(EX[0],1e-5,1e3);return c/(1.+lum(c)*k);}
+fn unt(c:vec3f)->vec3f{let k=clamp(EX[0],1e-5,1e3);return c/max(1.-lum(c)*k,1e-3);}
+fn ycc(c:vec3f)->vec3f{return vec3f(.25*c.x+.5*c.y+.25*c.z,.5*c.x-.5*c.z,-.25*c.x+.5*c.y-.25*c.z);}
+fn rgb(c:vec3f)->vec3f{let t=c.x-c.z;return vec3f(t+c.y,c.x+c.z,t-c.y);}
+// the last picture between its pixels, by a curve that keeps it sharp however often it is moved
+fn look(uv:vec2f,S:vec2f)->vec3f{let p=uv*S;let c=floor(p-.5)+.5;let f=p-c;let w0=f*(-.5+f*(1.-.5*f));let w1=1.+f*f*(-2.5+1.5*f);let w2=f*(.5+f*(2.-1.5*f));let w3=f*f*(-.5+.5*f);let w=w1+w2;
+ let a=(c-1.)/S;let b=(c+w2/w)/S;let d=(c+2.)/S;
+ var r=vec4f(textureSampleLevel(old,sm,vec2f(b.x,a.y),0.).xyz,1.)*(w.x*w0.y)+vec4f(textureSampleLevel(old,sm,vec2f(a.x,b.y),0.).xyz,1.)*(w0.x*w.y)+vec4f(textureSampleLevel(old,sm,b,0.).xyz,1.)*(w.x*w.y)+vec4f(textureSampleLevel(old,sm,vec2f(d.x,b.y),0.).xyz,1.)*(w3.x*w.y)+vec4f(textureSampleLevel(old,sm,vec2f(b.x,d.y),0.).xyz,1.)*(w.x*w3.y);
+ return max(r.xyz/r.w,vec3f(0.));}
+@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let i=vec2i(q.xy);let S=vec2i(U.res.xy);let c0=min(textureLoad(cur,i,0).xyz,vec3f(6e4));if(par.x<.5){return vec4f(c0,1.);}
+ let c=ycc(tmp(c0));var m=vec3f(0);var s=vec3f(0);var z=0.;
+ for(var y=-1;y<2;y++){for(var x=-1;x<2;x++){let j=clamp(i+vec2i(x,y),vec2i(0),S-1);let v=ycc(tmp(min(textureLoad(cur,j,0).xyz,vec3f(6e4))));m+=v;s+=v*v;z=max(z,textureLoad(dep,j,0));}}
+ m/=9.;s=sqrt(max(s/9.-m*m,vec3f(0)));
+ let uv=q.xy/U.res.xy;let nd=vec2f(uv.x*2.-1.,1.-uv.y*2.);let r=U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y;
+ var P=vec4f(g2e(r)*(U.cf.w/max(z,1e-12)),1.);if(z<1e-11){P=vec4f(g2e(r),0.);}
+ // where a cloud covers more than half of what is behind it, it is the cloud's own distance that counts. It has been averaged once already, so less of it here
+ let cl=textureSampleLevel(vo,sm,uv,0.).w;let vj=vec2i(uv*U.res.zw);let cd=textureLoad(vd,clamp(vj,vec2i(0),vec2i(U.res.zw)-1),0);var k=0.;if(cl<.5&&cd.x>0.){P=vec4f(g2e(normalize(r))*cd.x*DSC(),1.);k=1.;}
+ let h=U.pvp*P;if(h.w<=0.){return vec4f(c0,1.);}let pu=vec2f(h.x/h.w*.5+.5,.5-.5*h.y/h.w)+cd.zw*k;if(any(pu<vec2f(0.))||any(pu>vec2f(1.))){return vec4f(c0,1.);}
+ let mv=length(pu*U.res.xy-q.xy);let o=ycc(tmp(look(pu,U.res.xy)));let w=s*1.25+.0015+abs(m.x)*.004;
+ // pull it to the middle of the box, not to its corners: corners change colour
+ let e=(o-m)/w;let l=max(abs(e.x),max(abs(e.y),abs(e.z)));let g=select(o,m+(o-m)/l,l>1.);
+ let a=max(mix(par.y,par.z,sat(mv*.5)),k*.35);return vec4f(unt(max(rgb(mix(g,c,a)),vec3f(0.))),1.);}`;
 W_R.comp=W_R.fs+R_FIRE+/*wgsl*/`
 @group(0) @binding(1) var sc:texture_2d<f32>;
 @group(0) @binding(2) var vo:texture_2d<f32>;

@@ -264,30 +264,6 @@ W_I.airU=W_R.fs+/*wgsl*/`
 @fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let sz=vec2i(textureDimensions(air));let ds=vec2i(textureDimensions(dep));let z=textureLoad(dep,vec2i(q.xy),0);let h=q.xy*.5-.5;let b=vec2i(floor(h+.5));var s=vec4f(0);var w=1e-5;
  for(var j=-2;j<3;j++){for(var i=-2;i<3;i++){let c=clamp(b+vec2i(i,j),vec2i(0),sz-1);let d=textureLoad(dep,min(c*2+1,ds-1),0);let e=abs(d-z)/max(max(d,z),1e-7);let v=vec2f(c)-h;let k=exp(-dot(v,v)*.28)*(1./(1.+e*e*900.)+1e-4);s+=textureLoad(air,c,0)*k;w+=k;}}
  return s/w;}`;
-// the wide soft shadows are sampled sparsely, differently every frame; this averages them over time, following the camera
-W_I.rta=W_R.fs+R_SKY+R_RU+/*wgsl*/`
-struct Pv{vp:mat4x4f,ro:vec4f};
-@group(0) @binding(4) var<uniform> Q:Pv;
-@group(0) @binding(9) var dep:texture_depth_multisampled_2d;
-@group(0) @binding(5) var cur:texture_2d<f32>;
-@group(0) @binding(6) var old:texture_2d<f32>;
-@group(0) @binding(11) var sL:sampler;
-@group(0) @binding(12) var<storage,read> EX:array<f32>;
-fn cmp(c:vec3f)->vec3f{return c/(1.+max(c.x,max(c.y,c.z))*EX[0]);}
-fn unc(c:vec3f)->vec3f{return c/max(1.-max(c.x,max(c.y,c.z))*EX[0],1e-3);}
-@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let px=vec2i(q.xy);let z=textureLoad(dep,px,0);if(z<1e-9){return vec4f(0);}
- let nd=vec2f(q.x/U.res.x*2.-1.,1.-q.y/U.res.y*2.);let p=R.ro.xyz+toR(U.cf.xyz+U.cr.xyz*nd.x+U.cu.xyz*nd.y)*R.ro.w/z;
- if(any(p<R.lo.xyz-.3)||any(p>R.hi.xyz+.3)){return vec4f(0);}
- let sz=vec2i(U.res.xy);var m=vec3f(0);var s=vec3f(0);var c=vec3f(0);
- for(var j=-1;j<2;j++){for(var i=-1;i<2;i++){let v=cmp(textureLoad(cur,clamp(px+vec2i(i,j),vec2i(0),sz-1),0).xyz);m+=v;s+=v*v;if(i==0&&j==0){c=v;}}}
- m/=9.;s=sqrt(max(s/9.-m*m,vec3f(0)));
- let h=Q.vp*vec4f(p-Q.ro.xyz,1.);let uv=vec2f(h.x/h.w*.5+.5,.5-h.y/h.w*.5);if(h.w<=0.||any(uv<vec2f(0.))||any(uv>vec2f(1.))){return vec4f(unc(c),1.);}
- let o=textureSampleLevel(old,sL,uv,0.);if(o.w<.5){return vec4f(unc(c),1.);}
- let mv=length(uv*U.res.xy-q.xy);let w=s*1.6+m*.015;let g=clamp(cmp(o.xyz/o.w),m-w,m+w);
- return vec4f(unc(mix(g,c,mix(.10,.34,sat(mv*.6)))),1.);}`;
-W_I.rtb=W_R.fs+/*wgsl*/`
-@group(0) @binding(0) var a:texture_2d<f32>;
-@fragment fn fs(@builtin(position) q:vec4f)->@location(0) vec4f{let c=textureLoad(a,vec2i(q.xy),0);if(c.w<.5){discard;}return c;}`;
 // a check for the graphics report: three corners of the room read back as the drawing would read them
 W_I.probe=R_RU+R_RV+/*wgsl*/`
 @group(0) @binding(15) var<storage,read_write> PO:array<vec4f>;
