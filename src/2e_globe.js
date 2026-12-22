@@ -6,7 +6,7 @@ struct F{@location(0) c:vec4f,@builtin(frag_depth) z:f32};
 @fragment fn fs(@builtin(position) f:vec4f)->F{
  let n=vec2f(f.x/U.res.x*2.-1.,1.-f.y/U.res.y*2.);let rd=U.cf.xyz+U.cr.xyz*n.x+U.cu.xyz*n.y;let rl=length(rd);let d=rd/rl;
  let s=sph(0.,d);if(s.y<=0.||s.x<=0.||s.x>5e8||U.gy.y>0.){discard;}
- let dE=g2e(d);let P=U.ce.xyz+dE*s.x;let p=unb(P);if(distance(p.xz,U.mc.xy)<7.2e5){discard;}
+ let dE=g2e(d);let P=U.ce.xyz+dE*s.x;let p=unb(P);if(U.mc.z<.5&&distance(p.xz,U.mc.xy)<7.2e5){discard;}
  var O:F;O.z=U.cf.w*rl/s.x;let g=veilG(globe(vec3f(p.x,0.,p.z),P,d,dE,s.x),p,P);O.c=vec4f(min(aerial(g.xyz,d,s.x,4e4*g.w+gTop),vec3f(3e4)),1.);return O;}`;
 /* the planet in pieces: a shell of rock cut into 2400 plates, which move as about ninety large fragments. Each keeps its own patch of the map on top and glows inside.
    It starts where the burst was and goes round to the far side */

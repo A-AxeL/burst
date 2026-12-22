@@ -232,7 +232,7 @@ struct Uni{
  // the room the viewer is in. rm: where, cosine and sine of its turn. rn: half width and depth, height of its floor (below zero: it takes up the whole plot), on (2: dug in)
  rm:vec4f,rn:vec4f,
  // eo: what is left of the eye's place after rounding to single precision, and how wooded the real map is there
- // hm: the real relief around the viewer, a grid of numbers in hmT: place of its first cell, size of a cell. mc: the middle of the ground mesh, always whole multiples of 16 m
+ // hm: the real relief around the viewer, a grid of numbers in hmT: place of its first cell, size of a cell. mc: the middle of the ground mesh, always whole multiples of 16 m, and z: 1 while the shader of the close-up ground is still being compiled and the globe stands in for it
  eo:vec4f,hm:vec4f,mc:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
@@ -2371,7 +2371,7 @@ struct F{@location(0) c:vec4f,@builtin(frag_depth) z:f32};
 @fragment fn fs(@builtin(position) f:vec4f)->F{
  let n=vec2f(f.x/U.res.x*2.-1.,1.-f.y/U.res.y*2.);let rd=U.cf.xyz+U.cr.xyz*n.x+U.cu.xyz*n.y;let rl=length(rd);let d=rd/rl;
  let s=sph(0.,d);if(s.y<=0.||s.x<=0.||s.x>5e8||U.gy.y>0.){discard;}
- let dE=g2e(d);let P=U.ce.xyz+dE*s.x;let p=unb(P);if(distance(p.xz,U.mc.xy)<7.2e5){discard;}
+ let dE=g2e(d);let P=U.ce.xyz+dE*s.x;let p=unb(P);if(U.mc.z<.5&&distance(p.xz,U.mc.xy)<7.2e5){discard;}
  var O:F;O.z=U.cf.w*rl/s.x;let g=veilG(globe(vec3f(p.x,0.,p.z),P,d,dE,s.x),p,P);O.c=vec4f(min(aerial(g.xyz,d,s.x,4e4*g.w+gTop),vec3f(3e4)),1.);return O;}`;
 /* the planet in pieces: a shell of rock cut into 2400 plates, which move as about ninety large fragments. Each keeps its own patch of the map on top and glows inside.
    It starts where the burst was and goes round to the far side */
@@ -3005,8 +3005,8 @@ async function initGPU(){
   // the rooms are made the first time someone goes inside: their shaders are the biggest, and most visits never need them
   G.roomInit=()=>G.roomP??=(sink=[],roomPipes(add,cp,rp,mod),roomAtlas(),Promise.all(sink.splice(0)).then(()=>{sink=null;G.roomOK=1},e=>{sink=null;console.error(e);G.errs?.push('rooms: '+String(e).slice(0,300))}));
   // the first picture, then what an explosion needs, then the rest one after another so the page stays smooth
-  const FIRST=['skylut','sky','ter','globe','taa','expo','blank','comp','down','up','post','noise'],SIM=['march','advect','div','rb0','rb1','restrict','prolong','project','dA','dB','vkeep','occ','light','glow','reduce'];
-  let d=0;const jobs=[loadEarth(),...FIRST.map(ask)];jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));await Promise.all(jobs);G.P=P;
+  const FIRST=['skylut','sky','globe','taa','expo','blank','comp','down','up','post','noise'],SIM=['march','advect','div','rb0','rb1','restrict','prolong','project','dA','dB','vkeep','occ','light','glow','reduce'];
+  let d=0;const jobs=[loadEarth(),...FIRST.map(ask)];jobs.forEach(j=>j.then(()=>{d++;$('#load i').style.width=100*d/jobs.length+'%'}));ask('ter');await Promise.all(jobs);G.P=P;
   G.simOK=()=>G.sOK||(G.sOK=G.has(...SIM));
   G.later=async()=>{await Promise.all(SIM.map(ask));for(const n of Object.keys(PL))if(n!=='terC'&&!P_[n]){await ask(n);await new Promise(r=>setTimeout(r,30))}};
   G.skyT=dev.createTexture({size:[192,192],format:H,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING}).createView();
@@ -3353,7 +3353,7 @@ function writeU(dt,to=G.U){
     u.set([...c.pE,RE, ...q, A.e[0],A.u[0],A.s[0],Math.sqrt(y*(2*RE+y))/(RE+y), A.e[1],A.u[1],A.s[1],(S.t/3600+FO.sun/3600)*.0011, A.e[2],A.u[2],A.s[2],5.5, ...s.T,10, ...turnJ(s.T,q,-1),s.night?sstep(2e4,9e4,y):1, ...B[0],0, ...B[1],[3e4,1.3e4,3e4,3e4,2.6e4][S.env], ...w.gx, w.gy[0],w.gy[1],window.__RO??kickOf(),window.__SG??.029, LT.kh,LT.kz,LT.vt,cv.height, ...volc(),Math.min(1,S.dets[0]?.X.vol?S.dets[0].X.vol.li*sstep(8,40,S.t)*sstep(LATE+900,LATE,eT()):0),S.dets[0]?.X.vol?.v||0, ...aur(), ...roomRm()],o);
     // the rows above are the axes one by one, the shader wants them as columns
     for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}
-    const M=hmSync(),f=Math.fround;u.set([c.p[0]-f(c.p[0]),c.p[1]-f(c.p[1]),c.p[2]-f(c.p[2]),HM.wood, HM.x,HM.z,HM.c,HM.n, M[0],M[1],0,0],o+64)}
+    const M=hmSync(),f=Math.fround;u.set([c.p[0]-f(c.p[0]),c.p[1]-f(c.p[1]),c.p[2]-f(c.p[2]),HM.wood, HM.x,HM.z,HM.c,HM.n, M[0],M[1],G.P.ter?0:1,0],o+64)}
   if(to===G.U){shadowCams(u,s.d);u[132+MAXD*DF+51]=Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
 // light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
 const SHL=[0,0,0];
@@ -3478,7 +3478,7 @@ function render(dtR){
   if(nr&&S.dets.length&&S.env!==2)d(P.pchunk,{0:U,1:G.prt,10:G.skyT,11:G.sC,13:G.lt,...SM},36,5000);
   if(S.fleet&&S.env===2)d(P.ship,{0:U,10:G.skyT,11:G.sC,13:G.lt},360,26);
   if(S.env===1)for(const t of fallen(inView())){const D=Math.hypot(t.x-last.c.p[0],t.z-last.c.p[2]),B={...NB,5:G.insB};if(D-t.r<620)d(P.rub0,B,600,t.n,0,0,t.i);if(D-t.r<260)d(P.rub1,B,720,t.n,0,0,t.i);if(D+t.r>620)d(P.rub2,B,54,t.n,0,0,t.i)}
-  const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){d(inRoom()&&RM.b.sunk&&P.terC||P.ter,{21:G.hmV,0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}
+  const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){const ter=inRoom()&&RM.b.sunk&&P.terC||P.ter;d(ter,{21:G.hmV,0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);if(ter){r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}}
   if(wreck)d(P.shard,{0:U,3:G.nz,4:G.sR,18:G.eaA,20:G.sE},54,2400);else d(P.globe,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,...EA},3);r.end();
   c=e.beginComputePass();const clouds=P.march;if(clouds)run(c,clouds,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
   const h=hs,h2=1-hs;if(!clouds)run(c,P.blank,{0:U,1:R.hi[h2],2:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));else run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;

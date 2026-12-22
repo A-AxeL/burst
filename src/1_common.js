@@ -32,7 +32,7 @@ struct Uni{
  // the room the viewer is in. rm: where, cosine and sine of its turn. rn: half width and depth, height of its floor (below zero: it takes up the whole plot), on (2: dug in)
  rm:vec4f,rn:vec4f,
  // eo: what is left of the eye's place after rounding to single precision, and how wooded the real map is there
- // hm: the real relief around the viewer, a grid of numbers in hmT: place of its first cell, size of a cell. mc: the middle of the ground mesh, always whole multiples of 16 m
+ // hm: the real relief around the viewer, a grid of numbers in hmT: place of its first cell, size of a cell. mc: the middle of the ground mesh, always whole multiples of 16 m, and z: 1 while the shader of the close-up ground is still being compiled and the globe stands in for it
  eo:vec4f,hm:vec4f,mc:vec4f
 };
 @group(0) @binding(0) var<uniform> U:Uni;
