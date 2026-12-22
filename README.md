@@ -4,7 +4,9 @@ Explosion sandbox: nuclear, hydrogen, antimatter, conventional, fuel-air, gas ta
 
 ## Website
 
-The whole simulator is one page, `dist/index.html`, so any host for plain files will do. On GitHub, `.github/workflows/pages.yml` builds it and puts it on GitHub Pages each time `main` changes; in the repository's settings, under Pages, the source has to be set to GitHub Actions once. It needs a browser with WebGPU.
+https://a-axel.github.io/burst/
+
+The whole simulator is one page, `dist/index.html`, so any host for plain files will do. Here `.github/workflows/pages.yml` builds it each time `main` changes and puts it on the `gh-pages` branch, which GitHub Pages serves. It needs a browser with WebGPU.
 
 ## Layout
 
