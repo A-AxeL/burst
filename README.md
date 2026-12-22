@@ -2,6 +2,10 @@
 
 Explosion sandbox: nuclear, hydrogen, antimatter, conventional, fuel-air, gas tanks, stockpiles, asteroids, orbital rods, volcanoes and bursts in space. WebGPU, no dependencies. Open `dist/index.html` in Chrome or Edge.
 
+## Website
+
+The whole simulator is one page, `dist/index.html`, so any host for plain files will do. On GitHub, `.github/workflows/pages.yml` builds it and puts it on GitHub Pages each time `main` changes; in the repository's settings, under Pages, the source has to be set to GitHub Actions once. It needs a browser with WebGPU.
+
 ## Layout
 
 - `src/1_common.js` shared shader code and the fluid solver
