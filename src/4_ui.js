@@ -206,10 +206,16 @@ $('#map').onclick=e=>{const r=e.target.getBoundingClientRect();if(!FO.mc)return;
 // m: one line, or a headline and the lines under it. act: a button, [what it says, what it does]
 function fail(m,act){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.textContent='';[].concat(m).filter(Boolean).forEach((x,i)=>{const e=document.createElement(i?'p':'b');e.textContent=x;f.append(e)});if(act){const b=document.createElement('button');b.textContent=act[0];b.onclick=act[1];f.append(b)}}
 const UA=navigator.userAgent,BR=/Firefox/.test(UA)?'Firefox':/Edg\//.test(UA)?'Edge':/OPR\//.test(UA)?'Opera':/Chrome\//.test(UA)?'Chrome':/Safari/.test(UA)?'Safari':'This browser',again=()=>location.reload();
+// what the browser itself draws with: the name of the card, or '' when it has none and does everything on the processor
+const glCard=()=>{try{const g=document.createElement('canvas').getContext('webgl'),x=g.getExtension('WEBGL_debug_renderer_info'),n=String(g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER));g.getExtension('WEBGL_lose_context')?.loseContext();return/SwiftShader|Basic Render|llvmpipe|Software/i.test(n)?'':(n.match(/^ANGLE \([^,]*, (.*?)(?: \(0x| Direct3D|, | OpenGL|\)$)/)||[0,n])[1]}catch{return''}};
+let sees=null;
 // no graphics card, and why not. s: seconds spent asking so far, 0: got it
 function waiting(s,why){if(!s){$('#fail').hidden=true;if(!window.__ready)$('#load').hidden=false;return}
-  fail(BR==='Firefox'?['Firefox is not giving this page the graphics card.','Your acceleration setting may be fine: Firefox decides this separately, by graphics driver. Update the driver and Firefox, or open this page in Chrome or Edge, where Burst is tested.',why&&'Firefox says: '+why]
-   :[BR+' is not giving this page the graphics card yet. Still trying.','This happens for about two minutes after the graphics driver has restarted, even with acceleration turned on. Burst starts by itself as soon as it gets the card.',s>20&&`To get it back at once, type ${BR==='Edge'?'edge':'chrome'}://restart in the address bar. Closing the window is often not enough, because ${BR} keeps running in the background.`,why&&BR+' says: '+why],['Try again now',again])}
+  sees??=glCard();
+  fail(sees===''?[BR+' is running without the graphics card right now.','Browsers switch acceleration off by themselves after the graphics driver has crashed, even while the setting still says on.',`Close every ${BR} window, also its icon next to the clock, and open it again. If that does not help, turn graphics acceleration off and on again in the settings of ${BR}, then restart the PC.`]
+   :[BR+' has not handed over the graphics card yet. Still trying.',`It does see your card (${sees}), so acceleration is on. Burst also needs WebGPU, and ${BR} only allows that on fairly recent cards with an up-to-date driver.`,
+     s>6&&'Update the graphics driver from the maker of the card (AMD, NVIDIA or Intel) and restart the PC.',s>6&&/Intel|UHD|Iris|Radeon\(TM\)/i.test(sees)&&`Laptops often have a second, faster card: Windows Settings, System, Display, Graphics, add ${BR} and choose High performance.`,
+     'Straight after a driver crash the card is held back for about two minutes. Burst starts by itself as soon as it gets it.',why&&BR+' says: '+why],['Try again now',again])}
 const NOGPU=()=>!isSecureContext?['This page needs a safe address.','Put https:// in front of the address and open it again.']
   :BR==='Firefox'?['This Firefox has no WebGPU, which Burst draws with.','Update Firefox to the newest version, or open this page in Chrome or Edge. The long-term support version of Firefox does not have it.']
   :BR==='Safari'?['This Safari has no WebGPU, which Burst draws with.','It comes with Safari 26. Update the system, or use Chrome on a computer.']
@@ -221,7 +227,7 @@ function lost(){let a=null;try{a=JSON.parse(sessionStorage.getItem('burst-lost')
   else fail(['The graphics driver restarted.',i>0?`This picture quality may be too much for it.`:'Another program may be using the card heavily.'],i>0?['Start again on '+Q[i-1],low]:['Start again',again])}
 // a plain http address gets no graphics card
 if(location.protocol==='http:'&&!isSecureContext)location.replace('https:'+location.href.slice(5));
-(async()=>{try{await initGPU();camera(0.01);preset(0);if(innerWidth>640)show('pre');$('#load').hidden=true;window.__ready=1;if(!window.__manual){requestAnimationFrame(loop);setTimeout(G.later,60)}}catch(e){console.error(e);window.__fail=String(e);fail(e.message==='nogpu'?NOGPU():['Burst could not start.',e.message||String(e)],['Try again',again])}})();
+(async()=>{try{await initGPU();camera(0.01);preset(0);if(innerWidth>640)show('pre');$('#load').hidden=true;window.__ready=1;if(G.died)toast(`The browser closed while Burst was running last time, so it now starts on ${S.q}. You can change that under Settings.`,12e3);if(!window.__manual){requestAnimationFrame(loop);setTimeout(G.later,60)}}catch(e){console.error(e);window.__fail=String(e);fail(e.message==='nogpu'?NOGPU():['Burst could not start.',e.message||String(e)],['Try again',again])}})();
 // the stick: how far the knob is pushed sets the speed; let go and it springs back
 {const st=$('#stick'),kn=st.querySelector('i');let id=null,c=[0,0];const R=46;
  const mv=e=>{let dx=e.clientX-c[0],dy=e.clientY-c[1];const l=Math.hypot(dx,dy);if(l>R){dx*=R/l;dy*=R/l}kn.style.transform=`translate(${dx}px,${dy}px)`;const m=Math.min(l/R,1),a=m<.15?0:(m-.15)/.85;STK.x=dx/R*a/Math.max(m,1e-3);STK.y=-dy/R*a/Math.max(m,1e-3)};
@@ -235,5 +241,8 @@ if(location.protocol==='http:'&&!isSecureContext)location.replace('https:'+locat
 if(TOUCH)document.body.classList.add('touch');
 $('#gr-run').onclick=async()=>{const g=$('#gr');g.hidden=false;g.textContent='Checking…';g.textContent=await gfxReport()};
 // the first time the graphics system complains, say where to look
-window.gfxWarn=()=>{if(window.__gw)return;window.__gw=1;const d=document.createElement('div');d.id='gw';d.textContent='The graphics chip reported an error. Settings, Graphics report shows it.';document.body.append(d);setTimeout(()=>d.remove(),6000)};
+function toast(m,ms=6000){$('#gw')?.remove();const d=document.createElement('div');d.id='gw';d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),ms)}
+window.gfxWarn=()=>{if(window.__gw)return;window.__gw=1;toast('The graphics chip reported an error. Settings, Graphics report shows it.')};
+// said once: this is more than the card can do
+function heavy(){if(heavy.n)return;heavy.n=1;toast(S.q==='Low'?'This is a lot for your graphics card, so Burst draws a smaller picture.':'This is a lot for your graphics card, so Burst draws a smaller picture. A lower quality under Settings runs better.',9000)}
 

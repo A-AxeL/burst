@@ -116,6 +116,16 @@ async function cardSpeed(){const n=64,t=dev.createTexture({size:[n,n,n],dimensio
   const b=dev.createBindGroup({layout:p.getBindGroupLayout(0),entries:[{binding:0,resource:t.createView()},{binding:1,resource:dev.createSampler({magFilter:'linear',minFilter:'linear',addressModeU:'repeat',addressModeV:'repeat',addressModeW:'repeat'})},{binding:2,resource:o.createView()}]});
   const T=async k=>{const a=performance.now();for(let i=0;i<k;i++){const e=dev.createCommandEncoder(),c=e.beginComputePass();c.setPipeline(p);c.setBindGroup(0,b);c.dispatchWorkgroups(32,32);c.end();dev.queue.submit([e.finish()])}await dev.queue.onSubmittedWorkDone();return performance.now()-a};
   await T(1);let k=1,m=await T(1);while(m<24&&k<512){k=Math.min(512,k*(m<6?4:2));m=await T(k)}t.destroy();o.destroy();return m/k}
+// the quality to start with, from how fast the card is. What the viewer has chosen stays, unless the browser died with it the last time
+async function settle(){let had=null,q='';try{had=JSON.parse(localStorage.getItem('burst')||'{}').q;const r=JSON.parse(localStorage.getItem('burst-run')||'null');if(r&&Date.now()-r.t>5e3&&Date.now()-r.t<864e5)q=r.q}catch{}
+  const m=await cardSpeed().catch(()=>.06),px=cv.clientWidth*cv.clientHeight*Math.min(devicePixelRatio||1,2)**2/1.23e6,sp=G.speed=.055/m,s=sp/Math.max(px,.4)**.6,Q=['Low','Medium','High','Ultra'],top=PHONE?0:s>.3?2:s>.1?1:0;
+  if(!QUAL[had])S.q=Q[top];
+  if(q&&Q.indexOf(S.q)>=Q.indexOf(q)&&q!=='Low'){S.q=Q[Q.indexOf(q)-1];G.died=1;save()}
+  // the first pictures are drawn as small as a card like this may need. The size climbs from there within seconds if there is room
+  if(s<.6)dynV=.5;if(s<.05)dyn=.6;
+  // a note that Burst is running, wiped when the page is left. Finding it at the start means the browser went down
+  const on=()=>{try{localStorage.setItem('burst-run',JSON.stringify({t:Date.now(),q:S.q}))}catch{}},off=()=>{try{localStorage.removeItem('burst-run')}catch{}};
+  on();setInterval(()=>document.hidden||on(),2000);addEventListener('pagehide',off);document.addEventListener('visibilitychange',()=>document.hidden?off():on())}
 /* Asks the browser for the graphics card. A refusal need not be final: for about two minutes after a graphics driver has restarted, browsers give the card to nobody, and that looks exactly as if acceleration were switched off.
    So keep asking, with every kind of request there is, and tell the viewer what is going on meanwhile */
 async function getCard(){
@@ -126,7 +136,7 @@ async function getCard(){
       waiting(0);return a}catch(e){why=e.message||String(e)}
     const s=(performance.now()-t0)/1000;if(s>600)throw Error('nocard '+why);if(s>1.5)waiting(s,why);await new Promise(r=>setTimeout(r,n<4?400:2500))}}
 async function initGPU(){
-  const ad=await getCard();dev.lost.then(i=>{if(i.reason!=='destroyed'){G.dead=true;lost()}});
+  const ad=await getCard();if(!window.__manual)await settle();dev.lost.then(i=>{if(i.reason!=='destroyed'){G.dead=true;lost()}});
   G.ad=ad;G.errs=[];G.cmsg=[];const note=m=>{if(G.errs.length<12&&!G.errs.includes(m)){G.errs.push(m);window.gfxWarn?.()}};dev.lost.then(i=>note('device lost: '+i.reason+' '+i.message));dev.addEventListener('uncapturederror',e=>{console.error('GPU',e.error.message);note(e.error.message.slice(0,400))});
   ctx=cv.getContext('webgpu');fmt=navigator.gpu.getPreferredCanvasFormat();ctx.configure({device:dev,format:fmt,alphaMode:'opaque'});
   G.U=dev.createBuffer({size:ubuf.byteLength,usage:72});G.shk=dev.createBuffer({size:MAXD*64*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
@@ -402,10 +412,11 @@ function advance(want,real){const all=()=>{tick(want);flush();debt=lagT=0;solved
   // the longest step that stays true: a few cells of flow, a fraction of the ball's growth, and never so long that air which was pushed up and swings back (once round in five minutes) is caught at the wrong end of its swing
   const c=dom.L/N/umax,grow=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),lim=Math.min(3*c,grow,late()?12:20);
   // the graphics card can afford about sixty steps a second. When that is not enough the clock has to go slower
-  const can=clamp(real*480,2,16)*(grow<1e8?2:1),w=Math.min(want,lim*can/8),d=clamp(Math.min(.7*c,grow*.6),w*8/can,lim);
+  const can=clamp(real*480,2,need>40?4:12)*(grow<1e8&&need<=40?2:1),w=Math.min(want,lim*can/8),d=clamp(Math.min(.7*c,grow*.6,Math.max(.12*c,.12*w/real)),w*8/can,lim); // no fewer than eight steps for every second that is watched, or the start of the rise comes out coarse
+ 
   tick(w);part=Math.min(part+w*8/d,can+1);
   for(;part>=1;part--){if(!fx){if(debt<=0)break;begin(Math.min(debt,lim*1.3))}slice()}
-  const aim=1.5*d*sstep(1,2.5,S.dets[0].t/S.dets[0].ts);lagT+=clamp(aim-lagT,-.5*w,.4*w)}
+  const aim=1.5*d*sstep(1,2.5,S.dets[0].t/S.dets[0].ts);lagT+=clamp(aim-lagT,-.5*w,.5*w)}
 function begin(dt){
   debt=Math.max(debt-dt,0);const old=snap();ageStep();domStep(dt);
   phi+=Math.min(dt*umax/dom.L*(S.kind==='vol'?26:8.5),.2);rA=0;rB=0;const pb=(phi+.5)%1,pp=simStep.pb??pb;
@@ -685,10 +696,12 @@ function pace(now){checkT=now+350;if(gaps.length>=30){const g=[...gaps].sort((a,
   if(cost.length<8)return;{const c=[...cost].sort((a,b)=>a-b);need=c[Math.floor(c.length*.8)]}
   // about 60 pictures a second is what the picture may be made smaller for. The clouds go first, they are soft anyway. Houses and trees only lose sharpness below Ultra, and only after that
   const most=Math.max(1,Math.floor(20.9/Tr+.1)),room=most*Tr*.86,low=Math.max(1,Math.ceil(7.9/Tr-.1)),fits=k=>need*1.12+.4<k*Tr&&cpuT*1.2+.5<k*Tr;
-  if(S.autoRes!==false&&now>resT){const lo=LOWR[S.q];
+  // far too slow: everything small at once, below what the chosen quality would allow. A card that is kept busy for seconds gets its driver restarted
+  if(S.autoRes!==false&&need>4*room&&(dynV>.5||dyn>.4)){dynV=.5;dyn=need>8*room?.4:Math.max(.4,dyn-.25);beat=most;forget();heavy();return}
+  if(S.autoRes!==false&&now>resT){const lo=Math.min(LOWR[S.q],dyn);
     if(need>room&&(dynV>.55||dyn>lo+.01)){const f=need/room;if(dynV>.55)dynV=Math.max(.5,dynV-(f>1.6?.25:.125));else dyn=Math.max(lo,dyn-(f>1.4?.1:.05));beat=most;resT=now+900;forget();return}
     // larger again only when the card is sure to manage it
-    const up=dyn<1?[Math.min(1,dyn+.05),dynV]:dynV<1?[1,Math.min(1,dynV+.125)]:null;
+    const up=dyn<1?[Math.min(1,dyn+(dyn<.7?.1:.05)),dynV]:dynV<1?[1,Math.min(1,dynV+.125)]:null;
     if(up&&need*((up[0]*up[1])/(dyn*dynV))**2*1.1<room&&now>resT+4000){[dyn,dynV]=up;resT=now+1500;forget();return}}
   if(!fits(beat)){beat=Math.min(beat+1,Math.max(low,Math.ceil(120/Tr)));if(now-trialT<5000)hold=Math.min(hold*2,12e4);forget()}
   else if(beat>low&&(need*1.35+.4<(beat-1)*Tr||now>trialT+hold&&need*1.12<(beat-1)*Tr)){beat--;trialT=now;forget()}
@@ -701,7 +714,8 @@ function loop(now){
   if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)&&G.simOK()){const t0=S.t;
     if(stepOnce){simStep(Math.max(speedNow()/30,.002));stepOnce=false}else{const r=dt>.05?.05:dt;advance(r*speedNow(),r);const q=(S.t-t0)/r;rate=S.bomb?q:mix(rate,q,1-Math.exp(-dt*9))}}
   render(dt);pin();soundFrame(dt);foFrame(now);const t1=performance.now();cpuT=mix(cpuT,t1-c0,.08);busy++;
-  dev.queue.onSubmittedWorkDone().then(()=>{busy--;const t=performance.now();if(cost.push(t-Math.max(t1,doneT))>28)cost.shift();doneT=t});
+  dev.queue.onSubmittedWorkDone().then(()=>{busy--;const t=performance.now();if(cost.push(t-Math.max(t1,doneT))>28)cost.shift();if(t-t1>450&&G.sOK&&S.dets.length&&cost.length<9&&!document.hidden){while(cost.length<9)cost.push(t-t1);checkT=0}doneT=t}); // one very slow picture is warning enough
+
   if(now-hudT>120){hudT=now;hud()}}
 // what the graphics report shows: the chip, its limits, what it complained about, and checks of the parts that have gone wrong on phones
 async function gfxReport(){const a=G.ad,i=a?.info||{},L=dev.limits,o=[];o.push(`Burst ${document.querySelector('#h-f')?.parentNode?.textContent.match(/v[\d.]+/)?.[0]||''}, ${navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,160)}`);
