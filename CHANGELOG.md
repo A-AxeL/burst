@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.23.1 - 2026-12-21
+- Fixed: 0.23.0 could stop at start with "Could not start the renderer: Failed to fetch". The embedded planet maps and sounds were read with a browser request that some page hosts block; they are now decoded directly. If a planet map still can't be read, the simulator starts anyway with a plain Earth instead of stopping.
+
 ## 0.23.0 - 2026-12-21
 A clean-up and speed-up. Nothing looks different except where noted: the old and new versions were rendered side by side from the same starting point, and the pictures match pixel for pixel.
 - Starts about a third faster. The rooms (their shaders, picture atlas and shadow maps) are made the first time you go inside, not at every start, and the embedded sounds and planet maps are decoded by the browser itself instead of a slow loop.
