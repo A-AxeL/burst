@@ -440,7 +440,7 @@ function observe(p,dt){
   const ds=Math.max(S.t-OB.lastT,0);OB.nP=clamp(Math.ceil(ds/.05),1,6);OB.dtP=Math.min(ds/OB.nP,.05);OB.lastT=S.t;if(!S.dets.length){OB.nP=1;OB.dtP=Math.min(dt,.04)}
   OB.conc*=Math.exp(-dt*.32);OB.kd=Math.max(0,OB.kd-dt);
   for(const D of S.dets)if(!D.felt){const d=Math.hypot(p[0]-D.x,p[1]-D.h,p[2]-D.z);if(D.t>=tabAt(D.T,d,0)){D.felt=true;const dp=tabAt(D.T,d,1),o=[(p[0]-D.x)/d,(p[2]-D.z)/d];
-    const rm=inRoom(),IN=rm?ROOMK[RM.k]:[1,1,1];cam.shake=Math.min(1.6,cam.shake+(dp*6+.03)*IN[2]);if(!away()&&!CALM){OB.conc=Math.max(OB.conc,sstep(.06,.55,dp*IN[0]));if(dp*IN[1]>.10&&S.cam==='ground'){OB.kd=Math.min(2+dp*IN[1]*9,6.5);OB.kt=OB.kd}OB.kv=[o[0]*Math.min(dp*38,24),o[1]*Math.min(dp*38,24)]}
+    const rm=inRoom()&&RM.in,IN=rm?ROOMK[RM.k]:[1,1,1];cam.shake=Math.min(1.6,cam.shake+(dp*6+.03)*IN[2]);if(!away()&&!CALM){OB.conc=Math.max(OB.conc,sstep(.06,.55,dp*IN[0]));if(dp*IN[1]>.10&&S.cam==='ground'){OB.kd=Math.min(2+dp*IN[1]*9,6.5);OB.kt=OB.kd}OB.kv=[o[0]*Math.min(dp*38,24),o[1]*Math.min(dp*38,24)]}
     hit(dp,d,D.W,D);if(rm){RM.kx=toRm([OB.kv[0]*IN[1]*.35,0,OB.kv[1]*IN[1]*.35]);RM.kx=[RM.kx[0],RM.kx[2]];OB.kv=[0,0];roomHit(dp,o)}}}
 }
 /* ---------- uniforms ---------- */
@@ -573,9 +573,9 @@ function camera(dt){
   const gs=S.cam==='ground',tq=performance.now()/1000,n1=(a,b)=>Math.sin(tq*a+b)*.6+Math.sin(tq*a*1.73+b*2.1)*.4;let roll=0;
   if(S.bomb)cam.shake=0;else cam.shake*=Math.exp(-dt*(away()?1.1:.75));
   if(!CALM){
-    const buf=away()?0:clamp(OB.wind/90,0,1.2)*(inRoom()?RM.open*.4:1),q=cam.shake+buf*.9+OB.seis*.22*(S.cam==='fly'?.2:1),sh=q*.026;
+    const buf=away()?0:clamp(OB.wind/90,0,1.2)*(inRoom()&&RM.in?RM.open*.4:1),q=cam.shake+buf*.9+OB.seis*.22*(S.cam==='fly'?.2:1),sh=q*.026;
     f=V.norm(V.add(f,[n1(31,0)*sh,n1(37,1)*sh,n1(29,2)*sh]));roll=n1(19,3)*sh*1.6;
-    if(!away()){const qk=inRoom()?.35:1;p=V.add(p,[n1(23,4)*q*.10*qk,n1(27,5)*q*.07*qk,n1(21,6)*q*.10*qk]);
+    if(!away()){const qk=inRoom()&&RM.in?.35:1;p=V.add(p,[n1(23,4)*q*.10*qk,n1(27,5)*q*.07*qk,n1(21,6)*q*.10*qk]);
       if(gs){if(inRoom()){const k=toRm([OB.kv[0],0,OB.kv[1]]);RM.kx[0]+=k[0]*dt*2.2;RM.kx[1]+=k[2]*dt*2.2}else{cam.gp[0]+=OB.kv[0]*dt;cam.gp[1]+=OB.kv[1]*dt}OB.kv=OB.kv.map(x=>x*Math.exp(-dt*3.2));
         // thrown to the ground, then back up
         if(OB.kd>0){const x=OB.kt-OB.kd,dn=sstep(0,.45,x)*sstep(0,1.6,OB.kd),side=Math.sin(OB.kt*7)>0?1:-1;p[1]-=((inRoom()?RM.b.h||.6:eyeH())-.38)*dn;roll+=side*.95*dn;f=V.norm(V.add(f,[0,.42*dn+.5*Math.sin(Math.min(x*5,Math.PI))*Math.exp(-x),0]))}}}

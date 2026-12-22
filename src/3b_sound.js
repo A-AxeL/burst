@@ -4,7 +4,7 @@
 let ac=null,A=null;
 const CL={}; // decoded recordings
 const LOOPS=__LOOPS__;
-function loadClips(){for(const k in SND)fetch('data:audio/mpeg;base64,'+SND[k]).then(r=>r.arrayBuffer()).then(u=>ac.decodeAudioData(u)).then(b=>{CL[k]=b},e=>console.warn('sound',k,e))}
+function loadClips(){for(const k in SND)Promise.resolve().then(()=>ac.decodeAudioData(b64bytes(SND[k]).buffer)).then(b=>{CL[k]=b},e=>console.warn('sound',k,e))}
 const pick=a=>a[Math.random()*a.length|0],GLASS=[1,2,3,4,5,6,7,8,9,10].map(i=>'glass'+i),SNAP=[1,2,3,4,5,6,7,8].map(i=>'snap'+i);
 // one recording, placed in the world: r pitch, at delay, pan -1..1, d metres away (quieter, duller, later), hp low cut
 function clip(k,v,o={}){window.__clip?.(k);const b=CL[k];if(!b||!ac)return null;const t=ac.currentTime+.01+(o.at||0)+(o.late===0?0:(o.d||0)/340),s=ac.createBufferSource(),g=A.g(0),p=ac.createStereoPanner(),d=o.d||0,r=o.r||1;
@@ -59,7 +59,7 @@ function audioInit(){
 }
 // cutoff and loudness of what comes through the closed walls, and the note the room itself booms at
 const WALLS={car:[950,.50,92,.9],house:[620,.46,62,.5],office:[820,.48,48,.7],base:[260,.50,44,1],bunk:[130,.58,36,1.2]};
-function roomTone(t,set,dt){const on=inRoom()&&RM.b,k=RM.k,w=on&&WALLS[k],o=on?RM.open*(k==='base'?.35:k==='bunk'?.12:1):1,H=RM.hitT>=0;
+function roomTone(t,set,dt){const on=inRoom()&&RM.b&&RM.in,k=RM.k,w=on&&WALLS[k],o=on?RM.open*(k==='base'?.35:k==='bunk'?.12:1):1,H=RM.hitT>=0;
   if(on){if(A.rvK!==k){A.rvK=k;A.rv.buffer=A.rirs[k]}set(A.wall.frequency,w[0]*Math.pow(14000/w[0],o),.04);set(A.wallG.gain,mix(w[1],.95,o),.04);A.res.frequency.value=w[2];set(A.res.gain,9*(1-o*.7),.05)}else{set(A.wall.frequency,20000,.1);set(A.wallG.gain,1,.1);set(A.res.gain,0,.1)}
   set(A.rvg.gain,on?w[3]:0,.1);set(A.ins.gain,on?1:0,.1);set(A.feet.gain,1);set(A.feetIn.gain,on?.9:0,.1);
   const pw=on?RM.pw:0,v={car:[0,0,.004,.34],house:[.004,.006,.002,0],office:[.010,.05,.020,0],base:[.010,.05,.003,0],bunk:[.022,.16,.012,0]}[on?k:'']||[0,0,0,0];
@@ -72,7 +72,8 @@ function roomTone(t,set,dt){const on=inRoom()&&RM.b,k=RM.k,w=on&&WALLS[k],o=on?R
 // something in the room hits something. p: where in the room
 const RSND={cup:[GLASS,1.5,.35],pot:[GLASS,.62,.6],glass:[GLASS,1.25,.5],frame:[GLASS,1.0,.6],lamp:[GLASS,.85,.6],screen:[GLASS,.7,.7],book:[['tree1'],1.5,.35],tile:[['tree1'],1.15,.45],chair:[['metal1'],.8,.5],can:[['metal1'],1.9,.28],metal:[['metal1','metal2'],.9,.5],drum:[['metal1'],.42,.9],door:[['tree1','metal1'],.6,1],thud:[['tree1'],.75,.7],crash:[['tree2','tree1'],.35,1.6]};
 function roomSound(k,v,p){if(!ac||!A||!S.sound||!inRoom())return;const t=ac.currentTime;A.rq=(A.rq||[]).filter(x=>x>t-.12);if(A.rq.length>6)return;A.rq.push(t);const[c,r,g]=RSND[k]||RSND.thud,e=RM.eyeR||[0,0,0],d=Math.hypot(p[0]-e[0],p[1]-e[1],p[2]-e[2]),q=last.c?V.dot(toWd(V.sub(p,e)),V.norm(last.c.r))/Math.max(d,.5):0;
-  clip(pick(c),g*v*1.5/(1+d*.22),{ins:1,r:r*(.85+Math.random()*.3),pan:clamp(q*.8,-.8,.8),d:0,late:0,lp:9000,len:1.6});if(g>.5&&v>.4)clip('tree1',g*v*.5,{ins:1,r:.55,pan:q*.5,d:0,late:0,lp:1200})}
+  // outside the house the sound comes through the open air, later and duller the further away it happens
+  const I=RM.in?1:0;clip(pick(c),g*v*1.5/(1+d*.22),{ins:I,r:r*(.85+Math.random()*.3),pan:clamp(q*.8,-.8,.8),d:I?0:d,late:I?0:1,lp:I?9000:Math.max(9000/(1+d*.05),1800),len:1.6});if(g>.5&&v>.4)clip('tree1',g*v*.5,{ins:I,r:.55,pan:q*.5,d:I?0:d,late:0,lp:1200})}
 // the moment the shock takes the room
 function roomShock(dp,br,n){if(!ac||!A||!S.sound)return;const R=Math.random,b=RM.b,k=RM.k,I=(c,v,o)=>clip(c,v,{ins:1,d:0,late:0,...o}),v=clamp(.35+dp*4,.4,1.5);
   if(n)for(let i=0;i<clamp(6+br*5,6,18);i++)I(pick(GLASS),v*(i<4?1.1:.6),{at:i<4?.005+i*.02:.05+R()**1.6*1.8,r:(k==='car'?1.35:.8)+R()*.4,pan:R()*1.6-.8,hp:200});
@@ -112,7 +113,7 @@ function soundFrame(dt){
   [['siren',1,0,.75],['siren2',.955,2.1,.45]].forEach(([k,m,ph,v],i)=>{const q=(A.mot??=[0,0]),tg=pw?.86+.14*Math.sin(t*.62-ph):0;q[i]+=(tg-q[i])*(1-Math.exp(-dt/(tg>q[i]?2.4:hitNow?.25:3.6)));
     L[k].set(q[i]<.06?0:v*q[i]**2*Math.exp(-H/900),Math.max(q[i]*m,.06),.08)});
   // the viewer: footsteps at walking pace
-  const v=S.cam==='ground'&&cam.vel?Math.hypot(cam.vel[0],cam.vel[2])*(inRoom()?2.4:1):0,w1=v>.6&&OB.kd<=0?clamp(v/5,.3,1.2):0,st=inRoom()?{house:'stepWood',office:'stepDirt',base:'stepRoad',bunk:'stepRoad'}[RM.k]||'':['stepDirt','stepRoad','','stepSnow','stepWood'][S.env];
+  const v=S.cam==='ground'&&cam.vel?Math.hypot(cam.vel[0],cam.vel[2])*(inRoom()&&RM.in?2.4:1):0,w1=v>.6&&OB.kd<=0?clamp(v/5,.3,1.2):0,st=inRoom()&&RM.in?{house:'stepWood',office:'stepDirt',base:'stepRoad',bunk:'stepRoad'}[RM.k]||'':['stepDirt','stepRoad','','stepSnow','stepWood'][S.env];
   for(const k of ['stepDirt','stepRoad','stepSnow','stepWood'])L[k].set(k===st?w1*.6:0,clamp(.75+v*.05,.8,1.5),.06);
   if(gr&&lo>.05&&lv&&!night&&wood&&t>(A.song||0)){A.song=t+.6+Math.random()**2*4;clip(pick(['birds1','birds2','birds2']),.5+Math.random()*.6,{d:15+Math.random()*120,r:.82+Math.random()*.45,off:Math.random()*.75,len:.5+Math.random()*1.3,in:.06})}
   if(gr&&lo>.05&&t>A.next){A.next=t+3+Math.random()*7;const q=Math.random();
