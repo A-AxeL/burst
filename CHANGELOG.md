@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.24.0 - 2026-12-21
+- New scene, Annie house: Upshot-Knothole Annie, Nevada 1953. 16 kt on a 91 m tower and a two-storey wooden house 1,070 m away, seen from a steady camera on the ground outside it, as the test was filmed. The heat pulse chars the front of the house and the paint smokes; about two seconds later the shock arrives at nearly 8 psi and takes the house apart down to the foundation and the chimney stub. You can walk round it, or go in. The real shot was at 5:20 in the dark; here the sun is just up.
+- Houses are buildings you can walk out of. Walk into the front door and it swings open; outside you walk on the ground, step down off the porch and walk back in. The walls are boards and siding over plaster, the roof is shingled panels on rafters with eaves and gables, and there is a foundation, front steps and a brick chimney. Every piece is its own body: the shock throws, lifts or drops each one.
+- The shock now reaches the house when you are outside it too (before, it only did when you were in it).
+- Once a house is wrecked, what stood on its walls comes down after them, the upper storey and the roof last. Past about 4 psi no wall of a frame house stays up.
+- Fixed: pieces that were due to fall a moment later could be forgotten and stay hanging in the air. This affected every room.
+- The outside of a house is lit by the sky and the sun, not by the lamps inside it. Shadows and scorch now cover the whole outside, roof and chimney included.
+- Clocks have hour, minute and second hands, and stop at the moment of the shock.
+- The noise when the ground starts shaking indoors is now window panes rattling in their frames and the wooden frame creaking, instead of the chirping.
+- The sound of the shock is made again from its parts: the push of the pressure wave, the boom it rings out of the ground, the sky rumbling on in bursts, the roar of the wind behind it, the crack of its front and things tearing. Up close it is no longer a burst of hiss, and its weight sits where a phone or laptop speaker can play it. Far away it stays a dull boom with rolling thunder.
+- Wind and leaves use pink noise instead of white, and fires crackle under their roar.
+- Fixed: curtains had been drawn with the siding's board pattern.
+
 ## 0.23.1 - 2026-12-21
 - Fixed: 0.23.0 could stop at start with "Could not start the renderer: Failed to fetch". The embedded planet maps and sounds were read with a browser request that some page hosts block; they are now decoded directly. If a planet map still can't be read, the simulator starts anyway with a plain Earth instead of stopping.
 

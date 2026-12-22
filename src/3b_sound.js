@@ -25,6 +25,10 @@ function audioInit(){
   try{ac=new(window.AudioContext||webkitAudioContext)()}catch{ac=null;return}
   const sr=ac.sampleRate,buf=(sec,fn,ch=2)=>{const n=sr*sec|0,b=ac.createBuffer(ch,n,sr);for(let c=0;c<ch;c++)fn(b.getChannelData(c),n,c);return b};
   const white=buf(4,(d,n)=>{for(let i=0;i<n;i++)d[i]=Math.random()*2-1});
+  // pink noise: as much in each octave as the next, the colour of real wind and surf; white noise is a hiss nothing in nature makes
+  const pink=buf(5,(d,n)=>{let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926}for(let i=0;i<3000;i++){const t=i/3000;d[i]=d[i]*t+d[n-3000+i]*(1-t)}});
+  // a fire's crackle: sap and gas bursting, a few loud pops among many small ticks, in clumps
+  const crack=buf(7,(d,n)=>{let r=0;for(let i=0;i<n;i++){if(i%800===0)r=4+30*Math.random()**2;if(Math.random()<r/sr){const a=.15+.85*Math.random()**4,L=40+Math.random()*260|0,f=.25+.6*Math.random();let y=0;for(let j=0;j<L&&i+j<n;j++){y+=((Math.random()*2-1)-y)*f;d[i+j]+=y*a*Math.exp(-j/(L*.25))}}}});
   const brown=buf(9,(d,n)=>{let b=0,m=0;for(let i=0;i<n;i++){b=(b+.02*(Math.random()*2-1))/1.02;d[i]=b*3.5;m+=d[i]}for(let i=0;i<n;i++)d[i]-=m/n;for(let i=0;i<4000;i++){const t=i/4000;d[i]=d[i]*t+d[n-4000+i]*(1-t)}});
   const ir=buf(6,(d,n)=>{let l=0;for(let i=0;i<n;i++){const t=i/n;l+=(Math.random()*2-1-l)*mix(.5,.025,t**.45);d[i]=l*Math.exp(-t*5.2)*(1+.8*Math.exp(-(((t-.10)/.02)**2))+.6*Math.exp(-(((t-.22)/.03)**2)))}});
   const g=v=>{const x=ac.createGain();x.gain.value=v;return x},bq=(type,f,q=.7)=>{const x=ac.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x};
@@ -39,9 +43,9 @@ function audioInit(){
   // a small hard room, and a dead one full of cloth
   const rir=(sec,k)=>buf(sec,(d,n)=>{let l=0;for(let i=0;i<n;i++){const t=i/n;l+=(Math.random()*2-1-l)*k;d[i]=l*Math.exp(-t*6)*(i<90?i/90:1)}});const rv=ac.createConvolver(),rvg=g(0);chain(ins,rv,rvg,muffle);
   A={wall,res,wallG,ins,rv,rvg,rirs:{bunk:rir(1.5,.5),base:rir(.8,.4),house:rir(.4,.28),office:rir(.6,.35),car:rir(.12,.25)},loc,live:new Set(),room,wet:room(),bus,verb:vs,drive,muffle,vol,white,brown,g,bq,chain,next:0,late:0,step:0};
-  A.windF=bq('lowpass',400,.4);A.wind=loop(brown,A.windF,g(0));A.howlF=bq('bandpass',420,3.2);A.howl=loop(white,A.howlF,g(0));A.hissF=bq('highpass',1800,.4);A.hiss=loop(white,A.hissF,g(0));
-  A.sizz=loop(white,bq('highpass',4200,.5),g(0));A.fire=loop(brown,bq('bandpass',190,.5),g(0));
-  A.seis=loop(brown,bq('lowpass',48,.9),g(0));A.leaf=loop(white,bq('bandpass',3400,.5),g(0));
+  A.windF=bq('lowpass',400,.4);A.wind=loop(brown,A.windF,g(0));A.howlF=bq('bandpass',420,3.2);A.howl=loop(pink,A.howlF,g(0));A.hissF=bq('highpass',1800,.4);A.hiss=loop(white,A.hissF,g(0));
+  A.sizz=loop(white,bq('highpass',4200,.5),g(0));{const fg=g(0);fg.connect(bus);const s1=ac.createBufferSource(),s2=ac.createBufferSource();s1.buffer=brown;s2.buffer=crack;s1.loop=s2.loop=true;s1.start(0,Math.random()*3);s2.start(0,Math.random()*3);chain(s1,bq('bandpass',190,.5),fg);chain(s2,bq('highpass',700,.5),g(.9),fg);A.fire=fg} // the roar of the flames under the crackle
+  A.seis=loop(brown,bq('lowpass',48,.9),g(0));A.leaf=loop(pink,bq('bandpass',3400,.5),g(0));
   const r1=ac.createOscillator(),r2=ac.createOscillator();r1.frequency.value=5200;r2.frequency.value=5233;A.ring=g(0);r1.connect(A.ring);r2.connect(A.ring);A.ring.connect(vol);r1.start();r2.start();
   const far=bq('lowpass',1300,.4);far.connect(bus);far.connect(vs);const far2=bq('lowpass',700,.4),dl=ac.createDelay(2);dl.delayTime.value=.9;chain(far2,dl,bus);dl.connect(vs);A.lp={};for(const k in LOOPS)A.lp[k]=runs(k,k==='siren'?far:/^step/.test(k)?A.feet=A.feet||g(1):bus);A.lp.siren2=runs('siren',far2);
   A.feet.connect(bus);A.feetIn=g(0);A.feet.connect(A.feetIn);A.feetIn.connect(ins);
@@ -150,18 +154,35 @@ function echoes(p,D){const l=[];if(!p||!D)return l;const q=[D.x,Math.max(D.h,1),
   else if(S.env!==2)for(const[e,v]of[[2.1,.10],[3.4,.08],[5.2,.06]])l.push([e*(.8+.4*Math.random()),v,Math.random()*2-1,220]);
   return l}
 function blastWave(dp,d,W,D){const gen=(function*(){
-  const sr=32000,len=clamp(5+W**.22*2.6,5,15),n=sr*len|0,td=.45*Math.cbrt(Math.max(W,1e-6))*(dp+.01)**-.2,rise=clamp(d/5e5,.0004,.06),U=243*dp/Math.sqrt(1+.857*dp),wn=clamp((U/55)**.75,.06,1.5),fa=clamp(2.2e7/Math.max(d,1),120,14000),ch=[new Float32Array(n),new Float32Array(n)],nr=1/(1+d/2500),K=f=>1-Math.exp(-2*Math.PI*f/sr),ka=K(fa),kb=K(75),kc=K(260),kh=K(27),pk=clamp(.45+dp*1.6,.45,1.1);
-  const es=echoes(last.c?.p,D);let k=0;
-  for(let c=0;c<2;c++){const o=ch[c];let a1=0,a2=0,b1=0,b2=0,c1=0,c2=0,h1=0,h2=0,br=0,r1=0,r2=0,sp=0,f1=0,f2=0,gu=1,gt=1;const kd=Math.exp(-1/(sr*.0007));
-    for(let i=0;i<n;i++){const t=i/sr,x=t/td,pr=t<rise?t/rise:x<1?(1-x)*Math.exp(-.8*x):x<4.5?-.24*Math.sin(Math.PI*(x-1)/3.5):0,q=Math.abs(pr),w=Math.random()*2-1;
-      if((i&1023)===0)gt=.55+.9*Math.random();gu+=(gt-gu)*.0012; // gusts
-      const kf=Math.min(.9,2*Math.PI*(70+U*q*48)/sr);a1+=(w-a1)*kf;a2+=(a1-a2)*kf;            // the roar of the wind
-      if(Math.random()<90/sr*q*wn)sp+=(.5+Math.random())*q;sp*=kd;                                  // tearing
-      br+=(w*.02-br*.0012);r1+=(br-r1)*.010;r2+=(r1-r2)*.010;                                       // the ground and the sky rolling on
-      b1+=(w-b1)*kb;b2+=(b1-b2)*kb;                                                                  // the push itself, which a chest feels and a loudspeaker can only hint at
-      c1+=(w-c1)*kc;c2+=(c1-c2)*kc;let v=pr*.10+b2*13*gu*Math.sqrt(q)*pk+c2*3.4*gu*Math.sqrt(q)*pk+a2*gu*wn*Math.pow(q,.7)*Math.sqrt(1/kf)*2.9+sp*1.3*wn+w*nr*(Math.exp(-t/.006)*5.5+Math.exp(-t/.05)*1.5+Math.exp(-t/.28)*.22)+r2*42*(1-Math.exp(-t*2.5))*Math.exp(-t/(len*.24))*(.5+.5*gu);
-      h1+=(v-h1)*kh;v-=h1;h2+=(v-h2)*kh;v-=h2; // nothing below 20 Hz: it would only use up the loudspeaker
-      f1+=(v-f1)*ka;f2+=(f1-f2)*ka;o[i]=f2*(i>n-sr?(n-i)/sr:1);if((++k&8191)===0)yield}}
+  // what reaches the ear: the pressure wave itself, the boom it rings out of the ground and the air, the rumble of the sky rolling on in bursts,
+  // the roar of the wind behind the shock, the crack of its front, and the tearing of everything in the way. Each is made from noise or from the wave, then filtered as the distance filters it
+  const sr=32000,len=clamp(5+W**.22*2.6,5,15),n=sr*len|0,td=.45*Math.cbrt(Math.max(W,1e-6))*(dp+.01)**-.2,rise=clamp(d/5e5,.0004,.06),U=243*dp/Math.sqrt(1+.857*dp),wn=clamp((U/55)**.75,.06,1.5),fa=clamp(2.2e7/Math.max(d,1),120,14000);
+  const ch=[new Float32Array(n),new Float32Array(n)],K=f=>1-Math.exp(-2*Math.PI*f/sr),es=echoes(last.c?.p,D),R=Math.random,near=clamp(Math.log10(dp*200+1)/2.4,0,1);
+  // the rolling: bursts of rumble, close together at first and further apart as it dies away; both ears hear the same bursts so the sound stays in one place
+  const NB=n>>6,roll=new Float32Array(NB+2);{let t=.04;while(t<len){const w=.10+.45*R(),a=(.35+.65*R())*Math.exp(-t/(len*.28)),c0=t;for(let k=Math.max(0,(c0-2*w)*sr>>6);k<Math.min(NB,(c0+3*w)*sr>>6);k++){const x=(k*64/sr-c0)/w;roll[k]+=a*(x<0?Math.exp(-x*x*4):Math.exp(-x*1.3))}t+=-Math.log(R()+1e-9)/(5*Math.exp(-t/(len*.35))+.5)}}
+  // the boom: two notes the ground and air ring at, struck by the wave; a small loudspeaker plays the upper one even when it cannot play the push itself
+  const res=(f,tau)=>{const r=Math.exp(-1/(tau*sr)),w=2*Math.PI*f/sr;return[2*r*Math.cos(w),-r*r,Math.sin(w)]},[ra1,ra2,ga]=res(48,.35),[rb1,rb2,gb]=res(96+20*R(),.18);
+  let k=0;
+  for(let c=0;c<2;c++){const o=ch[c];let p0=0,p1=0,p2=0,p3=0,p4=0,p5=0,p6=0,ya1=0,ya2=0,yb1=0,yb2=0,l1=0,l2=0,m1=0,m2=0,w1=0,w2=0,tr=0,t1=0,t2=0,h1=0,h2=0,f1=0,f2=0,gu=1,gt=1,prv=0;
+    const kl=K(150),kh=K(32),kt=K(1800),kt2=K(900),kd=Math.exp(-1/(sr*.0012));
+    for(let i=0;i<n;i++){const t=i/sr,x=t/td,pr=t<rise?t/rise:x<1?(1-x)*Math.exp(-.8*x):x<4.5?-.24*Math.sin(Math.PI*(x-1)/3.5):0,q=Math.max(pr,0),wv=R()*2-1;
+      // pink noise (Kellet): equal energy in every octave, as wind and rumble have, not the hiss of white noise
+      p0=.99886*p0+wv*.0555179;p1=.99332*p1+wv*.0750759;p2=.969*p2+wv*.153852;p3=.8665*p3+wv*.3104856;p4=.55*p4+wv*.5329522;p5=-.7616*p5-wv*.016898;const pink=(p0+p1+p2+p3+p4+p5+p6+wv*.5362)*.11;p6=wv*.115926;
+      if((i&1023)===0)gt=.55+.9*R();gu+=(gt-gu)*.0012; // gusts
+      const dpr=pr-prv;prv=pr;
+      {const y=ra1*ya1+ra2*ya2+dpr*ga;ya2=ya1;ya1=y}{const y=rb1*yb1+rb2*yb2+dpr*gb*.6;yb2=yb1;yb1=y}
+      l1+=(pink-l1)*kl;l2+=(l1-l2)*kl;m1+=(l2-m1)*kh;m2+=(m1-m2)*kh;const rum=l2-m2; // 32 to 150 Hz
+      const kw=Math.min(.9,K(60+U*q*14+140*q));w1+=(pink-w1)*kw;w2+=(w1-w2)*kw; // the roar opens up as the wind gets faster
+      if(R()<(30+200*near)/sr*Math.min(1,q*3+.15*Math.exp(-t/1.5)))tr+=(.4+R())*(R()<.5?-1:1);tr*=kd;t1+=(tr-t1)*kt;t2+=(t1-t2)*kt2;
+      const rl=roll[i>>6]*(1-Math.exp(-t*8));
+      let v=pr*(.9+.9*near)                                  // the push
+        +(ya1*.9+yb1*.55)*(.6+near)                          // the boom
+        +rum*rl*(3.2-1.2*near)*(.6+.4*gu)                    // the rolling
+        +w2*gu*wn*Math.pow(q,.7)*3.4                        // the wind
+        +(t1-t2)*1.6*wn*near                                 // tearing
+        +pink*Math.exp(-t/.004)*(1.4*near+.15);             // the crack of the front
+      h1+=(v-h1)*K(22);v-=h1;h2+=(v-h2)*K(22);v-=h2;        // nothing below 22 Hz: it would only use up the loudspeaker
+      f1+=(v-f1)*K(fa);f2+=(f1-f2)*K(fa);o[i]=f2*(i>n-sr?(n-i)/sr:1);if((++k&8191)===0)yield}}
   const m=Math.min(n,sr*2.4|0);for(const[e,v,pan,f]of es){const D0=e*sr|0,kf=K(Math.min(f,fa));for(let c=0;c<2;c++){const o=ch[c],g=v*(1+(c?pan:-pan)*.6);let l=0;const src=o.slice(0,m);for(let i=0;i<m&&i+D0<n;i++){l+=(src[i]-l)*kf;o[i+D0]+=l*g}}yield}
   let mx=0;for(const o of ch)for(let i=0;i<n;i+=3)mx=Math.max(mx,Math.abs(o[i]));const b=ac.createBuffer(2,n,sr);for(let c=0;c<2;c++){const o=ch[c],q=1/Math.max(mx,.2);for(let i=0;i<n;i++)o[i]*=q;b.copyToChannel(o,c)}gen.out=gen.buf=b})();return gen}
 // get the wave of the next shock ready while it is on its way

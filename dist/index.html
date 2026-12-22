@@ -177,7 +177,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 <h3>Keys</h3>
 <dl class="keys"><dt>Space</dt><dd>Detonate</dd><dt>P, R</dt><dd>Pause, reset</dd><dt>[ ]</dt><dd>Slower, faster</dd><dt>.</dt><dd>Single step</dd><dt>1 to 6</dt><dd>Orbit, ground, fly, bomb, planet, ISS</dd><dt>F</dt><dd>Follow or aim at the cloud</dd><dt>B</dt><dd>Drop a bomb at the pointer, or double-click</dd><dt>N</dt><dd>Siren</dd><dt>H</dt><dd>Hide everything</dd></dl>
 <h3>Graphics report</h3><p class="note">If something looks wrong, go to where it happens, come back here and press Check. A screenshot of the result shows what your graphics chip is doing.</p><button id="gr-run">Check</button><pre id="gr" hidden></pre>
-<p class="note">Burst v0.23.1, <span id="h-f"></span></p></section>
+<p class="note">Burst v0.24.0, <span id="h-f"></span></p></section>
 </div>
 <aside id="hud" class="pl" hidden aria-label="Readings"><h3>At your position</h3>
 <dl class="rd"><dt>Shock</dt><dd id="h-a"></dd><dt>Peak pressure</dt><dd id="h-p"></dd><dt>Heat</dt><dd id="h-q"></dd><dt id="h-w0">Blast wind</dt><dd id="h-w"></dd><dt id="h-n0">Radiation flash</dt><dd id="h-n"></dd><dt id="h-g0">Fallout</dt><dd id="h-g"></dd><dt id="h-d0">Dose so far</dt><dd id="h-d"></dd><dt id="h-m0">Ground shake</dt><dd id="h-m"></dd><dt id="h-k0">Lost to space</dt><dd id="h-k"></dd><dt id="h-v0">Fly speed</dt><dd id="h-v"></dd></dl>
@@ -2547,7 +2547,7 @@ fn pat(k:i32,c:vec3f,u:vec2f,l:vec3f,s:f32,f:f32)->Pa{var o=Pa(c,0.,0.);let fine
   let w=fb2(u*1.3);let w2=fb2(u*13.);o.a=c*(.60+.60*w)*(.75+.45*w2);o.h=w2*.01;}
  else if(k==18){ // bricks
   let v=u/vec2f(.225,.075);let row=floor(v.y);let x=v.x+.5*fract(row*.5)*2.;let q=vec2f(fract(x)*.225,fract(v.y)*.075);let e=min(min(q.x,.225-q.x),min(q.y,.075-q.y));let id=h12(vec2f(floor(x),row)+1.);let mo=smoothstep(.0065,.004,e);let w=fb3(l*14.);o.a=mix(c*(.60+.55*id)*(.75+.5*w),vec3f(.36,.34,.31)*(.8+.3*w),mo);o.h=-mo*.005+w*.001;}
- else if(k==19){ // clapboard: painted boards lapped one over the next, a line of shadow under each lap, the paint worn thin at the bottom edges
+ else if(k==21){ // clapboard: painted boards lapped one over the next, a line of shadow under each lap, the paint worn thin at the bottom edges
   let ex=.105;let v=u.y/ex;let row=floor(v);let t=fract(v);let id=h11(row*1.7+s*3.);let w=fb2(vec2f(u.x*.9+id*20.,u.y*4.));let g=vn2(vec2f(u.x*9.+id*30.,u.y*260.));let sh=smoothstep(.10,0.,t);let wear=smoothstep(.35,.95,fb2(vec2f(u.x*3.+id*9.,u.y*30.)))*smoothstep(.3,0.,t);
   o.a=c*(.90+.10*id)*(.92+.12*w)*(1.-.45*sh*mid)*(1.-.10*g*fine);o.a=mix(o.a,vec3f(.42,.33,.24)*(.8+.3*w),wear*.55);o.h=t*.012*mid-sh*.002*mid+g*.00005*fine;o.r=.12*w+.2*wear;}
  else if(k==20){ // asphalt shingles: courses of tabs, each a slightly different batch, the slots between tabs and the shadow of the course above
@@ -2581,14 +2581,16 @@ fn crk(p:vec2f,am:f32,f:f32)->f32{if(am<=0.){return 0.;}var m=0.;for(var i=0;i<2
  let metal=step(.5,M.d.x);let f0=mix(vec3f(M.d.x),A.a,metal);let df=A.a*(1.-metal);let V0=-d;
  // close corners are darker: how far the nearest thing is at three distances from the surface
  var ao=1.;if(inside(i.p)){let q=R.cl.z;let s1=sdv(i.p+n*.05*q).w/q;let s2=sdv(i.p+n*.13*q).w/q;let s3=sdv(i.p+n*.36*q).w/q;ao=sat(1.-(.05-clamp(s1,0.,.05))*4.-(.13-clamp(s2,0.,.13))*2.2-(.36-clamp(s3,0.,.36))*.8);ao=mix(.22,1.,ao);}
- let inr=all(i.p>R.lo.xyz-.4)&&all(i.p<R.hi.xyz+.4);
+ // a house you can walk round: its outside (siding, shingles, and anything past the walls or below the floor) takes its light from the sky, not from the probes inside
+ let ext=R.fl[0].y>.5&&(k==21||k==20||i.p.x<R.lo.x-.03||i.p.x>R.hi.x+.03||i.p.z<R.lo.z-.03||i.p.z>R.hi.z+.03||i.p.y<-.04);
+ let inr=all(i.p>R.lo.xyz-.4)&&all(i.p<R.hi.xyz+.4)&&!ext;
  var E=vec3f(0);var Sp=vec3f(0);let gp=clamp(i.p+n*.10,R.lo.xyz,R.hi.xyz);
  var gi=giS(gA,gp,n)+R.buC.xyz*giS(gB,gp,n);if(!inr){gi=U.amb.xyz*PI*(.55+.45*n.y)+R.buC.xyz*R.grd.xyz*max(R.bu.y,.03)*(.5-.5*n.y);}if(thinS){gi=gi*.65+(giS(gA,gp,-n)+R.buC.xyz*giS(gB,gp,-n))*.35;}
  E+=gi*ao;
  let ns=dot(n,R.sun.xyz);let nb=dot(n,R.bu.xyz);let tr=select(0.,.55,thinS);
  if(R.sunC.x+R.sunC.y>0.&&(ns>0.||thinS)){let s=soft(0,i.p,n,R.sun.xyz,.0047,a0);E+=R.sunC.xyz*s*(max(ns,0.)+tr*max(-ns,0.));Sp+=R.sunC.xyz*s*ggx(n,V0,R.sun.xyz,ro,f0,.004);}
  if(R.buC.x>0.&&(nb>-.1||thinS)){let s=soft(1,i.p,n,R.bu.xyz,R.bu.w,a0);let w=min(R.bu.w,.6);E+=R.buC.xyz*s*(max((nb+w*.5)/(1.+w*.5),0.)+tr*max(-nb,0.));Sp+=R.buC.xyz*s*ggx(n,V0,R.bu.xyz,ro,f0,R.bu.w);}
- for(var j=0;j<4;j++){let l=R.lp[j];if(l.w<=0.){continue;}let q=l.xyz-i.p;let d2=dot(q,q);let dl=sqrt(d2);let m=q/dl;let nl=dot(n,m);if(nl<=0.&&!thinS){continue;}let o=see(i.p+n*.05,m,dl-l.w*1.5-.05,l.w/dl);let c=R.lc[j].xyz*select(1.,2.*max(m.y,0.),R.lc[j].w>.5)/(d2+l.w*l.w)*o;E+=c*(max(nl,0.)+tr*.5*max(-nl,0.));Sp+=c*ggx(n,V0,m,ro,f0,l.w/dl*.5);}
+ for(var j=0;j<4;j++){let l=R.lp[j];if(l.w<=0.||ext){continue;}let q=l.xyz-i.p;let d2=dot(q,q);let dl=sqrt(d2);let m=q/dl;let nl=dot(n,m);if(nl<=0.&&!thinS){continue;}let o=see(i.p+n*.05,m,dl-l.w*1.5-.05,l.w/dl);let c=R.lc[j].xyz*select(1.,2.*max(m.y,0.),R.lc[j].w>.5)/(d2+l.w*l.w)*o;E+=c*(max(nl,0.)+tr*.5*max(-nl,0.));Sp+=c*ggx(n,V0,m,ro,f0,l.w/dl*.5);}
  // small fires on what the flash lit
  for(var j=2;j<4;j++){let l=R.fl[j];if(l.w<=0.){continue;}let q=l.xyz-i.p;let d2=dot(q,q);let m=q/sqrt(d2);E+=vec3f(1.,.42,.12)*l.w*(.8+.2*sin(R.fy.w*13.+f32(j)*3.)*sin(R.fy.w*7.3))*sat(dot(n,m)*.7+.3)/(d2+.06);}
  // smooth things mirror the room, and through its openings the sky
@@ -2741,7 +2743,7 @@ const nearCity=(la,lo)=>{let b=null,m=1e12;for(const c of CITY){const d=arc(la,l
 function landAt(la,lo){const[c,m]=nearCity(la,lo);if(m<2e4+9e3*Math.sqrt(c.p))return 1;if(!EARTH.ok)return 0;const i=(clamp((90-la)/180*1024|0,0,1023)*2048+((((lo+180)/360*2048|0)%2048+2048)%2048))*4;if(EARTH.w[i]>120)return 2;const[r,g,b]=EARTH.g.subarray(i,i+3);return Math.min(r,g,b)>148&&b>r*.9?3:(r>g*1.07&&r>95)||(r>b*1.2&&r>150)?0:4}
 // where scenes and hand-picked ground stand when nobody has chosen a spot on the globe
 const HOME=[[37.1,-116.05],[41.6,-93.6],[11.66,162.2],[73.4,-41],[60.886,101.894]];
-const SPOT={Trinity:[33.677,-106.475],'Little Boy':[34.395,132.454],'Fat Man':[32.774,129.863],'Crossroads Baker':[11.59,165.51],'RDS-1':[50.44,77.81],'Ivy Mike':[11.67,162.19],'Ivy King':[11.56,162.35],'Upshot-Knothole Grable':[36.80,-115.92],'Castle Bravo':[11.697,165.27],'Castle Romeo':[11.69,165.26],'Plumbbob Hood':[37.15,-116.04],'Hardtack Teak':[16.73,-169.53],'Tsar Bomba':[73.85,54.5],'Storax Sedan':[37.177,-116.046],'Davy Crockett':[37.12,-116.30],
+const SPOT={Trinity:[33.677,-106.475],'Little Boy':[34.395,132.454],'Fat Man':[32.774,129.863],'Crossroads Baker':[11.59,165.51],'RDS-1':[50.44,77.81],'Ivy Mike':[11.67,162.19],'Ivy King':[11.56,162.35],'Upshot-Knothole Grable':[36.80,-115.92],'Annie house':[37.05,-116.03],'Castle Bravo':[11.697,165.27],'Castle Romeo':[11.69,165.26],'Plumbbob Hood':[37.15,-116.04],'Hardtack Teak':[16.73,-169.53],'Tsar Bomba':[73.85,54.5],'Storax Sedan':[37.177,-116.046],'Davy Crockett':[37.12,-116.30],
   Halifax:[44.67,-63.60],'Sailor Hat':[20.50,-156.68],'Minor Scale':[33.63,-106.48],Beirut:[33.901,35.519],'Meteor Crater':[35.027,-111.022],Tunguska:[60.886,101.894],Chelyabinsk:[54.8,61.1],'The end of the dinosaurs':[21.3,-89.5],'Hunga Tonga':[-20.54,-175.39],'Mount St. Helens':[46.2,-122.19],'Starfish Prime':[16.7,-169.5],'N1 moon rocket':[45.99,63.56],Tianjin:[39.04,117.74],'A string of comets':[12,-35],'Pinatubo':[15.14,120.35],'A supervolcano':[44.43,-110.67]};
 const fLL=(la,lo)=>Math.abs(la).toFixed(1)+'° '+(la<0?'S':'N')+', '+Math.abs(lo).toFixed(1)+'° '+(lo<0?'W':'E');
 const placeName=()=>{const[c,m]=nearCity(S.lat,S.lon);return m<9e4?c.n:['Desert','City','Ocean','Ice and snow','Forest and fields'][S.env]};
@@ -3216,8 +3218,9 @@ function observe(p,dt){
   const ds=Math.max(S.t-OB.lastT,0);OB.nP=clamp(Math.ceil(ds/.05),1,6);OB.dtP=Math.min(ds/OB.nP,.05);OB.lastT=S.t;if(!S.dets.length){OB.nP=1;OB.dtP=Math.min(dt,.04)}
   OB.conc*=Math.exp(-dt*.32);OB.kd=Math.max(0,OB.kd-dt);
   for(const D of S.dets)if(!D.felt){const d=Math.hypot(p[0]-D.x,p[1]-D.h,p[2]-D.z);if(D.t>=tabAt(D.T,d,0)){D.felt=true;const dp=tabAt(D.T,d,1),o=[(p[0]-D.x)/d,(p[2]-D.z)/d];
-    const rm=inRoom(),IN=rm?ROOMK[RM.k]:[1,1,1];cam.shake=Math.min(1.6,cam.shake+(dp*6+.03)*IN[2]);if(!away()&&!CALM){OB.conc=Math.max(OB.conc,sstep(.06,.55,dp*IN[0]));if(dp*IN[1]>.10&&S.cam==='ground'){OB.kd=Math.min(2+dp*IN[1]*9,6.5);OB.kt=OB.kd}OB.kv=[o[0]*Math.min(dp*38,24),o[1]*Math.min(dp*38,24)]}
-    hit(dp,d,D.W,D);if(rm){RM.kx=toRm([OB.kv[0]*IN[1]*.35,0,OB.kv[1]*IN[1]*.35]);RM.kx=[RM.kx[0],RM.kx[2]];OB.kv=[0,0];roomHit(dp,o)}}}
+    const rm=inRoom()&&RM.in,IN=rm?ROOMK[RM.k]:[1,1,1];cam.shake=Math.min(1.6,cam.shake+(dp*6+.03)*IN[2]*(S.film?.5:1));if(!away()&&!CALM&&!S.film){OB.conc=Math.max(OB.conc,sstep(.06,.55,dp*IN[0]));if(dp*IN[1]>.10&&S.cam==='ground'){OB.kd=Math.min(2+dp*IN[1]*9,6.5);OB.kt=OB.kd}OB.kv=[o[0]*Math.min(dp*38,24),o[1]*Math.min(dp*38,24)]}
+    hit(dp,d,D.W,D);if(inRoom()){ // the house takes the shock whether you are in it or out on the ground beside it; outside, it is the open air that throws you
+      const k=rm?IN[1]*.35:.35;RM.kx=toRm([OB.kv[0]*k,0,OB.kv[1]*k]);RM.kx=[RM.kx[0],RM.kx[2]];OB.kv=[0,0];roomHit(dp,o)}}}
 }
 /* ---------- uniforms ---------- */
 // mountains stand further back for bursts big enough to reach them
@@ -3349,9 +3352,9 @@ function camera(dt){
   const gs=S.cam==='ground',tq=performance.now()/1000,n1=(a,b)=>Math.sin(tq*a+b)*.6+Math.sin(tq*a*1.73+b*2.1)*.4;let roll=0;
   if(S.bomb)cam.shake=0;else cam.shake*=Math.exp(-dt*(away()?1.1:.75));
   if(!CALM){
-    const buf=away()?0:clamp(OB.wind/90,0,1.2)*(inRoom()?RM.open*.4:1),q=cam.shake+buf*.9+OB.seis*.22*(S.cam==='fly'?.2:1),sh=q*.026;
+    const buf=away()?0:clamp(OB.wind/90,0,1.2)*(inRoom()&&RM.in?RM.open*.4:1),q=cam.shake+buf*.9+OB.seis*.22*(S.cam==='fly'?.2:1),sh=q*.026;
     f=V.norm(V.add(f,[n1(31,0)*sh,n1(37,1)*sh,n1(29,2)*sh]));roll=n1(19,3)*sh*1.6;
-    if(!away()){const qk=inRoom()?.35:1;p=V.add(p,[n1(23,4)*q*.10*qk,n1(27,5)*q*.07*qk,n1(21,6)*q*.10*qk]);
+    if(!away()){const qk=inRoom()&&RM.in?.35:1;p=V.add(p,[n1(23,4)*q*.10*qk,n1(27,5)*q*.07*qk,n1(21,6)*q*.10*qk]);
       if(gs){if(inRoom()){const k=toRm([OB.kv[0],0,OB.kv[1]]);RM.kx[0]+=k[0]*dt*2.2;RM.kx[1]+=k[2]*dt*2.2}else{cam.gp[0]+=OB.kv[0]*dt;cam.gp[1]+=OB.kv[1]*dt}OB.kv=OB.kv.map(x=>x*Math.exp(-dt*3.2));
         // thrown to the ground, then back up
         if(OB.kd>0){const x=OB.kt-OB.kd,dn=sstep(0,.45,x)*sstep(0,1.6,OB.kd),side=Math.sin(OB.kt*7)>0?1:-1;p[1]-=((inRoom()?RM.b.h||.6:eyeH())-.38)*dn;roll+=side*.95*dn;f=V.norm(V.add(f,[0,.42*dn+.5*Math.sin(Math.min(x*5,Math.PI))*Math.exp(-x),0]))}}}
@@ -3556,6 +3559,7 @@ PRE.push(
  {n:'Stuck in traffic',W:100,h:900,env:1,tod:8.4,rh:.45,wind:3,cam:'ground',d:3.6,fu:.5,jk:'uranium',p:{shel:'car'},s:'In the driving seat, 3.6 km away.'},
  {n:'High-rise office',W:340,h:1500,env:1,tod:10.5,rh:.4,wind:4,cam:'ground',d:6,fu:.5,jk:'uranium',p:{shel:'office'},s:'Glass from floor to ceiling, many floors up. The worst place to stand and watch.'},
  {n:'Down in the basement',W:150,h:1000,env:1,tod:21.5,rh:.5,wind:3,cam:'ground',d:3.2,fu:.5,jk:'uranium',p:{shel:'base',siren:true},s:'One small window, a bare bulb and shelves of jars. The house above takes the blow.'},
+ {n:'Annie house',yr:1953,W:16,h:91,env:0,tod:6.4,rh:.3,wind:2,cam:'ground',d:1.07,p:{shel:'house',h2:1,hv:'out',film:1},s:'Nevada, 17 March 1953. 16 kt on a 91 m tower, and a two-storey wooden house 1,070 m away, filmed from outside. The heat pulse makes the paint smoke, then the shock takes the house apart. The real shot was at 5:20 in the dark; here the sun is just up. Walk round it, or go in.'},
  {n:'Observation bunker',W:23,h:150,env:0,tod:5.6,rh:.3,wind:4,cam:'ground',d:1.6,p:{shel:'bunk'},s:'Desert test site, 1950s. Behind 90 cm of concrete and two blocks of armoured glass, 1.6 km from 23 kt.'},
  {n:'Gas tanker on fire',kind:'gas',env:1,tod:19.2,rh:.45,wind:3,cam:'ground',d:.45,kg:5e4,p:{gaT:'propane'}},
  {n:'Fireworks factory',kind:'sto',env:4,tod:20.2,rh:.45,wind:3,cam:'orbit',d:.6,kg:2e5,p:{stT:'works'}},
@@ -3717,12 +3721,12 @@ const dirty=()=>S.dets.some(D=>!D.mk?.clean);
 S.shel??='out';
 /* materials: colour, roughness, mirror (0.04 plastic, 1 metal), kind of surface (see pat in 2g_room.js), pattern size, how easily it burns */
 const MT=[[0,0,0,1,0,0,1,0]],MI={},mat=(n,c,ro=.6,f0=.04,k=0,s=1,fl=.35)=>{MI[n]=MT.length;MT.push([...c,ro,f0,k,s,fl])};
-mat('wall',[.62,.58,.50],.85,.03,5,1,.9);mat('paint',[.74,.72,.67],.8,.03);mat('white',[.80,.79,.76],.45);mat('trim',[.78,.76,.71],.38);mat('ceil',[.80,.79,.77],.9,.03);
+mat('wall',[.62,.58,.50],.85,.03,5,1,.9);mat('paint',[.74,.72,.67],.8,.03);mat('white',[.80,.79,.76],.45);mat('trim',[.78,.76,.71],.38,.04,0,1,.6);mat('ceil',[.80,.79,.77],.9,.03);
 mat('floor',[.36,.21,.115],.36,.045,2,1,.5);mat('oak',[.40,.245,.13],.42,.045,1,1,.7);mat('walnut',[.17,.095,.055],.34,.045,1,1,.6);mat('pine',[.56,.39,.22],.6,.04,1,1,.8);mat('dark',[.09,.055,.035],.35,.045,1,1,.5);
 mat('sofa',[.115,.175,.175],.92,.03,3,1,.9);mat('cush',[.50,.27,.10],.92,.03,3,1.3,1);mat('cush2',[.52,.49,.42],.92,.03,3,1.3,1);mat('arm',[.30,.115,.065],.45,.045,11,1,.6);mat('curt',[.58,.50,.38],.95,.03,19,1,1.5);mat('lace',[.82,.80,.75],.95,.03,19,1,1.1);
 mat('blk',[.020,.020,.021],.5,.04,11,1,.5);mat('blkg',[.012,.012,.013],.07,.045,0,1,.3);mat('grey',[.21,.21,.215],.55,.04,11,1,.4);mat('lgrey',[.48,.48,.47],.55,.04,11,1,.4);
 mat('steel',[.46,.46,.45],.38,1,0,1,0);mat('chrome',[.62,.62,.62],.08,1,16,1,0);mat('brass',[.62,.42,.16],.28,1,0,1,0);mat('green',[.15,.20,.155],.5,.04,7,1,.3);mat('gsteel',[.28,.31,.30],.5,.04,7,1,.3);mat('red',[.42,.035,.025],.35,.045,7,.6,.3);mat('yel',[.55,.36,.04],.5,.04,7,1,.3);mat('galv',[.50,.51,.52],.42,1,0,1,0);
-mat('conc',[.36,.35,.33],.92,.03,4,1,.1);mat('cflo',[.27,.265,.255],.82,.035,0,1,.1);mat('blockw',[.46,.45,.43],.93,.03,12,1,.1);mat('brick',[.34,.14,.085],.9,.03,18,1,.1);mat('siding',[.82,.81,.77],.55,.04,19,1,.3);mat('shingle',[.23,.215,.20],.88,.035,20,1,.15);mat('cpt',[.17,.18,.20],.97,.02,6,1,.6);mat('tile',[.76,.75,.72],.95,.03,13,1,.3);mat('pot',[.40,.17,.09],.8,.035);mat('soil',[.05,.035,.025],1,.02,6,1,.2);
+mat('conc',[.36,.35,.33],.92,.03,4,1,.1);mat('cflo',[.27,.265,.255],.82,.035,0,1,.1);mat('blockw',[.46,.45,.43],.93,.03,12,1,.1);mat('brick',[.34,.14,.085],.9,.03,18,1,.1);mat('siding',[.82,.81,.77],.55,.04,21,1,.85);mat('shingle',[.12,.115,.11],.88,.035,20,1,.15);mat('cpt',[.17,.18,.20],.97,.02,6,1,.6);mat('tile',[.76,.75,.72],.95,.03,13,1,.3);mat('pot',[.40,.17,.09],.8,.035);mat('soil',[.05,.035,.025],1,.02,6,1,.2);
 mat('leaf',[.045,.115,.030],.5,.04,15,1,1.2);mat('clay',[.70,.66,.58],.28,.05);mat('teal',[.05,.21,.22],.3,.05);mat('book1',[.22,.04,.03],.7,.04,3,.5,.9);mat('book2',[.03,.07,.14],.7,.04,3,.5,.9);mat('book3',[.05,.10,.06],.7,.04,3,.5,.9);mat('book4',[.42,.34,.20],.7,.04,3,.5,.9);mat('page',[.72,.67,.56],.95,.02,0,1,1.2);
 mat('dec',[1,1,1],.75,.035,8,1,.8);mat('gloss',[1,1,1],.12,.045,8,1,.4);mat('scr',[4,4,4],.08,.045,9);mat('dial',[1.3,1.3,1.3],.10,.045,9);mat('bulb',[1,.72,.42],.3,.04,10,26);mat('tube',[.92,.97,1],.3,.04,10,6.5);mat('shade',[1,.74,.46],.8,.04,10,1.5,1.2);mat('led',[.1,1,.25],.3,.04,10,3);mat('ledr',[1,.06,.03],.3,.04,10,4);
 mat('wool',[.20,.22,.16],.98,.02,3,2.2,1);mat('wool2',[.24,.05,.045],.98,.02,3,2.2,1);mat('linen',[.66,.64,.58],.95,.03,3,1.4,1);mat('canvas',[.30,.27,.18],.95,.03,3,1.8,.8);
@@ -3863,24 +3867,31 @@ const monitor=(x,y,z,ry,n,w=.56)=>loose(x,y,z,{w:.05,snd:'screen'},()=>{const h=
 /* ---------- the five rooms ---------- */
 const BUILD={
  house(){const W=6.4,D=5.2,H=2.55,zf=-D/2,zb=D/2,xl=-W/2,xr=W/2;
-  Object.assign(RB,{lo:[xl,0,zf],hi:[xr,H,zb],eye:[.55,1.62,1.25],h:1.62,walk:[xl+.35,xr-.35,zf+.45,zb-.35],ext:{w:W/2+.75,d:D/2+.8,y:5.2},tm:1.15,out:1});
+  Object.assign(RB,{lo:[xl,0,zf],hi:[xr,H,zb],eye:[.55,1.62,1.25],h:1.62,walk:[xl+.35,xr-.35,zf+.45,zb-.35],ext:{w:W/2+.75,d:D/2+.8,y:S.h2?7.9:5.2},tm:1.15,out:1});
+  const UP=H+.16,H2=S.h2?2.45:0,TOP=UP+H2+(S.h2?.12:0); // the upper storey, when there is one, stands on the ceiling of the lower
   box(0,-.12,0,W,.12,D,'floor',{r:0,abs:1,nog:1});
   const st={lock:.30,frac:.46,face:1,studs:1,out:'siding'},TR0={lock:.27,w:.02};
   at(0,0,zf-.10,()=>{wallH(xl-.2,xr+.2,0,H+.16,.16,[[-1.35,1.75,.72,2.15],[-2.85,-1.95,0,2.08]],'wall',st)});
   at(xr+.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[[-.35,.95,.85,2.1]],'wall',{...st,lock:.40,face:0}),-Math.PI/2); // seen from inside this wall runs from the window side to the back
   at(xl-.10,0,0,()=>wallH(-D/2,D/2,0,H+.16,.16,[],'wall',{...st,lock:.40,face:0}),Math.PI/2);
   at(0,0,zb+.10,()=>wallH(xl-.2,xr+.2,0,H+.16,.16,[[-2.15,-1.2,0,2.06]],'wall',{...st,lock:.50,face:-1}),Math.PI);
-  {const cs={n:0,out:0,bx:prox(0,H+.011,0,W,.022,D,[.8,.79,.77],0,false)},NX=10,NZ=7;for(let i=0;i<NX;i++)for(let k=0;k<NZ;k++){cs.n++;const w=W/NX,d=D/NZ,x=mix(xl,xr,(i+.5)/NX),z=mix(zf,zb,(k+.5)/NZ);loose(x,H,z,{lock:.22+.10*Math.random()+.12*k/NZ+.06*Math.exp(-Math.min(i,NX-1-i)),w:.035,wall:1,ceil:1,seg:cs,snd:'tile'},()=>{box(0,0,0,w+.002,.022,d+.002,'ceil',{r:0,px:false,keep:1,uo:[x,0,z]});if(i%2===0)box(w/2,.022,0,.05,.14,d,'pine',{r:0,px:false})})}}
+  {const cs={n:0,out:0,bx:prox(0,H+.011,0,W,.022,D,[.8,.79,.77],0,false)},NX=10,NZ=7;for(let i=0;i<NX;i++)for(let k=0;k<NZ;k++){cs.n++;const w=W/NX,d=D/NZ,x=mix(xl,xr,(i+.5)/NX),z=mix(zf,zb,(k+.5)/NZ);loose(x,H,z,{lock:.22+.10*Math.random()+.12*k/NZ+.06*Math.exp(-Math.min(i,NX-1-i)),w:.035,wall:1,ceil:1,seg:cs,snd:'tile'},()=>{box(0,0,0,w+.002,.022,d+.002,'ceil',{r:0,px:false,keep:1,uo:[x,0,z]});if(i%2===0)box(w/2,.022,0,.05,.14,d,'pine',{r:0,px:false});if(S.h2)box(0,.162,0,w+.002,.02,d+.002,'floor',{r:0,px:false,keep:1,uo:[x,0,z]})})}}
+  if(S.h2){ // the upper walls: siding outside, plaster in, a row of windows facing each way
+   const UW=[[0,zf-.10,0,1,[[-2.3,-1.2],[-.55,.55],[1.2,2.3]],.27],[xr+.10,0,-Math.PI/2,0,[[-.6,.6]],.36],[xl-.10,0,Math.PI/2,0,[[-.6,.6]],.36],[0,zb+.10,Math.PI,-1,[[-2.0,-.9],[.9,2.0]],.45]];
+   for(const[x,z,ry,fc,ws,lk]of UW){const half=ry===0||ry===Math.PI?W/2+.2:D/2,hs=ws.map(([a,b])=>[a,b,UP+.85,UP+2.05]);
+    at(x,0,z,()=>{wallH(-half,half,UP,TOP,.16,hs,'wall',{...st,lock:lk,face:fc});for(const[a,b,c,d]of hs){pane([a+.05,c+.05,.02],[b-a-.1,0,0],[0,d-c-.1,0],0,.03+.02*Math.random());loose((a+b)/2,0,-.09,TR0,()=>{box(0,d,0,b-a+.2,.1,.025,'trim',{r:0,px:false,solid:false});box(-(b-a)/2-.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});box((b-a)/2+.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});box(0,c-.05,0,b-a+.25,.05,.06,'trim',{r:0,px:false,solid:false})})}},ry)}}
   // the roof: two slopes of shingled boards on rafters, the ridge running along the house, the eaves out over the walls. Each panel comes away by itself
-  {const y0=H+.16,hz=D/2+.18,rise=1.6,th=Math.atan2(rise,hz),ov=.45,ez=hz+ov,ey=y0-ov*Math.tan(th),L=Math.hypot(ez,y0+rise-ey),NX=7,NS=3,wx=W+.9,rs={n:0,out:0,bx:prox(0,y0+rise/2,0,wx,rise,2*hz,[.25,.24,.22],0,false)};
+  {const y0=TOP,hz=D/2+.18,rise=1.6,th=Math.atan2(rise,hz),ov=.45,ez=hz+ov,ey=y0-ov*Math.tan(th),L=Math.hypot(ez,y0+rise-ey),NX=7,NS=3,wx=W+.9,rs={n:0,out:0,bx:prox(0,y0+rise/2,0,wx,rise,2*hz,[.25,.24,.22],0,false)};
    for(const s of[-1,1])for(let i=0;i<NX;i++)for(let j=0;j<NS;j++){const f=(j+.5)/NS,x=-wx/2+(i+.5)*wx/NX,pw=wx/NX,sl=L/NS;rs.n++;
-     loose(x,ey+(y0+rise-ey)*f,s*ez*(1-f),{lock:(.20+.08*Math.random())*(s<0?1:1.25)+.06*j,w:.03,wall:1,ceil:1,roofp:1,seg:rs,face:s<0?1:-1,snd:'book'},()=>{box(0,-.03,0,pw+.002,.02,sl+.002,'pine',{r:0,px:false,keep:1});box(0,-.01,0,pw+.002,.012,sl+.002,'shingle',{r:0,px:false,keep:1,uo:[x,0,(j+.5)*sl]});if(j===0)box(0,-.17,s*(sl/2-.012)*-1,pw+.002,.16,.025,'trim',{r:0,px:false});if(i%2===0)box(0,-.17,0,.05,.14,sl,'pine',{r:0,px:false})},0,-s*th)}
+     loose(x,ey+(y0+rise-ey)*f,s*ez*(1-f),{lock:(.20+.08*Math.random())*(s<0?1:1.25)+.06*j,w:.03,wall:1,ceil:1,roofp:1,seg:rs,face:s<0?1:-1,snd:'book'},()=>{box(0,-.03,0,pw+.002,.02,sl+.002,'pine',{r:0,px:false,keep:1});box(0,-.01,0,pw+.002,.012,sl+.002,'shingle',{r:0,px:false,keep:1,uo:[x,0,(j+.5)*sl]});if(j===0)box(0,-.17,s*(sl/2-.012),pw+.002,.16,.025,'trim',{r:0,px:false});if(i%2===0)box(0,-.17,0,.05,.14,sl,'pine',{r:0,px:false})},0,s*th)}
+   // the outside of the house as six faces (centre, half sides, outward normal), for what the heat pulse does to it
+   {const lv=y0+rise-ey,nl=Math.hypot(ez,lv);RB.skin=[[[0,y0/2,zf-.18],[W/2+.2,0,0],[0,y0/2,0],[0,0,-1]],[[0,y0/2,zb+.18],[W/2+.2,0,0],[0,y0/2,0],[0,0,1]],[[xl-.18,y0/2,0],[0,0,D/2+.18],[0,y0/2,0],[-1,0,0]],[[xr+.18,y0/2,0],[0,0,D/2+.18],[0,y0/2,0],[1,0,0]],...[-1,1].map(s=>[[0,ey+lv/2,s*ez/2],[wx/2,0,0],[0,lv/2,-s*ez/2],[0,ez/nl,s*lv/nl]])]}
    // the gable ends, siding up to the ridge
    for(const sx of[-1,1])for(const sz of[-1,1])loose(sx*(W/2+.18),y0,sz*hz/2,{lock:.38,w:.02,wall:1,chunk:1,face:0,snd:'thud'},()=>sheet((u,v)=>{const z=sz*hz*u-sz*hz/2;return[0,v*rise*(1-u),z]},6,6,'siding',{w:hz,h:rise}))}
   // the foundation the floor sits on, steps up to the door, a brick chimney on the left
   for(const[x,z,w,d]of[[0,zf-.10,W+.4,.18],[0,zb+.10,W+.4,.18],[xl-.10,0,.18,D],[xr+.10,0,.18,D]])box(x,-.62,z,w,.62,d,'conc',{r:0});
   box(-2.4,-.62,zf-.18-.22,1.3,.51,.44,'conc',{r:.01});box(-2.4,-.62,zf-.18-.60,1.3,.40,.34,'conc',{r:.01});
-  for(let i=0;i<3;i++)loose(xl-.52,-.22+i*1.75,1.2,{lock:.42+.12*i,w:.02,wall:1,chunk:1,face:0,snd:'thud'},()=>box(0,0,0,.62,1.75+(i===2?.8:0),.62,'brick',{r:0,px:false,uo:[0,i*1.75,0]}));
+  {const NC=S.h2?4:3;for(let i=0;i<NC;i++)loose(xl-.52,-.22+i*1.75,1.2,{lock:.42+.12*i,w:.02,wall:1,chunk:1,face:0,snd:'thud'},()=>box(0,0,0,.62,1.75+(i===NC-1?.8+(S.h2?.35:0):0),.62,'brick',{r:0,px:false,uo:[0,i*1.75,0]}))}
   // white boards round the windows and door outside
   loose(0,0,zf-.19,TR0,()=>{for(const[a,b,c,d]of[[-1.35,1.75,.72,2.15],[-2.85,-1.95,0,2.08]]){box((a+b)/2,d,0,b-a+.2,.1,.025,'trim',{r:0,px:false,solid:false});box(a-.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});box(b+.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});if(c>0)box((a+b)/2,c-.05,0,b-a+.25,.05,.06,'trim',{r:0,px:false,solid:false})}});
   loose(xr+.19,0,0,TR0,()=>{const[a,b,c,d]=[-.35,.95,.85,2.1];box((a+b)/2,d,0,b-a+.2,.1,.025,'trim',{r:0,px:false,solid:false});box(a-.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});box(b+.05,c,0,.1,d-c,.025,'trim',{r:0,px:false,solid:false});box((a+b)/2,c-.05,0,b-a+.25,.05,.06,'trim',{r:0,px:false,solid:false})},Math.PI/2);
@@ -3910,7 +3921,7 @@ const BUILD={
   mug(-.12,.427,-.22,'teal');mug(.52,.427,-.48,'clay');loose(.18,.427,-.32,{w:.6,paper:1},()=>{box(0,0,0,.16,.004,.21,'page',{r:0});flat(0,.0045,0,.16,.21,'mag')},.4);loose(-.28,.427,-.46,{w:.8,paper:1},()=>{box(0,0,0,.30,.006,.20,'page',{r:0});flat(0,.0065,0,.20,.30,'news',Math.PI/2)},-.12);
   loose(.42,.427,-.20,{w:.03,snd:'cup'},()=>{turned(0,0,0,[[0,0],[.045,0],[.05,.008],[.11,.055],[.115,.058],[.108,.056],[.05,.014],[0,.012]],'clay',24);for(let i=0;i<5;i++)ball(Math.cos(i*1.3)*.048,.042,Math.sin(i*1.3)*.048,.034,['red','green','red','yel','green'][i],14)});
   // television on its cabinet
-  at(-2.55,0,-.0,()=>{});at(-2.62,0,-1.62,()=>{box(0,.10,0,1.0,.40,.42,'walnut',{r:.006,k:2});for(const x of[-.25,.25]){box(x,.13,.212,.46,.34,.012,'walnut',{r:.004,px:false});ball(x+(x<0?.19:-.19),.30,.228,.011,'brass',10)}for(const x of[-.44,.44])for(const z of[-.15,.15])cyl(x,0,z,.016,.10,'dark',8);loose(0,.505,0,{w:.05,snd:'screen',tv:1},()=>{box(0,0,.02,.36,.014,.20,'blk',{r:.005});box(0,.01,0,.08,.08,.03,'blk',{r:.004});box(0,.06,0,.98,.57,.035,'blk',{r:.007});card(0,.35,.0182,.955,.537,'tv','scr')})},.62);RB.glow={p:[-2.42,.85,-1.40],c:[.55,.10,.07],r:.22};
+  at(-2.55,0,-.0,()=>{});at(-1.15,0,-2.26,()=>{box(0,.10,0,1.0,.40,.42,'walnut',{r:.006,k:2});for(const x of[-.25,.25]){box(x,.13,.212,.46,.34,.012,'walnut',{r:.004,px:false});ball(x+(x<0?.19:-.19),.30,.228,.011,'brass',10)}for(const x of[-.44,.44])for(const z of[-.15,.15])cyl(x,0,z,.016,.10,'dark',8);loose(0,.505,0,{w:.05,snd:'screen',tv:1},()=>{box(0,0,.02,.36,.014,.20,'blk',{r:.005});box(0,.01,0,.08,.08,.03,'blk',{r:.004});box(0,.06,0,.98,.57,.035,'blk',{r:.007});card(0,.35,.0182,.955,.537,'tv','scr')})},0);RB.glow={p:[-1.15,.85,-2.0],c:[.55,.10,.07],r:.22};
   // bookcase on the right, floor lamp, side table with a lamp and the telephone
   at(xr-.20,0,1.75,()=>{const h=2.0,w=1.3;for(const x of[-w/2,w/2])box(x,0,0,.024,h,.30,'oak',{r:.003,solid:false});box(0,0,-.145,w,h,.008,'oak',{r:0,px:false,solid:false});for(let i=0;i<6;i++)box(0,.06+i*.384,0,w-.02,.022,.29,'oak',{r:.003});box(0,0,.12,w,.06,.02,'oak',{px:false,solid:false});prox(0,h/2,-.10,w,h,.10,[.20,.13,.09],0,false);
    for(let i=0;i<5;i++){const y=.083+i*.384;books(-w/2+.02,y,.10,i===2?11:i===4?16:26,0,{max:w-.06-(i===2?.5:i===4?.25:0)})}loose(.42,.083+2*.384,.02,{w:.03,snd:'pot'},()=>turned(0,0,0,[[0,0],[.04,0],[.075,.07],[.06,.14],[.03,.18],[.038,.20],[.03,.20]],'teal',22));loose(.28,.083+4*.384,.06,{w:.06,snd:'frame'},()=>{box(0,0,0,.17,.13,.012,'brass',{r:.003});card(0,.065,.0065,.15,.11,'photo','gloss')},-.2,-.16)},-Math.PI/2);
@@ -4060,19 +4071,34 @@ function roomBuild(k){const r=Math.random;Math.random=rng(k.length*77+k.charCode
   const n=RB.v.length/8,ab=new ArrayBuffer(n*32),f=new Float32Array(ab),q=new Uint32Array(ab);for(let i=0;i<n;i++){const o=i*8,v=RB.v;f[o]=v[o];f[o+1]=v[o+1];f[o+2]=v[o+2];q[o+3]=v[o+3];f[o+4]=v[o+4];f[o+5]=v[o+5];q[o+6]=v[o+6];f[o+7]=v[o+7]}
   RB.n=n;RB.data=f;RB.v=null;for(const b of RB.dyn){const M=b.M0,c=b.c0;b.p0=[0,1,2].map(i=>M[i*4]*c[0]+M[i*4+1]*c[1]+M[i*4+2]*c[2]+M[i*4+3]);b.R0=[M[0],M[1],M[2],M[4],M[5],M[6],M[8],M[9],M[10]];b.r=V.len(b.h)}return RB}
 const bodyReset=b=>Object.assign(b,b.wasH?{hinge:1,wasH:0}:{},{p:b.p0.slice(),R:b.R0.slice(),v:[0,0,0],om:[0,0,0],on:false,slp:0,ax:0,az:0,vx:0,vz:0,an:0,av:0,gone:0,freed:0,pend:0,die:0,hit:0,dirty:true});
-function roomReset(){if(!RM.b)return;for(const b of RM.b.dyn){bodyReset(b);if(b.bx)b.bx.off=0;if(b.seg)b.seg.out=0}for(const p of RM.b.panes)p.st=0;for(const x of RM.b.bx)if(x.part===undefined||x.part===0)x.off=0;Object.assign(RM,{q:[],wn:0,pw:1,dust:RM.k==='base'||RM.k==='bunk'?.035:.018,set:0,crack:0,cw:0,cv:0,cr:0,hitT:-1,open:0,sway:[0,0,0],sv:[0,0,0],slide:[0,0,0],slv:[0,0,0],fall:0,fv:0,bits:[],puf:[],fires:[],scor:0,Q:0,vb:RM.vs,flick:0,down:0,jolt:0,dp:0,gen2:0});RM.gi=Math.min(RM.gi,12);RM.bxD=true;roomPose()}
+function roomReset(){if(!RM.b)return;for(const b of RM.b.dyn){bodyReset(b);if(b.bx)b.bx.off=0;if(b.seg)b.seg.out=0}for(const p of RM.b.panes)p.st=0;for(const x of RM.b.bx)if(x.part===undefined||x.part===0)x.off=0;Object.assign(RM,{q:[],wn:0,pw:1,dust:RM.k==='base'||RM.k==='bunk'?.035:.018,set:0,crack:0,cw:0,cv:0,cr:0,hitT:-1,open:0,sway:[0,0,0],sv:[0,0,0],slide:[0,0,0],slv:[0,0,0],fall:0,fv:0,bits:[],puf:[],fires:[],scor:0,scDone:0,Q:0,vb:RM.vs,flick:0,down:0,jolt:0,dp:0,gen2:0});RM.gi=Math.min(RM.gi,12);RM.bxD=true;roomPose()}
 // bring the room that is asked for into being, or take it away
 function roomSync(){const want=S.cam==='ground'&&S.shel!=='out'&&BUILD[S.shel]&&!S.bomb&&G.P&&G.insEnv===S.env+S.q;if(!want){RM.on=false;return}if(!G.roomOK){G.roomInit();RM.on=false;return}
-  const key=S.shel+S.env;if(RM.key!==key){RM.key=key;RM.k=S.shel;const b=RM.list[key]??=roomBuild(S.shel);RM.b=b;
+  const key=S.shel+S.env+(S.h2&&S.shel==='house'?'2':'');if(RM.key!==key){RM.key=key;RM.k=S.shel;const b=RM.list[key]??=roomBuild(S.shel);RM.b=b;
     for(const n of['vb','pb','bb','pn','bt'])RM[n+'B']?.destroy();const B=(n,s)=>RM[n+'B']=dev.createBuffer({size:Math.max(s,64),usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});B('vb',b.data.byteLength);dev.queue.writeBuffer(RM.vbB,0,b.data);B('pb',b.parts.length*64);B('bb',Math.max(b.bx.length,1)*48);B('pn',Math.max(b.panes.length,1)*64);B('bt',BITN*48);
     const sz=[0,1,2].map(i=>b.hi[i]-b.lo[i]),g=sz.map((x,i)=>clamp(Math.round(x/(i===1?.40:.44)),5,[24,8,18][i]));RM.g=g;G.giT?.forEach(t=>t.destroy());G.giT=[0,1,2,3].map(()=>dev.createTexture({size:[g[0]*6,g[1],g[2]],dimension:'3d',format:'rgba16float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING}));G.gi=G.giT.map(t=>t.createView());RM.sd=sz.map(x=>Math.round((x+.6)/(S.shel==='car'?.045:.075)));G.sdT?.destroy();G.sdT=tex3v(RM.sd);G.sdV=G.sdT.createView();RM.gs=0;
-    RM.p=b.eye.slice();RM.want=null;RM.gi=0;RM.vs=RM.vb=1;cacheBG.clear();roomReset()}
-  if(!RM.on||!RM.want||Math.hypot(RM.want[0]-cam.gp[0],RM.want[1]-cam.gp[1])>.5){roomPlace();RM.gi=0;if(!RM.on){RM.on=true;RM.p=RM.b.eye.slice()}}}
+    RM.on=false;RM.want=null;RM.gi=0;RM.vs=RM.vb=1;cacheBG.clear();roomReset()}
+  if(!RM.on||!RM.want||Math.hypot(RM.want[0]-cam.gp[0],RM.want[1]-cam.gp[1])>.5){roomPlace();RM.gi=0;if(!RM.on){RM.on=true;roomStart()}}}
+// where you stand when a room first appears: inside by the window, or for a scene filmed from outside, out on the ground looking at the house
+function roomStart(){const b=RM.b;RM.p=b.eye.slice();RM.fy=0;RM.in=true;if(S.hv==='out'&&b.out){const o=b.view||[6,-15];RM.p=[o[0],b.h,o[1]];RM.in=false;RM.fy=undefined;const w=toWd([-o[0],0,-o[1]]);cam.aim=false;cam.fy=cam.gfy=Math.atan2(w[0],w[2]);cam.fp=cam.gfp=.10}}
 // walking about inside, and what is in the way
 function roomWalk(dt,f,r,az,ax,fast){const b=RM.b,w=b.walk,fl=V.norm(toRm([f[0],0,f[2]])),rt=V.norm(toRm([r[0],0,r[2]]));let m=V.add(V.mul(fl,az),V.mul(rt,ax));m[1]=0;const n=V.len(m),sp=b.car?.22:1.35*Math.min(fast,2);if(n>1)m=V.mul(m,1/n);const a=1-Math.exp(-dt*(n?8:11));cam.vel=cam.vel.map((x,i)=>x+([m[0]*sp,0,m[2]*sp][i]-x)*a);if(!n&&V.len(cam.vel)<.02)cam.vel=[0,0,0];
-  let x=RM.p[0]+cam.vel[0]*dt+RM.kx[0]*dt,z=RM.p[2]+cam.vel[2]*dt+RM.kx[1]*dt;RM.kx=RM.kx.map(v=>v*Math.exp(-dt*3));x=clamp(x,w[0],w[1]);z=clamp(z,w[2],w[3]);
+  let x=RM.p[0]+cam.vel[0]*dt+RM.kx[0]*dt,z=RM.p[2]+cam.vel[2]*dt+RM.kx[1]*dt;RM.kx=RM.kx.map(v=>v*Math.exp(-dt*3));if(b.out){const d=Math.hypot(x,z);if(d>90){x*=90/d;z*=90/d}[x,z]=wallBlock(b,x,z,n>.1)}else{x=clamp(x,w[0],w[1]);z=clamp(z,w[2],w[3])}
   if(!b.car)for(const s of b.sol){if(s.c[1]-s.h[1]>1.2||s.c[1]+s.h[1]<.16)continue;const dx=x-s.c[0],dz=z-s.c[2],u=dx*s.cs-dz*s.sn,v=dx*s.sn+dz*s.cs,q=.24,ox=s.h[0]+q-Math.abs(u),oz=s.h[2]+q-Math.abs(v);if(ox<=0||oz<=0)continue;let U=u,W=v;if(ox<oz)U=Math.sign(u||1)*(s.h[0]+q);else W=Math.sign(v||1)*(s.h[2]+q);x=s.c[0]+U*s.cs+W*s.sn;z=s.c[2]-U*s.sn+W*s.cs}
-  RM.p=[x,b.car?b.eye[1]:b.h,z];RM.mv=n>.1?V.len(cam.vel):0;if(RM.mv)RM.wk=(RM.wk||0)+dt*RM.mv*4.6;const h=RM.p.slice();if(RM.mv)h[1]+=Math.sin(RM.wk)*.018;const q=toWd(h);return V.add(RM.O,q)}
+  RM.in=!b.out||x>b.lo[0]&&x<b.hi[0]&&z>b.lo[2]&&z<b.hi[2];const fh=RM.in?0:standOn(b,x,z,RM.fy??0);RM.fy=RM.fy===undefined?fh:RM.fy+(fh-RM.fy)*(1-Math.exp(-dt*12));
+  RM.p=[x,b.car?b.eye[1]:RM.fy+b.h,z];RM.mv=n>.1?V.len(cam.vel):0;if(RM.mv)RM.wk=(RM.wk||0)+dt*RM.mv*4.6;const h=RM.p.slice();if(RM.mv)h[1]+=Math.sin(RM.wk)*.018;
+  // outside, your feet are on the ground, not on the house: whatever the blast does to the house does not carry you with it
+  if(!RM.in){const c=Math.cos(RM.yaw),s=Math.sin(RM.yaw);return[RM.o[0]+c*h[0]+s*h[2],RM.o[1]+h[1],RM.o[2]-s*h[0]+c*h[2]]}return V.add(RM.O,toWd(h))}
+// the ground under a spot near the house, in the house's own frame, and anything solid to step up on (the steps, the foundation)
+function groundAt(x,z){const c=Math.cos(RM.yaw),s=Math.sin(RM.yaw),wx=RM.o[0]+c*x+s*z,wz=RM.o[2]-s*x+c*z;return groundY(wx,wz)-RM.o[1]}
+function standOn(b,x,z,cur){let y=groundAt(x,z);for(const s of b.sol){const t=s.c[1]+s.h[1];if(t>cur+.3||t<y)continue;const dx=x-s.c[0],dz=z-s.c[2];if(Math.abs(dx*s.cs-dz*s.sn)<s.h[0]&&Math.abs(dx*s.sn+dz*s.cs)<s.h[2])y=t}return y}
+// what stops you walking: the pieces of wall still standing, and the door, which swings open when you push against it
+function wallBlock(b,x,z,pushing){const q=.26,lo=(RM.fy??0)+.25,hi=(RM.fy??0)+1.75;
+  for(const o of b.dyn){if(o.on&&!o.hinge||o.gone||!(o.chunk||o.hinge))continue;let R=o.R0,P=o.p0;if(o.hinge){if(Math.abs(o.an)>1.1)continue;R=rotBy(o.R0,[0,1,0],-o.an);const M=o.M0,c=o.c0;P=[0,1,2].map(i=>[M[3],M[7],M[11]][i]+R[i*3]*c[0]+R[i*3+1]*c[1]+R[i*3+2]*c[2])}
+    const yh=Math.abs(R[3]*o.h[0])+Math.abs(R[4]*o.h[1])+Math.abs(R[5]*o.h[2]);if(P[1]+yh<lo||P[1]-yh>hi)continue;
+    const dx=x-P[0],dz=z-P[2],u=R[0]*dx+R[6]*dz,v=R[2]*dx+R[8]*dz,ox=o.h[0]+q-Math.abs(u),oz=o.h[2]+q-Math.abs(v);if(ox<=0||oz<=0)continue;
+    if(o.hinge&&pushing){o.on=true;o.av=Math.max(o.av,2.4);continue}
+    let U=u,W=v;if(ox<oz)U=Math.sign(u||1)*(o.h[0]+q);else W=Math.sign(v||1)*(o.h[2]+q);x=P[0]+R[0]*U+R[2]*W;z=P[2]+R[6]*U+R[8]*W}return[x,z]}
 RM.kx=[0,0];
 // is something of the town between the window and a point in the sky? 1 = in plain sight
 function sightTo(d,far=420){if(S.env!==1||d[1]>.9)return 1;const e=RM.b.ext,o=V.add(RM.O,toWd([0,RM.k==='office'?1.5:1.7,-e.d])),h=Math.hypot(d[0],d[2])||1e-6;for(let s=2;s<far;s+=3.5){const x=o[0]+d[0]/h*s,z=o[2]+d[2]/h*s,y=o[1]+d[1]/h*s;if(y>330)break;for(const b of foot.get(Math.floor(x/110)+','+Math.floor(z/110))||[]){if(Math.abs(x-b[0])>b[2]||Math.abs(z-b[1])>b[3]||y>b[4])continue;if(Math.abs(b[0]-RM.O[0])<b[2]+e.w&&Math.abs(b[1]-RM.O[2])<b[3]+e.d)continue;if(S.dets.some(D=>{const r=Math.hypot(b[0]-D.x,D.h,b[1]-D.z);return D.t>tabAt(D.T,r,0)+1&&tabAt(D.T,r,1)>.14}))continue;return 0}}return 1}
@@ -4082,12 +4108,12 @@ const BITN=3200,cross3=V.cross;
 const rotBy=(R,w,dt)=>{const a=Math.hypot(...w)*dt;if(a<1e-7)return R;const k=V.norm(w),c=Math.cos(a),s=Math.sin(a),t=1-c,[x,y,z]=k,Q=[t*x*x+c,t*x*y-s*z,t*x*z+s*y,t*x*y+s*z,t*y*y+c,t*y*z-s*x,t*x*z-s*y,t*y*z+s*x,t*z*z+c],o=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)o.push(Q[i*3]*R[j]+Q[i*3+1]*R[3+j]+Q[i*3+2]*R[6+j]);return o};
 const ortho=R=>{const x=V.norm([R[0],R[3],R[6]]);let y=[R[1],R[4],R[7]];y=V.norm(V.sub(y,V.mul(x,V.dot(x,y))));const z=cross3(x,y);return[x[0],y[0],z[0],x[1],y[1],z[1],x[2],y[2],z[2]]};
 // the wind in the room at a place: strongest in the openings, spent a few metres further in
-function wIn(p){const b=RM.b,k=RM.open*Math.exp(-Math.max(p[2]-b.lo[2],0)/(RM.down?9:2.6))*(RM.k==='bunk'?.12:1);return[RM.w[0]*k,RM.w[1]*k,RM.w[2]*k]}
+function wIn(p){const b=RM.b;if(b.out&&(p[0]<b.lo[0]-.2||p[0]>b.hi[0]+.2||p[2]<b.lo[2]-.2||p[2]>b.hi[2]+.2||p[1]>b.hi[1]+.3))return RM.w;const k=RM.open*Math.exp(-Math.max(p[2]-b.lo[2],0)/(RM.down?9:2.6))*(RM.k==='bunk'?.12:1);return[RM.w[0]*k,RM.w[1]*k,RM.w[2]*k]}
 // the solid things in the room filed by half-metre squares of floor, so a falling bit looks only at what is under it
 function solAt(b,p){if(!b.sg){b.sg=new Map();for(const s of b.sol){const r=Math.hypot(s.h[0],s.h[2]);for(let i=Math.floor((s.c[0]-r)*2);i<=Math.floor((s.c[0]+r)*2);i++)for(let j=Math.floor((s.c[2]-r)*2);j<=Math.floor((s.c[2]+r)*2);j++){const k=i*4096+j;if(!b.sg.has(k))b.sg.set(k,[]);b.sg.get(k).push(s)}}}return b.sg.get(Math.floor(p[0]*2)*4096+Math.floor(p[2]*2))||NONE}
 const NONE=[];
-function bodies(dt){const b=RM.b,floor=b.car?.24:0,gone=RM.down,S_=b.sol,gr=toRm([0,-9.8,0]);
-  for(const o of b.dyn){if(o.hang&&!o.freed){ // a lamp on its cord
+function bodies(dt,dO){const b=RM.b,floor=b.car?.24:0,gone=RM.down,S_=b.sol,gr=toRm([0,-9.8,0]);
+  for(const o of b.dyn){if(dO&&!o.hinge)continue;if(o.hang&&!o.freed){ // a lamp on its cord
       const c=.35,L=Math.max(o.hang,.12),F=wIn(o.p0),q=Math.hypot(F[0],F[2])*.35*(o.w*8),sh=OB.seis*9+RM.jolt*14;o.vx+=(-9.8/L*Math.sin(o.ax)-c*o.vx+(F[0]*q+sh*(Math.random()-.5)*4)/L)*dt;o.vz+=(-9.8/L*Math.sin(o.az)-c*o.vz+(F[2]*q+sh*(Math.random()-.5)*4)/L)*dt;o.ax=clamp(o.ax+o.vx*dt,-1.5,1.5);o.az=clamp(o.az+o.vz*dt,-1.5,1.5);if(Math.abs(o.ax)+Math.abs(o.az)+Math.abs(o.vx)+Math.abs(o.vz)>1e-4)o.dirty=true;continue}
     if(o.hinge){if(o.on){o.av+=(wIn([o.p0[0],1,b.lo[2]])[2]*.8*(1-Math.abs(o.an)/1.9)-o.av*1.6)*dt;o.an=clamp(o.an+o.av*dt,-.2,1.75);if(o.an>=1.75&&o.av>0){if(o.av>2)roomSound('thud',Math.min(o.av/9,1),o.p0);o.av*=-.25}o.dirty=true}continue}
     if(!o.on||o.gone)continue;if(o.slp>.5&&OB.seis<.16&&RM.jolt<.01&&V.len(wIn(o.p))<2+3/Math.sqrt(o.w*20))continue;
@@ -4112,12 +4138,16 @@ function unpin(dp,o,q=1){const b=RM.b;RM.qd=o;for(const x of b.dyn){if(x.on||x.h
     loosen(x,dp,o)}}
 function loosen(x,dp,d){const b=RM.b,R=Math.random;x.on=true;x.slp=0;x.pend=0;
   if(x.chunk||x.ceil||x.roof){const M=x.M0,inw=[M[2],M[6],M[10]],sp=(3+30*Math.sqrt(dp))*(.55+.8*R())/Math.max(1,Math.sqrt(x.h[0]*x.h[1]*8));
-    if(x.roof){x.v=[d[0]*sp*.6,4+dp*14,Math.max(d[2],.3)*sp*.6];x.om=[(R()-.5)*2,(R()-.5)*.6,(R()-.5)*2];x.die=RM.hitT+2.2}
+    if(x.roofp){x.v=[d[0]*sp*.5+(R()-.5)*2,1+dp*12*R(),d[2]*sp*.5+(R()-.5)*2];x.om=[(R()-.5)*3,(R()-.5)*1.5,(R()-.5)*3]} // a roof panel is lifted and peeled off, then the wind has it
+    else if(x.roof){x.v=[d[0]*sp*.6,4+dp*14,Math.max(d[2],.3)*sp*.6];x.om=[(R()-.5)*2,(R()-.5)*.6,(R()-.5)*2];x.die=RM.hitT+2.2}
     else if(x.ceil){x.v=[d[0]*(.5+1.5*R())*Math.min(dp*4,1),-.2-.8*R(),d[2]*(.5+1.5*R())*Math.min(dp*4,1)];const ax=V.norm(cross3([0,1,0],[d[0]||1e-3,0,d[2]]));x.om=V.mul(ax,(R()<.5?-1:1)*(1+2.5*R()));x.om[1]+=(R()-.5)*.8}
     else{const k=x.face>0?1:x.face<0?.35:.6,w=x.face<0?V.mul(inw,-1):inw;x.v=[w[0]*sp*k+d[0]*sp*.35+(R()-.5)*sp*.25,(R()-.3)*sp*.18,w[2]*sp*k+d[2]*sp*.35+(R()-.5)*sp*.25];x.om=[0,0,0].map(()=>(R()-.5)*Math.min(4+dp*40,22)/(x.stud?3:1))}
     if(x.seg){x.seg.out++;if(x.seg.out>x.seg.n*.35&&!x.seg.bx.off){x.seg.bx.off=1;RM.bxD=true}}
     if(!x.roof){const c=x.p;puff(c,V.mul(x.v,.25),.14+.2*R(),.32,3.5,3,x.ceil?[.62,.60,.56]:[.55,.51,.46]);for(let i=0;i<14&&RM.bits.length<BITN-300;i++)RM.bits.push({p:V.add(c,[(R()-.5)*x.h[0]*2,(R()-.5)*x.h[1]*2,(R()-.5)*.05]),v:V.add(V.mul(x.v,.5+.6*R()),[(R()-.5)*3,R()*2,(R()-.5)*3]),a:[R()*6,R()*6,R()*6],w:[0,0,0].map(()=>(R()-.5)*40),s:.004+.02*R()**3,k:1,c:x.ceil?[.75,.73,.69]:[.66,.62,.56],al:1,lf:1e9})}
-    if(x.chunk||x.ceil){RM.wn=(RM.wn||0)+1;if(!RM.down&&(x.ceil&&RM.wn>6||RM.wn>18)){RM.down=1;for(const p of b.panes)p.st=3;for(const y of b.dyn)if(y.hang){y.freed=1;y.on=true}RM.dust=Math.min(RM.dust+.2,.6)}}
+    if((x.chunk||x.ceil)&&!x.roofp){RM.wn=(RM.wn||0)+1;if(!RM.down&&(x.ceil&&RM.wn>6||RM.wn>18)){RM.down=1;
+      // what stood on the walls comes down after them: the upper storey and the roof, the highest a little later
+      // past about 4 psi a frame house does not keep any of its walls: those still standing go over too, pushed by the wind behind the shock
+      const all=RM.dp>.28;for(const y of b.dyn)if(!y.on&&!y.pend&&!y.gone&&(y.roofp||y.chunk&&(y.p0[1]>2.75||all))){y.pend=1;(RM.q??=[]).push({x:y,t:Math.max(RM.hitT,0)+.15+.8*Math.random()+Math.max(y.p0[1]-2.7,0)*.06,L:y.p0[1]>2.75||y.roofp?.03:Math.min(RM.dp*.4,.2)})}for(const p of b.panes)p.st=3;for(const y of b.dyn)if(y.hang){y.freed=1;y.on=true}RM.dust=Math.min(RM.dust+.2,.6)}}
     if(R()<.35)roomSound(x.ceil?'tile':'thud',Math.min(.4+dp,1),x.p);return}
   const near=Math.exp(-Math.max(x.p[2]-b.lo[2],0)/3),u=Math.min(Math.sqrt(dp)*30,24)*near*(x.lock?.5:Math.min(x.w*9,1.2));
   x.v=[d[0]*u+(Math.random()-.5)*dp*8,(x.nail||x.lock?0:Math.random()*Math.min(dp*9,2.2)),Math.max(d[2],.2)*u+(Math.random()-.5)*dp*8];x.om=[0,0,0].map(()=>(Math.random()-.5)*Math.min(dp*40,9));if(x.nail&&!x.lite&&!x.tile)x.v[2]+=x.p[2]<0?.3:-.3;
@@ -4136,16 +4166,18 @@ function roomHit(dp,o){if(!RM.on)return;const b=RM.b,d=toRm([o[0],0,o[1]]),jet=M
   if(!b.car&&dp>.025||dp>.4)RM.flick=b.hard?3.2:99;
   if(b.car){RM.slv=[d[0]*dp*13,0,d[2]*dp*13];RM.sv=[d[2]*dp*9,0,-d[0]*dp*9]}if(RM.k==='office')RM.sv=[d[2]*Math.min(dp,.4)*.30,0,-d[0]*Math.min(dp,.4)*.30];
   if(RM.fires.length&&dp>.03)RM.fires=RM.fires.filter(()=>Math.random()<.5);roomShock(dp,br,n)}
-const puff=(p,v,s,al,lf,k=3,c=[.50,.46,.40])=>{if(RM.puf.length<420)RM.puf.push({p:p.slice(),v,s,al,lf,t:0,k,c,r:Math.random()*6})};
+const puff=(p,v,s,al,lf,k=3,c=[.50,.46,.40],o=0)=>{if(RM.puf.length<520)RM.puf.push({p:p.slice(),v,s,al,lf,t:0,k,c,r:Math.random()*6,o})};
 // grit from the ceiling
 function fallOut(a){const b=RM.b;if(b.car)return;const n=a*(b.hard?420:260);for(let i=0;i<n&&RM.bits.length<BITN-500;i++)RM.bits.push({p:[mix(b.lo[0],b.hi[0],Math.random()),b.hi[1]-.02-Math.random()*.05,mix(b.lo[2],b.hi[2],Math.random())],v:[(Math.random()-.5)*.4,-Math.random(),(Math.random()-.5)*.4],a:[Math.random()*6,Math.random()*6,0],w:[(Math.random()-.5)*12,(Math.random()-.5)*12,0],s:.0012+.006*Math.random()**5,k:1,c:b.hard?[.34,.33,.31]:[.62,.60,.56],al:1,lf:1e9,dl:Math.random()*1.6})}
 function roomStep(dt,dtR){const b=RM.b;RM.t+=dtR;const on=S.dets.length>0;if(!on&&RM.hitT>=0||RM.gen!==gen){RM.gen=gen;roomReset()}
-  RM.w=toRm(OB.w);RM.jolt*=Math.exp(-dt*5);if(RM.hitT>=0)RM.hitT+=dt;if(RM.q?.length&&RM.hitT>=0)RM.q=RM.q.filter(e=>{if(RM.hitT<e.t)return true;loosen(e.x,e.L,RM.qd);return false});for(const x of b.dyn)if(x.die&&RM.hitT>x.die&&!x.gone){x.gone=1;x.dirty=true}
+  RM.w=toRm(OB.w);RM.jolt*=Math.exp(-dt*5);if(RM.hitT>=0)RM.hitT+=dt;if(RM.q?.length&&RM.hitT>=0){const Q=RM.q;RM.q=[];const k=Q.filter(e=>{if(RM.hitT<e.t)return true;loosen(e.x,e.L,RM.qd);return false});RM.q.push(...k)} // what loosen queues while this runs goes in the new listfor(const x of b.dyn)if(x.die&&RM.hitT>x.die&&!x.gone){x.gone=1;x.dirty=true}
   // ground shock: things rattle and hop, dust trickles down
   const sei=OB.seis*(b.hard?1.2:RM.k==='base'?1.2:1);if(sei>.05&&dt>0){if(Math.random()<sei*dt*14)fallOut(.02+sei*.12);if(Math.random()<sei*dt*10&&!b.car)puff([mix(b.lo[0],b.hi[0],Math.random()),b.hi[1]-.02,mix(b.lo[2],b.hi[2],Math.random())],[0,-.4,0],.08+.1*Math.random(),.16,2.5);RM.dust=Math.min(RM.dust+sei*dt*.05,1.2);if(Math.random()<sei*dt*9){const x=b.dyn[Math.random()*b.dyn.length|0];if(!x.hang&&!x.lock&&!x.hinge&&!x.tile&&(x.nail??0)<sei*.35){x.on=true;x.slp=0;x.v=V.add(x.v,[(Math.random()-.5)*sei*3,sei*2.2*Math.random(),(Math.random()-.5)*sei*3])}}}
   // the lights
   const D=S.dets[S.dets.length-1];let pw=1;if(on&&D.type<2&&!D.chem&&!D.X.vol&&D.t<.6)pw=Math.random()<.5?.15:.9;if(RM.flick>0){RM.flick-=dt;pw=b.hard?(RM.flick>2.1?0:RM.flick>0?(Math.random()<.4?.1:.5):.55):0;if(b.hard&&RM.flick<=0)RM.gen2=1}else if(RM.gen2&&on)pw=.6;if(!on)RM.gen2=0;if(b.car)pw=RM.hitT>0&&RM.dp>.6?0:1;RM.pw+=(pw-RM.pw)*Math.min(1,(dtR)*22);
-  if(dt>0){const n=clamp(Math.ceil(dt/.0085),1,4),h=Math.min(dt/n,.012);for(let i=0;i<n;i++)bodies(h)
+  // with the clock stopped only a door you push still swings
+  {const dd=dt>0?dt:Math.min(dtR||0,.05);if(dd>0){const n=clamp(Math.ceil(dd/.0085),1,4),h=Math.min(dd/n,.012);for(let i=0;i<n;i++)bodies(h,dt<=0)}}
+  if(dt>0){const n=clamp(Math.ceil(dt/.0085),1,4),h=Math.min(dt/n,.012);
     // curtains: pushed in by the wind, then back down
     const u=wIn([0,1.5,b.lo[2]]),F=u[2]*Math.abs(u[2])*.10+(RM.hitT<.25&&RM.hitT>=0&&RM.open?RM.dp*260:0);for(let i=0;i<n;i++){RM.cv+=(F-9.8/.75*Math.sin(RM.cw)*1.0-RM.cv*2.6)*h;RM.cw=clamp(RM.cw+RM.cv*h,-1.2,1.5)}RM.cr=mix(RM.cr,clamp(Math.hypot(u[0],u[2])*.006+Math.abs(RM.cv)*.012+(RM.open?S.wind*.0016:0),.0008,.09),Math.min(1,dt*6));
     // the car rocks on its springs, skids, and at worst is thrown over. The tower sways
@@ -4155,7 +4187,11 @@ function roomStep(dt,dtR){const b=RM.b;RM.t+=dtR;const on=S.dets.length>0;if(!on
       if(!RM.down){if(q.p[0]<b.lo[0]||q.p[0]>b.hi[0]){q.p[0]=clamp(q.p[0],b.lo[0],b.hi[0]);q.v[0]*=-.25}if(q.p[2]>b.hi[2]){q.p[2]=b.hi[2];q.v[2]*=-.25}}
       let y=fl;if(q.v[1]<0)for(const s of solAt(b,q.p)){const t=s.c[1]+s.h[1];if(q.p[1]>t+.01||q.p[1]<t-.09)continue;const dx=q.p[0]-s.c[0],dz=q.p[2]-s.c[2];if(Math.abs(dx*s.cs-dz*s.sn)<s.h[0]&&Math.abs(dx*s.sn+dz*s.cs)<s.h[2])y=Math.max(y,t)}
       if(q.p[1]<y+.002&&q.v[1]<0){q.p[1]=y+.002+Math.random()*.003;if(Math.abs(q.v[1])<.8){q.rest=true;q.a=[Math.PI/2+(Math.random()-.5)*.35,0,q.a[2]]}else{q.v=[q.v[0]*.45,-q.v[1]*.22,q.v[2]*.45];q.w=V.mul(q.w,.4)}}}
-    for(const q of RM.puf){q.t+=dt;const w=wIn(q.p),k=1-Math.exp(-dt*2.2);q.v=[q.v[0]+(w[0]*.5-q.v[0])*k,q.v[1]+((q.k===5?.55:-.05)-q.v[1])*k*.5,q.v[2]+(w[2]*.5-q.v[2])*k];q.p=V.add(q.p,V.mul(q.v,dt));q.s+=dt*(q.k===5?.16:.22)*Math.exp(-q.t*.5);if(q.p[1]>b.hi[1]-.08)q.p[1]=b.hi[1]-.08}RM.puf=RM.puf.filter(q=>q.t<q.lf);
+    for(const q of RM.puf){q.t+=dt;const w=wIn(q.p),k=1-Math.exp(-dt*2.2);q.v=[q.v[0]+(w[0]*.5-q.v[0])*k,q.v[1]+((q.k===5?.55:-.05)-q.v[1])*k*.5,q.v[2]+(w[2]*.5-q.v[2])*k];q.p=V.add(q.p,V.mul(q.v,dt));q.s+=dt*(q.k===5?.16:.22)*Math.exp(-q.t*.5);if(!q.o&&q.p[1]>b.hi[1]-.08)q.p[1]=b.hi[1]-.08}RM.puf=RM.puf.filter(q=>q.t<q.lf);
+    // the heat pulse on the outside of a house: the paint on every face that sees the fireball smokes, white at first, then brown and black as the wood under it chars. About one puff for every ten square metres and cal/cm² past the first two
+    if(b.skin&&RM.L&&OB.q>2&&OB.qr>.3&&RM.buV>.05){const bu=RM.L.bu,q=OB.q,ch=clamp((q-4)/10,0,1),col=[mix(.78,.36,ch),mix(.76,.32,ch),mix(.72,.27,ch)];let room=260-RM.puf.filter(x=>x.o).length;
+      for(const[c,u,v,n]of b.skin){const f=V.dot(n,bu);if(f<=.05)continue;const A=4*V.len(u)*V.len(v),k=A*f*OB.qr*RM.buV*dt*(q<3?q-2:1)*.10;let m=Math.min(Math.floor(k)+(Math.random()<k%1?1:0),Math.max(room,0));room-=m;
+        while(m--){const a=Math.random()*2-1,e=Math.random()*2-1,p=V.add(V.add(V.add(c,V.mul(u,a)),V.mul(v,e)),V.mul(n,.04));puff(p,V.add(V.mul(n,.5+.9*Math.random()),[0,.35,0]),.10+.14*Math.random(),.34+.25*f,3+2.5*Math.random(),5,col.map(x=>x*(.85+.3*Math.random())),1)}}}
     // what the heat sets alight, close to the window
     if(RM.Q>9&&/^(house|office|car)$/.test(RM.k)&&RM.buV>.2&&RM.fires.length<(b.car?1:2)&&Math.random()<dt*(RM.Q-8)*.25&&RM.hitT<0)RM.fires.push({p:b.car?[.35,.62,.95]:[[-1.45,.55,b.lo[2]+.12],[1.85,.55,b.lo[2]+.12]][RM.fires.length],g:.1});
     for(const f of RM.fires){f.g=Math.min(f.g+dt*.035*(RM.down?.3:1),1);if(Math.random()<dt*9)puff(V.add(f.p,[(Math.random()-.5)*.3,.5+f.g*.8,.05]),[(Math.random()-.5)*.2,.9,.1],.10+.1*f.g,.22,4,5,[.05,.045,.04])}if(RM.fires.length)RM.dust=Math.min(RM.dust+dt*.004*RM.fires.length,1.6)}
@@ -4173,7 +4209,8 @@ function roomLight(){const u=ubuf,s=last.sun,p=RM.O;let best=0,dir=null,E=[0,0,0
   return{bu:toRm(dir),E:E.map(x=>x*RM.buV*.86),ang,sun:toRm(s.d),sc:s.d[1]>0?s.c0.map(x=>x*RM.suV*sh*.88):[0,0,0]}}
 function roomU(dt){const U=RM.u,b=RM.b,c=last.c,L=roomLight(),lr=V.norm(c.r),lu=V.norm(c.u),r=toRm(lr),up=toRm(lu),f=toRm(c.f),X=1/c.tx,Y=1/c.ty;U.fill(0);
   U.set([r[0]*X,up[0]*Y,0,f[0],r[1]*X,up[1]*Y,0,f[1],r[2]*X,up[2]*Y,0,f[2],0,0,c.near,0],0);const eye=toRm(V.sub(c.p,RM.O));RM.eyeR=eye;U.set([...eye,c.near],16);const M=RM.M;U.set([M[0],M[1],M[2],RM.O[0],M[3],M[4],M[5],RM.O[1],M[6],M[7],M[8],RM.O[2]],20);
-  const C=V.mul(V.add(b.lo,b.hi),.5),R_=Math.hypot((b.hi[0]-b.lo[0])/2,(b.hi[1]-b.lo[1])/2,(b.hi[2]-b.lo[2])/2)+(b.hard?.9:b.car?.9:.35),Z=R_*2.2;U.set([...b.lo,R_*2,...b.hi,Z],32);U.set([...L.sun,1,...L.sc,0,...L.bu,Math.tan(L.ang),...L.E,RM.buV],40);
+  // the shadow and scorch maps cover the room, or for a house you can walk round, the whole of the outside up to the chimney
+  const C=b.out?[0,(b.ext.y-.7)/2,0]:V.mul(V.add(b.lo,b.hi),.5),R_=b.out?Math.hypot(b.ext.w,(b.ext.y+.7)/2,b.ext.d)+.2:Math.hypot((b.hi[0]-b.lo[0])/2,(b.hi[1]-b.lo[1])/2,(b.hi[2]-b.lo[2])/2)+(b.hard?.9:b.car?.9:.35),Z=R_*2.2;U.set([...b.lo,R_*2,...b.hi,Z],32);U.set([...L.sun,1,...L.sc,0,...L.bu,Math.tan(L.ang),...L.E,RM.buV],40);
   RM.Q=OB.q*RM.buV*.8;U.set([RM.dust,RM.Q,RM.hitT,RM.crack, RM.pw,RM.scor?1:0,RM.gi<30?1/(RM.gi+1):S.dets.length?.16:.10,RM.t%4096, RM.cw,RM.cr,b.car?.42:1,RM.nb||0],56);
   const ga=[[.36,.28,.19],[.13,.125,.12],[.30,.26,.19],[.75,.76,.78],[.07,.075,.04]][S.env];U.set([...ga,RM.gi<30?0:!RM.moved&&!RM.lit&&!RM.fires.length?2:1],68);
   // lamps: the one in the middle of the house ceiling swings with its shade
@@ -4181,8 +4218,8 @@ function roomU(dt){const U=RM.u,b=RM.b,c=last.c,L=roomLight(),lr=V.norm(c.r),lu=
   la.slice(0,4).forEach(([p,c,r,i,dn=0],k)=>{U.set([...p,pwN>.01?r:0],72+k*4);U.set([...c.map(x=>x*i*pwN),dn],88+k*4)});
   const cam3=(d,o)=>{const a=V.norm(V.cross(Math.abs(d[1])>.95?[1,0,0]:[0,1,0],d)),g=V.cross(d,a);U.set([a[0]/R_,g[0]/R_,-d[0]/Z,0,a[1]/R_,g[1]/R_,-d[1]/Z,0,a[2]/R_,g[2]/R_,-d[2]/Z,0,-V.dot(a,C)/R_,-V.dot(g,C)/R_,.5+V.dot(d,C)/Z,1],o)};cam3(L.sun,104);cam3(L.bu,120);
   // the scorch map keeps the direction the heat came from
-  const D=S.dets[0];RM.scN=false;if(D&&D.type<2&&!D.X.vol){if(!RM.scor||D.t<D.tmax*2.2&&RM.hitT<0){RM.sdir=L.bu;RM.scor=1;RM.scN=true}cam3(RM.sdir||L.bu,136)}
-  U.set([...RM.g,S.q==='Low'?24:S.q==='Ultra'?64:40],152);const dc=b.hard?[.40,.39,.36]:b.car?[.36,.31,.25]:[.56,.53,.48];U.set([RM.fires.length,0,S.t<240?1:Math.max(0,1-(S.t-240)/300),RM.flick>0&&b.hard?1:0, RM.set,...dc],156);RM.fires.slice(0,2).forEach((f,i)=>U.set([f.p[0],f.p[1]+.3*f.g,f.p[2]+.15,f.g*1.6],164+i*4));
+  const D=S.dets[0];RM.scN=false;if(D&&D.type<2&&!D.X.vol){if(!RM.scor||!RM.scDone||D.t<D.tmax*2.2&&RM.hitT<0){RM.sdir=L.bu;RM.scor=1;RM.scN=true}cam3(RM.sdir||L.bu,136)}
+  U.set([...RM.g,S.q==='Low'?24:S.q==='Ultra'?64:40],152);const dc=b.hard?[.40,.39,.36]:b.car?[.36,.31,.25]:[.56,.53,.48];U.set([RM.fires.length,b.out?1:0,S.t<240?1:Math.max(0,1-(S.t-240)/300),RM.flick>0&&b.hard?1:0, RM.set,...dc],156);RM.fires.slice(0,2).forEach((f,i)=>U.set([f.p[0],f.p[1]+.3*f.g,f.p[2]+.15,f.g*1.6],164+i*4));
   RM.L=L;dev.queue.writeBuffer(G.RU,0,U)}
 function hangAt(o,p){if(!o)return p;if(o.freed)return V.add(o.p,[0,-.1,0]);const q=hangM(o),T=o.M0,l=[p[0]-T[3],p[1]-T[7],p[2]-T[11]];return[q[0]*l[0]+q[1]*l[1]+q[2]*l[2]+T[3],q[3]*l[0]+q[4]*l[1]+q[5]*l[2]+T[7],q[6]*l[0]+q[7]*l[1]+q[8]*l[2]+T[11]]}
 // swung by ax along x and az along z
@@ -4210,16 +4247,16 @@ function roomAtlas(){if(G.atV)return;let c=drawAtlas();const n=7,t=dev.createTex
 let roomPre=function(e){if(!inRoom())return;const P=G.P;RM.gs=1-(RM.gs||0);const a=RM.gs*2,b=2-a,U=G.U;roomUpload();const c=e.beginComputePass();if(RM.bake&&RM.u[67]===RM.nb){RM.bake=0;run(c,P.sdf,{0:U,1:G.RU,2:RM.bbB,3:G.sdV},...RM.sd.map(x=>Math.ceil(x/4)))}run(c,P.gi,{0:U,1:G.RU,2:RM.bbB,3:G.gi[b],4:G.gi[b+1],5:G.gi[a],6:G.gi[a+1],10:G.skyT,11:G.sC},...RM.g.map(x=>Math.ceil(x/4)));c.end();RM.gi++;
   for(const i of[0,1,2]){if(i===0&&!(RM.L.sc[0]+RM.L.sc[1]>0)||i===1&&!RM.lit||i===2&&!RM.scN)continue;
     // nothing moved and the light stands still: last frame's map is as good as new
-    const k=RM.key+(i?RM.L.bu:RM.L.sun).map(x=>x.toFixed(4));if(i<2){if(!RM.moved&&RM.sk?.[i]===k)continue;(RM.sk??=[])[i]=k}const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.rsL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}});q.setPipeline(P['rsh'+i]);q.setBindGroup(0,bg(P['rsh'+i],{0:U,1:G.RU,2:RM.bbB,5:RM.vbB,6:RM.pbB}));q.draw(RM.b.n);q.end()}}
+    const k=RM.key+(i?RM.L.bu:RM.L.sun).map(x=>x.toFixed(4));if(i<2){if(!RM.moved&&RM.sk?.[i]===k)continue;(RM.sk??=[])[i]=k}const q=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:G.rsL[i],depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'store'}});q.setPipeline(P['rsh'+i]);q.setBindGroup(0,bg(P['rsh'+i],{0:U,1:G.RU,2:RM.bbB,5:RM.vbB,6:RM.pbB}));q.draw(RM.b.n);q.end();if(i===2)RM.scDone=1}}
 ;const tex3v=s=>dev.createTexture({size:s,dimension:'3d',format:'rgba16float',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING});const roomGi=()=>({3:G.gi[RM.gs*2],4:G.gi[RM.gs*2+1]});
 let roomDraw=function(r){if(!inRoom())return;const p=G.P.room,z=G.P.rz;r.setPipeline(z);r.setBindGroup(0,bg(z,{0:G.U,1:G.RU,2:RM.bbB,5:RM.vbB,6:RM.pbB}));r.draw(RM.b.n);r.setPipeline(p);r.setBindGroup(0,bg(p,{0:G.U,1:G.RU,...roomGi(),14:G.sdV,5:RM.vbB,6:RM.pbB,7:G.rsT,8:G.smS,9:G.mtB,10:G.skyT,11:G.sC,12:G.atV,13:G.sA}));r.draw(RM.b.n)}
 // what the last frame's camera saw, to find each spot of the room in it again
 function roomSteady(e){const k=RM.key+'|'+R.w,ok=R.tk===k&&RM.pv,i=RM.ti=1-(RM.ti||0),q=RM.pv??=new Float32Array(20);const pass=(v,p,m,l)=>{const r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:l,clearValue:[0,0,0,0],storeOp:'store'}]});r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.draw(3);r.end()};
   if(!ok){q.set(RM.u.subarray(0,20));q[0]=0;q[15]=-1;q.fill(0,0,16);}dev.queue.writeBuffer(G.RQ,0,q);R.tk=k;
   pass(R.ta[i],G.P.rta,{0:G.U,1:G.RU,4:G.RQ,9:R.dep,5:R.hdr,6:R.ta[1-i],11:G.sC,12:G.exp},'clear');pass(R.hdr,G.P.rtb,{0:R.ta[i]},'load');q.set(RM.u.subarray(0,20))}
-let roomPost=function(e){if(!inRoom())return;{const P=G.P.rair,q=e.beginRenderPass({colorAttachments:[{view:R.air,loadOp:'clear',clearValue:[0,0,0,0],storeOp:'store'}]});q.setPipeline(P);q.setBindGroup(0,bg(P,{0:G.U,1:G.RU,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,11:G.sC}));q.draw(3);q.end()}const r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]}),B={0:G.U,1:G.RU,2:RM.bbB,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,10:G.skyT,11:G.sC},w=(p,m,v,n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.draw(v,n)};
+let roomPost=function(e){if(!inRoom())return;if(RM.in){const P=G.P.rair,q=e.beginRenderPass({colorAttachments:[{view:R.air,loadOp:'clear',clearValue:[0,0,0,0],storeOp:'store'}]});q.setPipeline(P);q.setBindGroup(0,bg(P,{0:G.U,1:G.RU,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,11:G.sC}));q.draw(3);q.end()}const r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]}),B={0:G.U,1:G.RU,2:RM.bbB,...roomGi(),7:G.rsT,8:G.smS,9:R.dep,10:G.skyT,11:G.sC},w=(p,m,v,n)=>{r.setPipeline(p);r.setBindGroup(0,bg(p,m));r.draw(v,n)};
 const{2:b2,7:a7,8:a8,...A2}=B,{2:a2,...D}=B;
-  if(RM.b.panes.length)w(G.P.glass,{...A2,5:RM.pnB,14:G.sdV},6,RM.b.panes.length);if(RM.nbt)w(G.P.bits,{...D,5:RM.btB},6,RM.nbt);w(G.P.rairU,{0:R.dep,1:R.air},3,1);r.end();roomSteady(e)}
+  if(RM.b.panes.length)w(G.P.glass,{...A2,5:RM.pnB,14:G.sdV},6,RM.b.panes.length);if(RM.nbt)w(G.P.bits,{...D,5:RM.btB},6,RM.nbt);if(RM.in)w(G.P.rairU,{0:R.dep,1:R.air},3,1);r.end();roomSteady(e)}
 // for the graphics report: does the graphics chip read the room's corners as they were written?
 async function roomProbe(){if(!inRoom()||!G.P.probe)return 'not in a room';const o=dev.createBuffer({size:144,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC}),rb=dev.createBuffer({size:144,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),e=dev.createCommandEncoder(),c=e.beginComputePass();
   run(c,G.P.probe,{1:G.RU,5:RM.vbB,6:RM.pbB,15:o},1);c.end();e.copyBufferToBuffer(o,0,rb,0,144);dev.queue.submit([e.finish()]);await rb.mapAsync(GPUMapMode.READ);const g=new Float32Array(rb.getMappedRange().slice(0)),gu=new Uint32Array(g.buffer);rb.destroy();o.destroy();
@@ -4255,6 +4292,10 @@ function audioInit(){
   try{ac=new(window.AudioContext||webkitAudioContext)()}catch{ac=null;return}
   const sr=ac.sampleRate,buf=(sec,fn,ch=2)=>{const n=sr*sec|0,b=ac.createBuffer(ch,n,sr);for(let c=0;c<ch;c++)fn(b.getChannelData(c),n,c);return b};
   const white=buf(4,(d,n)=>{for(let i=0;i<n;i++)d[i]=Math.random()*2-1});
+  // pink noise: as much in each octave as the next, the colour of real wind and surf; white noise is a hiss nothing in nature makes
+  const pink=buf(5,(d,n)=>{let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926}for(let i=0;i<3000;i++){const t=i/3000;d[i]=d[i]*t+d[n-3000+i]*(1-t)}});
+  // a fire's crackle: sap and gas bursting, a few loud pops among many small ticks, in clumps
+  const crack=buf(7,(d,n)=>{let r=0;for(let i=0;i<n;i++){if(i%800===0)r=4+30*Math.random()**2;if(Math.random()<r/sr){const a=.15+.85*Math.random()**4,L=40+Math.random()*260|0,f=.25+.6*Math.random();let y=0;for(let j=0;j<L&&i+j<n;j++){y+=((Math.random()*2-1)-y)*f;d[i+j]+=y*a*Math.exp(-j/(L*.25))}}}});
   const brown=buf(9,(d,n)=>{let b=0,m=0;for(let i=0;i<n;i++){b=(b+.02*(Math.random()*2-1))/1.02;d[i]=b*3.5;m+=d[i]}for(let i=0;i<n;i++)d[i]-=m/n;for(let i=0;i<4000;i++){const t=i/4000;d[i]=d[i]*t+d[n-4000+i]*(1-t)}});
   const ir=buf(6,(d,n)=>{let l=0;for(let i=0;i<n;i++){const t=i/n;l+=(Math.random()*2-1-l)*mix(.5,.025,t**.45);d[i]=l*Math.exp(-t*5.2)*(1+.8*Math.exp(-(((t-.10)/.02)**2))+.6*Math.exp(-(((t-.22)/.03)**2)))}});
   const g=v=>{const x=ac.createGain();x.gain.value=v;return x},bq=(type,f,q=.7)=>{const x=ac.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x};
@@ -4269,9 +4310,9 @@ function audioInit(){
   // a small hard room, and a dead one full of cloth
   const rir=(sec,k)=>buf(sec,(d,n)=>{let l=0;for(let i=0;i<n;i++){const t=i/n;l+=(Math.random()*2-1-l)*k;d[i]=l*Math.exp(-t*6)*(i<90?i/90:1)}});const rv=ac.createConvolver(),rvg=g(0);chain(ins,rv,rvg,muffle);
   A={wall,res,wallG,ins,rv,rvg,rirs:{bunk:rir(1.5,.5),base:rir(.8,.4),house:rir(.4,.28),office:rir(.6,.35),car:rir(.12,.25)},loc,live:new Set(),room,wet:room(),bus,verb:vs,drive,muffle,vol,white,brown,g,bq,chain,next:0,late:0,step:0};
-  A.windF=bq('lowpass',400,.4);A.wind=loop(brown,A.windF,g(0));A.howlF=bq('bandpass',420,3.2);A.howl=loop(white,A.howlF,g(0));A.hissF=bq('highpass',1800,.4);A.hiss=loop(white,A.hissF,g(0));
-  A.sizz=loop(white,bq('highpass',4200,.5),g(0));A.fire=loop(brown,bq('bandpass',190,.5),g(0));
-  A.seis=loop(brown,bq('lowpass',48,.9),g(0));A.leaf=loop(white,bq('bandpass',3400,.5),g(0));
+  A.windF=bq('lowpass',400,.4);A.wind=loop(brown,A.windF,g(0));A.howlF=bq('bandpass',420,3.2);A.howl=loop(pink,A.howlF,g(0));A.hissF=bq('highpass',1800,.4);A.hiss=loop(white,A.hissF,g(0));
+  A.sizz=loop(white,bq('highpass',4200,.5),g(0));{const fg=g(0);fg.connect(bus);const s1=ac.createBufferSource(),s2=ac.createBufferSource();s1.buffer=brown;s2.buffer=crack;s1.loop=s2.loop=true;s1.start(0,Math.random()*3);s2.start(0,Math.random()*3);chain(s1,bq('bandpass',190,.5),fg);chain(s2,bq('highpass',700,.5),g(.9),fg);A.fire=fg} // the roar of the flames under the crackle
+  A.seis=loop(brown,bq('lowpass',48,.9),g(0));A.leaf=loop(pink,bq('bandpass',3400,.5),g(0));
   const r1=ac.createOscillator(),r2=ac.createOscillator();r1.frequency.value=5200;r2.frequency.value=5233;A.ring=g(0);r1.connect(A.ring);r2.connect(A.ring);A.ring.connect(vol);r1.start();r2.start();
   const far=bq('lowpass',1300,.4);far.connect(bus);far.connect(vs);const far2=bq('lowpass',700,.4),dl=ac.createDelay(2);dl.delayTime.value=.9;chain(far2,dl,bus);dl.connect(vs);A.lp={};for(const k in LOOPS)A.lp[k]=runs(k,k==='siren'?far:/^step/.test(k)?A.feet=A.feet||g(1):bus);A.lp.siren2=runs('siren',far2);
   A.feet.connect(bus);A.feetIn=g(0);A.feet.connect(A.feetIn);A.feetIn.connect(ins);
@@ -4289,7 +4330,7 @@ function audioInit(){
 }
 // cutoff and loudness of what comes through the closed walls, and the note the room itself booms at
 const WALLS={car:[950,.50,92,.9],house:[620,.46,62,.5],office:[820,.48,48,.7],base:[260,.50,44,1],bunk:[130,.58,36,1.2]};
-function roomTone(t,set,dt){const on=inRoom()&&RM.b,k=RM.k,w=on&&WALLS[k],o=on?RM.open*(k==='base'?.35:k==='bunk'?.12:1):1,H=RM.hitT>=0;
+function roomTone(t,set,dt){const on=inRoom()&&RM.b&&RM.in,k=RM.k,w=on&&WALLS[k],o=on?RM.open*(k==='base'?.35:k==='bunk'?.12:1):1,H=RM.hitT>=0;
   if(on){if(A.rvK!==k){A.rvK=k;A.rv.buffer=A.rirs[k]}set(A.wall.frequency,w[0]*Math.pow(14000/w[0],o),.04);set(A.wallG.gain,mix(w[1],.95,o),.04);A.res.frequency.value=w[2];set(A.res.gain,9*(1-o*.7),.05)}else{set(A.wall.frequency,20000,.1);set(A.wallG.gain,1,.1);set(A.res.gain,0,.1)}
   set(A.rvg.gain,on?w[3]:0,.1);set(A.ins.gain,on?1:0,.1);set(A.feet.gain,1);set(A.feetIn.gain,on?.9:0,.1);
   const pw=on?RM.pw:0,v={car:[0,0,.004,.34],house:[.004,.006,.002,0],office:[.010,.05,.020,0],base:[.010,.05,.003,0],bunk:[.022,.16,.012,0]}[on?k:'']||[0,0,0,0];
@@ -4302,7 +4343,8 @@ function roomTone(t,set,dt){const on=inRoom()&&RM.b,k=RM.k,w=on&&WALLS[k],o=on?R
 // something in the room hits something. p: where in the room
 const RSND={cup:[GLASS,1.5,.35],pot:[GLASS,.62,.6],glass:[GLASS,1.25,.5],frame:[GLASS,1.0,.6],lamp:[GLASS,.85,.6],screen:[GLASS,.7,.7],book:[['tree1'],1.5,.35],tile:[['tree1'],1.15,.45],chair:[['metal1'],.8,.5],can:[['metal1'],1.9,.28],metal:[['metal1','metal2'],.9,.5],drum:[['metal1'],.42,.9],door:[['tree1','metal1'],.6,1],thud:[['tree1'],.75,.7],crash:[['tree2','tree1'],.35,1.6]};
 function roomSound(k,v,p){if(!ac||!A||!S.sound||!inRoom())return;const t=ac.currentTime;A.rq=(A.rq||[]).filter(x=>x>t-.12);if(A.rq.length>6)return;A.rq.push(t);const[c,r,g]=RSND[k]||RSND.thud,e=RM.eyeR||[0,0,0],d=Math.hypot(p[0]-e[0],p[1]-e[1],p[2]-e[2]),q=last.c?V.dot(toWd(V.sub(p,e)),V.norm(last.c.r))/Math.max(d,.5):0;
-  clip(pick(c),g*v*1.5/(1+d*.22),{ins:1,r:r*(.85+Math.random()*.3),pan:clamp(q*.8,-.8,.8),d:0,late:0,lp:9000,len:1.6});if(g>.5&&v>.4)clip('tree1',g*v*.5,{ins:1,r:.55,pan:q*.5,d:0,late:0,lp:1200})}
+  // outside the house the sound comes through the open air, later and duller the further away it happens
+  const I=RM.in?1:0;clip(pick(c),g*v*1.5/(1+d*.22),{ins:I,r:r*(.85+Math.random()*.3),pan:clamp(q*.8,-.8,.8),d:I?0:d,late:I?0:1,lp:I?9000:Math.max(9000/(1+d*.05),1800),len:1.6});if(g>.5&&v>.4)clip('tree1',g*v*.5,{ins:I,r:.55,pan:q*.5,d:I?0:d,late:0,lp:1200})}
 // the moment the shock takes the room
 function roomShock(dp,br,n){if(!ac||!A||!S.sound)return;const R=Math.random,b=RM.b,k=RM.k,I=(c,v,o)=>clip(c,v,{ins:1,d:0,late:0,...o}),v=clamp(.35+dp*4,.4,1.5);
   if(n)for(let i=0;i<clamp(6+br*5,6,18);i++)I(pick(GLASS),v*(i<4?1.1:.6),{at:i<4?.005+i*.02:.05+R()**1.6*1.8,r:(k==='car'?1.35:.8)+R()*.4,pan:R()*1.6-.8,hp:200});
@@ -4342,7 +4384,7 @@ function soundFrame(dt){
   [['siren',1,0,.75],['siren2',.955,2.1,.45]].forEach(([k,m,ph,v],i)=>{const q=(A.mot??=[0,0]),tg=pw?.86+.14*Math.sin(t*.62-ph):0;q[i]+=(tg-q[i])*(1-Math.exp(-dt/(tg>q[i]?2.4:hitNow?.25:3.6)));
     L[k].set(q[i]<.06?0:v*q[i]**2*Math.exp(-H/900),Math.max(q[i]*m,.06),.08)});
   // the viewer: footsteps at walking pace
-  const v=S.cam==='ground'&&cam.vel?Math.hypot(cam.vel[0],cam.vel[2])*(inRoom()?2.4:1):0,w1=v>.6&&OB.kd<=0?clamp(v/5,.3,1.2):0,st=inRoom()?{house:'stepWood',office:'stepDirt',base:'stepRoad',bunk:'stepRoad'}[RM.k]||'':['stepDirt','stepRoad','','stepSnow','stepWood'][S.env];
+  const v=S.cam==='ground'&&cam.vel?Math.hypot(cam.vel[0],cam.vel[2])*(inRoom()&&RM.in?2.4:1):0,w1=v>.6&&OB.kd<=0?clamp(v/5,.3,1.2):0,st=inRoom()&&RM.in?{house:'stepWood',office:'stepDirt',base:'stepRoad',bunk:'stepRoad'}[RM.k]||'':['stepDirt','stepRoad','','stepSnow','stepWood'][S.env];
   for(const k of ['stepDirt','stepRoad','stepSnow','stepWood'])L[k].set(k===st?w1*.6:0,clamp(.75+v*.05,.8,1.5),.06);
   if(gr&&lo>.05&&lv&&!night&&wood&&t>(A.song||0)){A.song=t+.6+Math.random()**2*4;clip(pick(['birds1','birds2','birds2']),.5+Math.random()*.6,{d:15+Math.random()*120,r:.82+Math.random()*.45,off:Math.random()*.75,len:.5+Math.random()*1.3,in:.06})}
   if(gr&&lo>.05&&t>A.next){A.next=t+3+Math.random()*7;const q=Math.random();
@@ -4379,18 +4421,35 @@ function echoes(p,D){const l=[];if(!p||!D)return l;const q=[D.x,Math.max(D.h,1),
   else if(S.env!==2)for(const[e,v]of[[2.1,.10],[3.4,.08],[5.2,.06]])l.push([e*(.8+.4*Math.random()),v,Math.random()*2-1,220]);
   return l}
 function blastWave(dp,d,W,D){const gen=(function*(){
-  const sr=32000,len=clamp(5+W**.22*2.6,5,15),n=sr*len|0,td=.45*Math.cbrt(Math.max(W,1e-6))*(dp+.01)**-.2,rise=clamp(d/5e5,.0004,.06),U=243*dp/Math.sqrt(1+.857*dp),wn=clamp((U/55)**.75,.06,1.5),fa=clamp(2.2e7/Math.max(d,1),120,14000),ch=[new Float32Array(n),new Float32Array(n)],nr=1/(1+d/2500),K=f=>1-Math.exp(-2*Math.PI*f/sr),ka=K(fa),kb=K(75),kc=K(260),kh=K(27),pk=clamp(.45+dp*1.6,.45,1.1);
-  const es=echoes(last.c?.p,D);let k=0;
-  for(let c=0;c<2;c++){const o=ch[c];let a1=0,a2=0,b1=0,b2=0,c1=0,c2=0,h1=0,h2=0,br=0,r1=0,r2=0,sp=0,f1=0,f2=0,gu=1,gt=1;const kd=Math.exp(-1/(sr*.0007));
-    for(let i=0;i<n;i++){const t=i/sr,x=t/td,pr=t<rise?t/rise:x<1?(1-x)*Math.exp(-.8*x):x<4.5?-.24*Math.sin(Math.PI*(x-1)/3.5):0,q=Math.abs(pr),w=Math.random()*2-1;
-      if((i&1023)===0)gt=.55+.9*Math.random();gu+=(gt-gu)*.0012; // gusts
-      const kf=Math.min(.9,2*Math.PI*(70+U*q*48)/sr);a1+=(w-a1)*kf;a2+=(a1-a2)*kf;            // the roar of the wind
-      if(Math.random()<90/sr*q*wn)sp+=(.5+Math.random())*q;sp*=kd;                                  // tearing
-      br+=(w*.02-br*.0012);r1+=(br-r1)*.010;r2+=(r1-r2)*.010;                                       // the ground and the sky rolling on
-      b1+=(w-b1)*kb;b2+=(b1-b2)*kb;                                                                  // the push itself, which a chest feels and a loudspeaker can only hint at
-      c1+=(w-c1)*kc;c2+=(c1-c2)*kc;let v=pr*.10+b2*13*gu*Math.sqrt(q)*pk+c2*3.4*gu*Math.sqrt(q)*pk+a2*gu*wn*Math.pow(q,.7)*Math.sqrt(1/kf)*2.9+sp*1.3*wn+w*nr*(Math.exp(-t/.006)*5.5+Math.exp(-t/.05)*1.5+Math.exp(-t/.28)*.22)+r2*42*(1-Math.exp(-t*2.5))*Math.exp(-t/(len*.24))*(.5+.5*gu);
-      h1+=(v-h1)*kh;v-=h1;h2+=(v-h2)*kh;v-=h2; // nothing below 20 Hz: it would only use up the loudspeaker
-      f1+=(v-f1)*ka;f2+=(f1-f2)*ka;o[i]=f2*(i>n-sr?(n-i)/sr:1);if((++k&8191)===0)yield}}
+  // what reaches the ear: the pressure wave itself, the boom it rings out of the ground and the air, the rumble of the sky rolling on in bursts,
+  // the roar of the wind behind the shock, the crack of its front, and the tearing of everything in the way. Each is made from noise or from the wave, then filtered as the distance filters it
+  const sr=32000,len=clamp(5+W**.22*2.6,5,15),n=sr*len|0,td=.45*Math.cbrt(Math.max(W,1e-6))*(dp+.01)**-.2,rise=clamp(d/5e5,.0004,.06),U=243*dp/Math.sqrt(1+.857*dp),wn=clamp((U/55)**.75,.06,1.5),fa=clamp(2.2e7/Math.max(d,1),120,14000);
+  const ch=[new Float32Array(n),new Float32Array(n)],K=f=>1-Math.exp(-2*Math.PI*f/sr),es=echoes(last.c?.p,D),R=Math.random,near=clamp(Math.log10(dp*200+1)/2.4,0,1);
+  // the rolling: bursts of rumble, close together at first and further apart as it dies away; both ears hear the same bursts so the sound stays in one place
+  const NB=n>>6,roll=new Float32Array(NB+2);{let t=.04;while(t<len){const w=.10+.45*R(),a=(.35+.65*R())*Math.exp(-t/(len*.28)),c0=t;for(let k=Math.max(0,(c0-2*w)*sr>>6);k<Math.min(NB,(c0+3*w)*sr>>6);k++){const x=(k*64/sr-c0)/w;roll[k]+=a*(x<0?Math.exp(-x*x*4):Math.exp(-x*1.3))}t+=-Math.log(R()+1e-9)/(5*Math.exp(-t/(len*.35))+.5)}}
+  // the boom: two notes the ground and air ring at, struck by the wave; a small loudspeaker plays the upper one even when it cannot play the push itself
+  const res=(f,tau)=>{const r=Math.exp(-1/(tau*sr)),w=2*Math.PI*f/sr;return[2*r*Math.cos(w),-r*r,Math.sin(w)]},[ra1,ra2,ga]=res(48,.35),[rb1,rb2,gb]=res(96+20*R(),.18);
+  let k=0;
+  for(let c=0;c<2;c++){const o=ch[c];let p0=0,p1=0,p2=0,p3=0,p4=0,p5=0,p6=0,ya1=0,ya2=0,yb1=0,yb2=0,l1=0,l2=0,m1=0,m2=0,w1=0,w2=0,tr=0,t1=0,t2=0,h1=0,h2=0,f1=0,f2=0,gu=1,gt=1,prv=0;
+    const kl=K(150),kh=K(32),kt=K(1800),kt2=K(900),kd=Math.exp(-1/(sr*.0012));
+    for(let i=0;i<n;i++){const t=i/sr,x=t/td,pr=t<rise?t/rise:x<1?(1-x)*Math.exp(-.8*x):x<4.5?-.24*Math.sin(Math.PI*(x-1)/3.5):0,q=Math.max(pr,0),wv=R()*2-1;
+      // pink noise (Kellet): equal energy in every octave, as wind and rumble have, not the hiss of white noise
+      p0=.99886*p0+wv*.0555179;p1=.99332*p1+wv*.0750759;p2=.969*p2+wv*.153852;p3=.8665*p3+wv*.3104856;p4=.55*p4+wv*.5329522;p5=-.7616*p5-wv*.016898;const pink=(p0+p1+p2+p3+p4+p5+p6+wv*.5362)*.11;p6=wv*.115926;
+      if((i&1023)===0)gt=.55+.9*R();gu+=(gt-gu)*.0012; // gusts
+      const dpr=pr-prv;prv=pr;
+      {const y=ra1*ya1+ra2*ya2+dpr*ga;ya2=ya1;ya1=y}{const y=rb1*yb1+rb2*yb2+dpr*gb*.6;yb2=yb1;yb1=y}
+      l1+=(pink-l1)*kl;l2+=(l1-l2)*kl;m1+=(l2-m1)*kh;m2+=(m1-m2)*kh;const rum=l2-m2; // 32 to 150 Hz
+      const kw=Math.min(.9,K(60+U*q*14+140*q));w1+=(pink-w1)*kw;w2+=(w1-w2)*kw; // the roar opens up as the wind gets faster
+      if(R()<(30+200*near)/sr*Math.min(1,q*3+.15*Math.exp(-t/1.5)))tr+=(.4+R())*(R()<.5?-1:1);tr*=kd;t1+=(tr-t1)*kt;t2+=(t1-t2)*kt2;
+      const rl=roll[i>>6]*(1-Math.exp(-t*8));
+      let v=pr*(.9+.9*near)                                  // the push
+        +(ya1*.9+yb1*.55)*(.6+near)                          // the boom
+        +rum*rl*(3.2-1.2*near)*(.6+.4*gu)                    // the rolling
+        +w2*gu*wn*Math.pow(q,.7)*3.4                        // the wind
+        +(t1-t2)*1.6*wn*near                                 // tearing
+        +pink*Math.exp(-t/.004)*(1.4*near+.15);             // the crack of the front
+      h1+=(v-h1)*K(22);v-=h1;h2+=(v-h2)*K(22);v-=h2;        // nothing below 22 Hz: it would only use up the loudspeaker
+      f1+=(v-f1)*K(fa);f2+=(f1-f2)*K(fa);o[i]=f2*(i>n-sr?(n-i)/sr:1);if((++k&8191)===0)yield}}
   const m=Math.min(n,sr*2.4|0);for(const[e,v,pan,f]of es){const D0=e*sr|0,kf=K(Math.min(f,fa));for(let c=0;c<2;c++){const o=ch[c],g=v*(1+(c?pan:-pan)*.6);let l=0;const src=o.slice(0,m);for(let i=0;i<m&&i+D0<n;i++){l+=(src[i]-l)*kf;o[i+D0]+=l*g}}yield}
   let mx=0;for(const o of ch)for(let i=0;i<n;i+=3)mx=Math.max(mx,Math.abs(o[i]));const b=ac.createBuffer(2,n,sr);for(let c=0;c<2;c++){const o=ch[c],q=1/Math.max(mx,.2);for(let i=0;i<n;i++)o[i]*=q;b.copyToChannel(o,c)}gen.out=gen.buf=b})();return gen}
 // get the wave of the next shock ready while it is on its way
@@ -4560,7 +4619,7 @@ function seeBomb(on=!S.bomb){if(on&&S.kind==='vol')return;if(on){if(S.dets.lengt
 $('#bomb').onclick=()=>seeBomb();$('#see').onclick=()=>seeBomb(true);
 const fClk=t=>!t?'0 s':t<1e-6?(t*1e9).toFixed(0)+' ns':t<1e-3?(t*1e6).toFixed(t<1e-4?1:0)+' µs':t<.1?(t*1e3).toFixed(1)+' ms':t<60?t.toFixed(t<10?2:1)+' s':fClock(t);
 $('#pre').onclick=e=>{const b=e.target.closest('button');if(b)preset(+b.dataset.i)};
-function preset(i){const p=PRE[i];{const q=SPOT[p.n]||HOME[p.env];S.lat=q[0];S.lon=q[1];S.placed=!!SPOT[p.n];EARTH.hand=false}Object.assign(S,{W:p.W??1,h:p.h??2,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin',wdir:p.wdir??37,m:p.m??null,fleet:!!p.fleet,hm:null,line:0,pair:0,shel:'out',kind:p.kind||(p.fu?'hyd':'fis'),eff:p.W&&p.kg?p.W*1e6/p.kg:0,lvl:'fifties'},p.p);S.des=Object.keys(DESIGN).find(k=>isNuke()&&DESIGN[k].fu===S.fu&&DESIGN[k].jk===S.jk)||'own';S.kg=p.kg??p.W*1e6/KIND[S.kind].rate();kgU=bestU(S.kg);derive();S.bomb=false;const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:S.h>0?S.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;RM.on=false;Object.assign(FOV,{orbit:46,ground:68,room:76,fly:60});curPre=i;reset();cam.iss=0;if(p.cam==='iss'){cam.aim=true;FOV.iss=issLens()}sync();
+function preset(i){const p=PRE[i];{const q=SPOT[p.n]||HOME[p.env];S.lat=q[0];S.lon=q[1];S.placed=!!SPOT[p.n];EARTH.hand=false}Object.assign(S,{W:p.W??1,h:p.h??2,env:p.env,tod:p.tod,rh:p.rh,wind:p.wind,cam:p.cam,dist:p.d,num:p.num||1,spread:p.spread||3000,fu:p.fu||0,jk:p.jk||'lead',cloud:p.cloud||'thin',wdir:p.wdir??37,m:p.m??null,fleet:!!p.fleet,hm:null,line:0,pair:0,shel:'out',h2:0,hv:'',film:0,kind:p.kind||(p.fu?'hyd':'fis'),eff:p.W&&p.kg?p.W*1e6/p.kg:0,lvl:'fifties'},p.p);S.des=Object.keys(DESIGN).find(k=>isNuke()&&DESIGN[k].fu===S.fu&&DESIGN[k].jk===S.jk)||'own';S.kg=p.kg??p.W*1e6/KIND[S.kind].rate();kgU=bestU(S.kg);derive();S.bomb=false;const pt=p.pt??(p.cam==='orbit'?.05:.07);Object.assign(cam,{yaw:.6,gyaw:.6,pitch:pt,gpitch:pt,zoom:1,gzoom:1,pan:[0,0,0],gpan:[0,0,0],aim:true,bl:0,fy:Math.PI,gfy:Math.PI,fp:.1,gfp:.1,vel:[0,0,0],gp:spot(0),scale:p.d*1000,ty:S.h>0?S.h*.6+p.d*35:p.d*60,tx:0,tz:0});S.follow=true;RM.on=false;Object.assign(FOV,{orbit:46,ground:68,room:76,fly:60});curPre=i;reset();cam.iss=0;if(p.cam==='iss'){cam.aim=true;FOV.iss=issLens()}sync();
   // keep the light falling on each scene from the side it was composed for
   if(p.cam==='orbit'){const a=(p.tod-12)/12*Math.PI*.9+.9,s=sunState(),n=Math.atan2(s.d[0],s.d[2]),o=s.night?2.2:a;cam.yaw=cam.gyaw=p.yaw??.6+n-o}}
 // one drawer at a time, beside the rail. Setting up is over once it goes off, so those drawers get out of the way
