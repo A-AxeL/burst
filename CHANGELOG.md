@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.0 - 2026-12-21
+- Flicker: in rooms the whole floor, the skirting and the mouldings could go black from one picture to the next, because two drawing passes disagreed by a hair about how far away they were. Fixed. The worst flicker in the living room is down from 21 to 2.5 grey levels, about what the film grain gives.
+- Flicker: the finished picture is now averaged over time, so bricks, blinds, leaves, thin edges and far streets hold still as the view moves. Measured while turning slowly: city street 7.5 to 2.7, city from above 8 to 2, forest 52 to 10. It costs 0.1 ms. Low (phones) does without, except in rooms.
+- Menus: Settings has five tabs (Picture, Camera, Sound, Keys, About). Scenes are sorted anew into Nuclear, Up close, Blasts, Nature and What if, and everything you see from a street or a room is under Up close. Where you shelter is chosen in one place only, the bar at the top. Panels end above the bars at the bottom instead of running under them, and a chosen button stays readable under the mouse.
+- Settings shows the version, and About says whether it is the newest and fetches it if not.
+- Every older version can be played at https://a-axel.github.io/burst/versions/, with what changed in it.
+- Windows laptops with a Snapdragon chip are told the real reason why Burst does not start in Chrome, Edge and Opera.
+
 ## 0.26.1 - 2026-12-21
 - Starts sooner. The first picture needs only a dozen shaders; the rest are compiled when a scene first needs them. On the desktop card Burst is tested on: first picture after 1.2 s instead of 6.2 s.
 - No more stutter. The cloud physics used to do whole steps in one picture, up to sixteen of them, with several quick pictures in between. Every picture now gets an even share, and pictures come at an even beat that fits the screen and the card. Trinity: the slowest one in a hundred went from 47 to 25 ms, City street from 59 to 29 ms.

@@ -1,0 +1,22 @@
+# Started by hand (Actions, Releases, Run workflow): makes a tag and a GitHub release, with the playable page attached, for every version that has none yet
+name: Releases
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: |
+          python3 tools/history.py | tac | while read -r v d c; do
+            gh release view "v$v" >/dev/null 2>&1 && continue
+            git show "$c:dist/index.html" > "burst-$v.html"
+            awk -v v="$v" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
+            gh release create "v$v" "burst-$v.html" --target "$c" --title "Burst $v ($d)" --notes-file notes.md </dev/null
+          done

@@ -1,4 +1,4 @@
-# Builds the page from src/ and puts it on the website (the gh-pages branch) every time main changes
+# Builds the page from src/ and puts it on the website (the gh-pages branch) every time main changes, with every older version beside it
 name: Website
 on:
   push:
@@ -14,11 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Build the page
         run: sh build.sh
       - name: Put it on gh-pages
         run: |
-          mkdir ../site && cp dist/index.html ../site/ && touch ../site/.nojekyll
+          python3 tools/site.py ../site
           cd ../site && git init -q -b gh-pages && git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Website: Burst $(cat "$GITHUB_WORKSPACE/VERSION")"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

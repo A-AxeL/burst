@@ -4,11 +4,31 @@ Explosion sandbox: nuclear, hydrogen, antimatter, conventional, fuel-air, gas ta
 
 ## Website
 
-https://a-axel.github.io/burst/
+- Newest version: https://a-axel.github.io/burst/
+- Every older version: https://a-axel.github.io/burst/versions/
 
-The whole simulator is one page, `dist/index.html`, so any host for plain files will do. Here `.github/workflows/pages.yml` builds it each time `main` changes and puts it on the `gh-pages` branch, which GitHub Pages serves. It needs a browser with WebGPU.
+Each time `main` changes, `.github/workflows/pages.yml` builds the page and puts it on the `gh-pages` branch, which GitHub Pages serves. Never edit `gh-pages` by hand.
 
-## Layout
+## Folders
+
+| Folder | What is in it |
+|---|---|
+| `src/` | the program |
+| `sounds/` | the recordings and their credits |
+| `earth/` | the planet's maps and cities |
+| `dist/` | the finished page. `dist/index.html` is all anyone needs to play |
+| `test/` | tests that drive the finished page in a browser |
+| `tools/` | puts the website together, measures flicker, takes pictures |
+| `versions.csv`, `VERSION`, `CHANGELOG.md` | which versions there are, which one this is, what changed |
+
+## Versions
+
+- `main` always holds the newest released version. `dev` is where changes are tried out first.
+- Every release is a commit named after its version, such as `0.27.0: ...`. `python3 tools/history.py` lists them all with their commits.
+- With GitHub Desktop: *Fetch origin*, then *Pull origin* brings the newest version to your PC. *History* shows every change. To look at an old state, right-click its commit and choose *Checkout commit*; to come back, switch the branch to `main`. To take a change back, right-click it and choose *Revert changes in commit*.
+- *Actions, Releases, Run workflow* on GitHub makes a tag and a GitHub release for every version that has none yet.
+
+## The code
 
 - `src/1_common.js` shared shader code and the fluid solver
 - `src/2_render.js` sky, terrain, buildings, cloud ray march, post
@@ -19,7 +39,6 @@ The whole simulator is one page, `dist/index.html`, so any host for plain files 
 - `src/3a_kinds.js` every kind of explosion: its settings and what it does. Add new ones here
 - `src/3c_fallout.js` weapon make-up, fallout transport, dose, map
 - `src/3b_sound.js` sound: the blast is synthesised, everything else plays recordings
-- `sounds/` the recordings (CC0), their loop points and credits
 - `earth/` the planet's maps. `bake.py` makes them from NASA Visible Earth images (Blue Marble, topography, clouds, city lights; public domain); `cities.csv` holds the cities and where the night lights go
 - `src/2f_ball.js` and `bend`/`unb` in `src/1_common.js`: positions are kept flat, in metres along the ground and height above the sea, and bent only on the way to the screen
 - `src/4_ui.js` controls, HUD
@@ -32,8 +51,6 @@ The whole simulator is one page, `dist/index.html`, so any host for plain files 
 
 ## Release
 
-1. Bump `VERSION`: +0.0.1 for a small change, +0.1.0 for a big one.
-2. Add an entry to `CHANGELOG.md`.
-3. Run `test/*.js`, build, commit, tag `vX.Y.Z`.
-
-To go back to an old version: `git checkout vX.Y.Z`.
+1. Raise `VERSION`: +0.0.1 for a small change, +0.1.0 for a big one.
+2. Add an entry to `CHANGELOG.md`, with the date.
+3. `sh build.sh`, run `test/*.js` (they need Playwright, `PW=` its folder), commit as `X.Y.Z: what changed`, push `main`. The website follows by itself.
