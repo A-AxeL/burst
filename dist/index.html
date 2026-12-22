@@ -65,7 +65,7 @@ h3.st{color:var(--ink);font-size:16px;margin:18px 0 6px}
 #clk{min-width:92px;justify-content:center;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 #act .sp{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:0 3px;width:218px}#act .sp>button{min-height:30px;width:34px;padding:0;font-size:20px}#act .sp .val{background:none}#act .sp .val:focus{background:var(--ink)}#act .sp input[type=range]{height:24px}#auto{width:auto!important;padding:0 9px!important;font-size:15px!important}
 #act .sp{grid-template-columns:auto 1fr auto auto}
-#load,#fail{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,80vw);text-align:center;font-size:18px}#load b{display:block;height:6px;margin-top:10px;background:var(--well)}#load i{display:block;height:100%;width:0;background:var(--lamp)}#fail{background:var(--steel);padding:18px;border-radius:5px}
+#load,#fail{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,80vw);text-align:center;font-size:18px}#load b{display:block;height:6px;margin-top:10px;background:var(--well)}#load i{display:block;height:100%;width:0;background:var(--lamp)}#fail{background:var(--steel);padding:20px 22px;border-radius:5px;width:min(440px,86vw);text-align:left}#fail b{font-weight:600}#fail p{margin:.6em 0 0;font-size:16px;line-height:1.4;overflow-wrap:anywhere}#fail button{margin-top:14px;padding:8px 14px}
 .bare .pl{display:none!important}
 #gr{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.35;background:var(--well);padding:8px;margin:8px 0 0;user-select:text}#gr-run{margin-top:4px;padding:0 16px;min-height:34px}#gw{position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:9;background:#7a2318;color:#fff;padding:8px 14px;border-radius:5px;font-size:14px}
 @media(hover:hover){button:hover{background:#1d2522}#rail button:hover{background:var(--well)}#x:hover{background:var(--well);color:var(--ink)}.tabs button:hover{color:var(--ink);background:none}.val:hover{background:#1d2522}#pre button:hover{background:var(--well)}#cams .seg1 button:hover{background:var(--well)}#go:hover{background:#df4130}#now:hover{background:var(--well)}#act .sp .val:hover{background:var(--well)}}
@@ -2956,16 +2956,31 @@ const ubuf=new Float32Array(4*(33+MAXD*DF/4+44));if(ubuf.length!==500)throw Erro
 const cacheBG=new Map();let uid=1;
 const key=r=>r.__id??(r.__id=uid++);
 function mod(code,label){const m=dev.createShaderModule({code:W_COMMON.replace('/*SMN*/',`const SMN=${G.smN||2048};`)+code,label});m.getCompilationInfo?.().then(i=>{for(const x of i.messages)if(x.type!=='info'&&G.cmsg.length<16)G.cmsg.push(`${label}: ${x.type} line ${x.lineNum}: ${x.message.slice(0,200)}`)}).catch(()=>{});return m;}
-function cp(code,label,constants){return dev.createComputePipelineAsync({layout:'auto',label,compute:{module:mod(code,label),entryPoint:'main',constants}});}
+// at most four shaders are compiled at a time. All at once is no faster, and takes so much memory that small PCs run out of it
+const gate=(q=>{let n=0;const go=()=>{while(n<4&&q.length){n++;const[f,a,b]=q.shift();f().then(a,b).finally(()=>{n--;go()})}};return f=>new Promise((a,b)=>{q.push([f,a,b]);go()})})([]);
+function cp(code,label,constants){return gate(()=>dev.createComputePipelineAsync({layout:'auto',label,compute:{module:mod(code,label),entryPoint:'main',constants}}));}
 function bg(pipe,map){const k=key(pipe)+'|'+Object.entries(map).map(([a,b])=>a+':'+key(b)).join(',');let g=cacheBG.get(k);if(!g){
   g=dev.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:Object.entries(map).map(([b,r])=>({binding:+b,resource:r instanceof GPUBuffer?{buffer:r}:r}))});cacheBG.set(k,g);}return g;}
 const run=(pass,pipe,map,x,y=1,z=1)=>{if(!pipe)return;pass.setPipeline(pipe);pass.setBindGroup(0,bg(pipe,map));pass.dispatchWorkgroups(x,y,z)};
 const tex3=(n,format,u=0)=>dev.createTexture({size:[n,n,n],dimension:'3d',format,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.COPY_DST|u});
+/* How fast is the card? A small, known piece of work of the kind the clouds are made of (looking things up in a block of numbers), timed, against the desktop card Burst is tuned on (1).
+   Without this a slow card would get everything at full quality for its first picture, and anything that keeps a card busy for two seconds makes Windows restart the driver, which can take the browser down with it */
+async function cardSpeed(){const n=64,t=dev.createTexture({size:[n,n,n],dimension:'3d',format:'rgba16float',usage:12|2}),o=dev.createTexture({size:[256,256],format:'rgba16float',usage:12}),p=await dev.createComputePipelineAsync({layout:'auto',compute:{entryPoint:'main',module:dev.createShaderModule({code:`@group(0) @binding(0) var t:texture_3d<f32>;@group(0) @binding(1) var s:sampler;@group(0) @binding(2) var o:texture_storage_2d<rgba16float,write>;
+@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){var p=vec3f(id.xyy)/vec3f(256.,256.,97.);var a=vec4f(0.);for(var i=0;i<64;i++){p=fract(p*1.01+a.xyz*.001+vec3f(.0137,.021,.0093));a+=textureSampleLevel(t,s,p,0.)*.9+sin(a*1.7+p.xyzx)*.01;}textureStore(o,id.xy,a);}`})}});
+  const b=dev.createBindGroup({layout:p.getBindGroupLayout(0),entries:[{binding:0,resource:t.createView()},{binding:1,resource:dev.createSampler({magFilter:'linear',minFilter:'linear',addressModeU:'repeat',addressModeV:'repeat',addressModeW:'repeat'})},{binding:2,resource:o.createView()}]});
+  const T=async k=>{const a=performance.now();for(let i=0;i<k;i++){const e=dev.createCommandEncoder(),c=e.beginComputePass();c.setPipeline(p);c.setBindGroup(0,b);c.dispatchWorkgroups(32,32);c.end();dev.queue.submit([e.finish()])}await dev.queue.onSubmittedWorkDone();return performance.now()-a};
+  await T(1);let k=1,m=await T(1);while(m<24&&k<512){k=Math.min(512,k*(m<6?4:2));m=await T(k)}t.destroy();o.destroy();return m/k}
+/* Asks the browser for the graphics card. A refusal need not be final: for about two minutes after a graphics driver has restarted, browsers give the card to nobody, and that looks exactly as if acceleration were switched off.
+   So keep asking, with every kind of request there is, and tell the viewer what is going on meanwhile */
+async function getCard(){
+  if(!navigator.gpu)throw Error('nogpu');let why='';const t0=performance.now();
+  for(let n=0;;n++){
+    for(const o of[{powerPreference:'high-performance'},{},{powerPreference:'low-power'}])try{const a=await navigator.gpu.requestAdapter(o);if(!a)continue;
+      const L=a.limits;try{dev=await a.requestDevice({requiredLimits:{maxStorageBufferBindingSize:Math.min(L.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(L.maxBufferSize,268435456)}})}catch(e){why=e.message;const b=await navigator.gpu.requestAdapter(o);dev=await b.requestDevice()}
+      waiting(0);return a}catch(e){why=e.message||String(e)}
+    const s=(performance.now()-t0)/1000;if(s>600)throw Error('nocard '+why);if(s>1.5)waiting(s,why);await new Promise(r=>setTimeout(r,n<4?400:2500))}}
 async function initGPU(){
-  if(!navigator.gpu)throw Error('nogpu');
-  const ad=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});if(!ad)throw Error('nogpu');
-  dev=await ad.requestDevice({requiredLimits:{maxStorageBufferBindingSize:Math.min(ad.limits.maxStorageBufferBindingSize,268435456),maxBufferSize:Math.min(ad.limits.maxBufferSize,268435456)}});
-  dev.lost.then(i=>{if(i.reason!=='destroyed')fail('The graphics device was lost. Reload, or pick a lower quality.')});
+  const ad=await getCard();dev.lost.then(i=>{if(i.reason!=='destroyed'){G.dead=true;lost()}});
   G.ad=ad;G.errs=[];G.cmsg=[];const note=m=>{if(G.errs.length<12&&!G.errs.includes(m)){G.errs.push(m);window.gfxWarn?.()}};dev.lost.then(i=>note('device lost: '+i.reason+' '+i.message));dev.addEventListener('uncapturederror',e=>{console.error('GPU',e.error.message);note(e.error.message.slice(0,400))});
   ctx=cv.getContext('webgpu');fmt=navigator.gpu.getPreferredCanvasFormat();ctx.configure({device:dev,format:fmt,alphaMode:'opaque'});
   G.U=dev.createBuffer({size:ubuf.byteLength,usage:72});G.shk=dev.createBuffer({size:MAXD*64*8,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
@@ -3030,12 +3045,13 @@ function resize(){
   const d0=Math.min(devicePixelRatio||1,S.q==='Low'?1.25:2),dpr=d0*S.rs*dyn,ow=Math.max(16,Math.round(cv.clientWidth*d0)),oh=Math.max(16,Math.round(cv.clientHeight*d0)),w=Math.max(16,Math.round(cv.clientWidth*dpr)),h=Math.max(16,Math.round(cv.clientHeight*dpr)),q=QUAL[S.q].v*dynV;
   if(cv.width!==ow||cv.height!==oh){cv.width=ow;cv.height=oh}
   const vw=Math.ceil(w*q),vh=Math.ceil(h*q);if(R.w===w&&R.h===h&&R.vw===vw)return;
-  rt.forEach(t=>t.destroy());rt=[];cacheBG.clear();R={w,h,vw,vh};
+  // the last picture of the clouds is kept for one more frame, whatever its size, so a change of size does not show
+  const was=R.hiT?.[hs],wasV=R.hi?.[hs];rt.forEach(t=>t!==was&&t.destroy());R.old?.destroy();rt=[];cacheBG.clear();R={w,h,vw,vh,old:was,oldV:wasV};
   const T=(w,h,format,u,sampleCount=1)=>{const t=dev.createTexture({size:[w,h],format,usage:u,sampleCount});rt.push(t);return t.createView()},H='rgba16float',RA=GPUTextureUsage.RENDER_ATTACHMENT,TB=GPUTextureUsage.TEXTURE_BINDING,SB=GPUTextureUsage.STORAGE_BINDING;
   R.ms=T(w,h,H,RA|TB,4);R.dep=T(w,h,'depth32float',RA|TB,4);R.sc=T(w,h,H,RA|TB);R.hdr=T(w,h,H,RA|TB);R.air=T(Math.ceil(w/2),Math.ceil(h/2),H,RA|TB);R.ta=[T(w,h,H,RA|TB),T(w,h,H,RA|TB)];R.tk=0;
-  R.vo=T(vw,vh,H,TB|SB|GPUTextureUsage.COPY_SRC);R.voT=rt[rt.length-1];R.vd=T(vw,vh,H,TB|SB);R.hi=[T(vw,vh,H,TB|SB),T(vw,vh,H,TB|SB)];
+  R.vo=T(vw,vh,H,TB|SB|GPUTextureUsage.COPY_SRC);R.voT=rt[rt.length-1];R.vd=T(vw,vh,H,TB|SB);R.hi=[T(vw,vh,H,TB|SB),T(vw,vh,H,TB|SB)];R.hiT=rt.slice(-2);
   R.bl=[];for(let i=0,a=w,b=h;i<6;i++){a=Math.max(1,a>>1);b=Math.max(1,b>>1);R.bl.push(T(a,b,H,RA|TB))}
-  frame=0;}
+  if(!was)frame=0}
 
 /* ---------- world ---------- */
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -3177,7 +3193,7 @@ function sunState(){
 /* ---------- simulation ---------- */
 const dom={x:0,z:0,y:0,L:2000,ox:0,oz:0,oy:0,oL:2000};
 let sw=0,sd=0,sg=0,phi=.5,fA=1,fB=1,rA=1,rB=1,umax=50,top=0,fire={p:[0,0,0],I:0,r:100},gen=0,lastRed=null;
-const clearSim=()=>{allocSim();sw=sd=sg=0;fx=null;debt=0;solved=0}; // new textures start zeroed
+const clearSim=()=>{allocSim();sw=sd=sg=0;fx=null;debt=solved=part=lagT=0}; // new textures start zeroed
 const INC=[]; // things on their way down, and the trails they leave
 function reset(){hush();S.dets=[];S.queue=[];INC.length=0;S.t=0;top=0;fire.I=0;fire.to=null;umax=50;gen++;lastRed=null;S.ep=0;ltReset();cam.shake=0;resetObs();foReset();last.sun=null;clearSim();frame=0;hud();}
 function drop(x,z,W=S.W,h=S.h,X=S.fx){
@@ -3211,16 +3227,17 @@ function domStep(dt){
     const k=.04,cx=(b.x0+b.x1)/2,cz=(b.z0+b.z1)/2,mv=Math.max(dom.L*.004,late()?Math.min(dt*umax,dom.L*.02):0);dom.x+=clamp((cx-dom.x)*k,-mv,mv);dom.z+=clamp((cz-dom.z)*k,-mv,mv);
     if(dom.y>0){const ny=Math.max(0,b.y0-dom.L*.12);if(b.y0-dom.y>dom.L*.2)dom.y+=Math.min((ny-dom.y)*.03,dom.L*.004)}}
   Object.assign(dom,{gx:dom.x,gz:dom.z,gy:dom.y,gL:dom.L});}
-// The clock, the shock and the light run every frame. The fluid only steps once the gas has moved a useful fraction of a cell,
-// and that step is cut into eight slices over the next frames, so no single frame pays for all of it.
-// In between, the renderer carries the cloud along its own velocity, so motion stays smooth at any step rate
-let fx=null,debt=0,solved=0;
+// The clock, the shock and the light run every frame. A step of the fluid is cut into eight slices, and every picture gets its even share of them, so no picture has to wait for a whole step.
+// The renderer carries the cloud along its own velocity from the moment it was solved for to the moment on show. That moment lags the clock by a step and a half,
+// so the cloud is carried back as much as forward and does not jump when a new step comes in
+// debt: time not yet solved. solved: the moment the cloud on show was solved for. part: slices owed. lagT: how far the moment on show lags the clock
+let fx=null,debt=0,solved=0,part=0,lagT=0;
 const snap=()=>({d:{...dom},phi,fA,fB,rA,rB}),back=s=>{Object.assign(dom,s.d);({phi,fA,fB,rA,rB}=s)};
 const tick=dt=>{S.t+=dt;S.dets.forEach(D=>D.t+=dt);debt+=dt;pump();foStep(dt);if(Math.abs((last.sunT??0)-FO.sun)>60){last.sunT=FO.sun;last.sun=null}
   const f=fire.to;if(!f)return;const w=f.I?clamp(f.I/(f.I+fire.I*4+1),.05,1):0;if(f.q)fire.p=fire.I>0?fire.p.map((x,i)=>x+(f.q[i]-x)*w*.35):f.q;
   fire.I+=(f.I-fire.I)*.3;if(fire.I<1)fire.I=0;fire.r=Math.max(mix(fire.r,f.r,.05),f.m)};
 function flush(){while(fx)slice()}
-function simStep(dt){tick(dt);flush();begin(debt);flush()}
+function simStep(dt){tick(dt);flush();begin(debt);flush();lagT=0}
 // An old cloud is solved by the same fluid as a young one, until there is nothing left of it. age: seconds since its own lift ran out. From then on kh and kz (how hard the air stirs it) and vt (how fast its dust sinks)
 // come in step by step. L0: how wide the box was then. gone: nothing left to see, so nothing left to solve
 const LT={age:0,kh:0,kz:0,vt:0,L0:0,pk:0,wd:0,gone:false},ltReset=()=>Object.assign(LT,{age:0,kh:0,kz:0,vt:0,L0:0,pk:0,wd:0,gone:false});
@@ -3230,20 +3247,25 @@ function ageStep(){const t=eT(),b=lastRed;LT.age=Math.max(t-LATE,0);if(LT.age<=0
 const eT=()=>S.t-S.ep,late=()=>eT()>LATE;S.ep=0;
 // above the air there is nothing to make a cloud of
 const inSpace=()=>S.dets.length>0&&S.dets.every(D=>D.h>1.5e5);
-function advance(dt){tick(dt);if(!S.dets.length)return;if(broken()||inSpace()){flush();debt=0;solved=S.t;fire.I=0;fire.to=null;return}{const D=S.dets[0];if(S.dets.length<2&&D.type<2&&!D.chem&&D.t<D.ts*.3){debt=0;top=D.h+D.Rf*ballF(D);return}} // in the first instants only the ball of light grows, nothing flows yet
+// want: how far the clock should go for this picture, real: how many seconds the picture stays up
+function advance(want,real){const all=()=>{tick(want);flush();debt=lagT=0;solved=S.t};
+  if(!S.dets.length){tick(want);return}if(broken()||inSpace()){all();fire.I=0;fire.to=null;return}
+  {const D=S.dets[0];if(S.dets.length<2&&D.type<2&&!D.chem&&D.t<D.ts*.3){tick(Math.min(want,D.ts/14));debt=0;solved=S.t;top=D.h+D.Rf*ballF(D);return}} // in the first instants only the ball of light grows, nothing flows yet
 
-  if(LT.gone){flush();debt=0;solved=S.t;fire.to=null;fire.I=0;return}
-  const h=dom.L/N,young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.t<D.ts*.03?0:D.ts/26):m,1e9),due=Math.min(clamp(dt*umax/h*4,.5,1.6)*h/umax,young,20); // 20 s: air pushed up falls back and swings, once round in five minutes. Steps too long to follow the swing make it grow
-  // when time runs fast one step would carry the gas many cells at once, and updraughts come apart. Take several shorter ones, as far as the graphics card can afford
-  if(debt>=due*4||due<=dt*1.2){const d=debt,n=clamp(Math.ceil(Math.max(d*umax/(h*2.2),d/25)),1,ema>30?2:S.kind==='vol'?4:3);flush();for(let i=0;i<n;i++){begin(d/n);flush()}return}
-  if(fx)for(let n=clamp(Math.ceil(8.5*dt/Math.max(due,1e-6)),1,8);n&&fx;n--)slice();
-  else if(debt>=due){begin(debt);slice()}}
+  if(LT.gone){all();fire.to=null;fire.I=0;return}
+  // the longest step that stays true: a few cells of flow, a fraction of the ball's growth, and never so long that air which was pushed up and swings back (once round in five minutes) is caught at the wrong end of its swing
+  const c=dom.L/N/umax,grow=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),lim=Math.min(3*c,grow,late()?12:20);
+  // the graphics card can afford about sixty steps a second. When that is not enough the clock has to go slower
+  const can=clamp(real*480,2,16)*(grow<1e8?2:1),w=Math.min(want,lim*can/8),d=clamp(Math.min(.7*c,grow*.6),w*8/can,lim);
+  tick(w);part=Math.min(part+w*8/d,can+1);
+  for(;part>=1;part--){if(!fx){if(debt<=0)break;begin(Math.min(debt,lim*1.3))}slice()}
+  const aim=1.5*d*sstep(1,2.5,S.dets[0].t/S.dets[0].ts);lagT+=clamp(aim-lagT,-.5*w,.4*w)}
 function begin(dt){
-  debt=0;const old=snap();ageStep();domStep(dt);
+  debt=Math.max(debt-dt,0);const old=snap();ageStep();domStep(dt);
   phi+=Math.min(dt*umax/dom.L*(S.kind==='vol'?26:8.5),.2);rA=0;rB=0;const pb=(phi+.5)%1,pp=simStep.pb??pb;
   if(phi>=1){phi-=1;rA=1;fA=4.6/dom.L}if(pb<pp){rB=1;fB=4.6/dom.L}simStep.pb=pb;
   if(eT()<=dt*1.5){rA=rB=1;fA=fB=4.6/dom.L}
-  writeU(dt,G.US);fx={k:0,now:snap(),t:S.t};back(old)}
+  writeU(dt,G.US);fx={k:0,now:snap(),t:S.t-debt};back(old)}
 function slice(){
   const k=fx.k++,e=dev.createCommandEncoder(),P=G.P,U=G.US;let c=e.beginComputePass();const w=N/8,wz=N/4,a=sw,b=1-sw;
   const sA=G.s[a],sB=G.s[b],v=G.v,m=G.mg;
@@ -3354,7 +3376,7 @@ function writeU(dt,to=G.U){
     // the rows above are the axes one by one, the shader wants them as columns
     for(const[i,v]of[[8,A.e],[12,A.u],[16,A.s]]){u[o+i]=v[0];u[o+i+1]=v[1];u[o+i+2]=v[2]}
     const M=hmSync(),f=Math.fround;u.set([c.p[0]-f(c.p[0]),c.p[1]-f(c.p[1]),c.p[2]-f(c.p[2]),HM.wood, HM.x,HM.z,HM.c,HM.n, M[0],M[1],G.P.ter?0:1,0],o+64)}
-  if(to===G.U){shadowCams(u,s.d);u[132+MAXD*DF+51]=Math.max(S.t-solved,0)}dev.queue.writeBuffer(to,0,u);}
+  if(to===G.U){shadowCams(u,s.d);u[132+MAXD*DF+51]=S.t-lagT-solved}dev.queue.writeBuffer(to,0,u);}
 // light cameras: [close, far, burst], flat projections that follow the viewer in whole texels
 const SHL=[0,0,0];
 function shadowCams(u,sd){
@@ -3481,7 +3503,7 @@ function render(dtR){
   const EA={18:G.eaA,19:G.eaB,20:G.sE};if(!wreck){const ter=inRoom()&&RM.b.sunk&&P.terC||P.ter;d(ter,{21:G.hmV,0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,13:G.lt,...SM,...EA},0);if(ter){r.setIndexBuffer(G.ibT,'uint32');r.drawIndexed(512*326*6)}}
   if(wreck)d(P.shard,{0:U,3:G.nz,4:G.sR,18:G.eaA,20:G.sE},54,2400);else d(P.globe,{0:U,3:G.nz,4:G.sR,10:G.skyT,11:G.sC,12:G.shk,...EA},3);r.end();
   c=e.beginComputePass();const clouds=P.march;if(clouds)run(c,clouds,{0:U,1:G.s[sw],2:G.dA[sd],3:G.nz,4:G.sR,5:G.dB[sd],6:G.lt,7:G.gl[sg],8:G.oc,9:R.dep,10:G.skyT,11:G.sC,12:G.vk,14:R.vo,15:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));
-  const h=hs,h2=1-hs;if(!clouds)run(c,P.blank,{0:U,1:R.hi[h2],2:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));else run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
+  const h=hs,h2=1-hs;if(!clouds)run(c,P.blank,{0:U,1:R.hi[h2],2:R.vd},Math.ceil(R.vw/8),Math.ceil(R.vh/8));else run(c,P.taa,{0:U,1:R.vo,2:R.vd,3:frame&&!(S.bomb&&S.dets.length)?R.oldV||R.hi[h]:R.vo,4:G.sC,5:R.hi[h2],6:G.exp},Math.ceil(R.vw/8),Math.ceil(R.vh/8));c.end();hs=h2;
   const fs=(p,v,m,load)=>{r=e.beginRenderPass({colorAttachments:[{view:v,loadOp:load||'clear',storeOp:'store'}]});d(p,m,3);r.end()};
   fs(P.comp,R.hdr,{0:U,1:R.sc,2:R.hi[h2],3:R.vd,4:G.sC,5:R.dep,6:G.foV,7:R.ms});
   if(wreck){r=e.beginRenderPass({colorAttachments:[{view:R.hdr,loadOp:'load',storeOp:'store'}]});d(P.core,{0:U,2:R.dep,3:G.nz,4:G.sR},3);r.end()}
@@ -3504,24 +3526,36 @@ function render(dtR){
   let s=R.hdr;for(const b of R.bl){fs(P.down,b,{0:U,1:s,2:G.sC});s=b}
   for(let i=R.bl.length-2;i>=0;i--)fs(P.up,R.bl[i],{0:U,1:R.bl[i+1],2:G.sC},'load');
   fs(P.post,(R.out??ctx.getCurrentTexture().createView()),{0:U,1:R.hdr,2:R.bl[0],3:G.sC,4:G.exp});
-  dev.queue.submit([e.finish()]);frame++;}
-let doneT=0,gms=12,resT=0,upT=-1e6,hold=3000;
+  dev.queue.submit([e.finish()]);if(R.old){R.old.destroy();R.old=R.oldV=null}frame++;}
+/* When to draw. Pictures have to come at an even beat: three quick ones and then a slow one look worse than four that are all a little slow. So every picture is shown for the same whole number of screen refreshes,
+   just enough for what the graphics card needs, and never more than about 120 a second.
+   Tr: time between two refreshes. beat: refreshes per picture. cost: what the last pictures took the card, need: four out of five took no longer than this */
+let Tr=16.7,beat=1,rafT=0,doneT=0,need=12,cpuT=2,checkT=0,trialT=0,hold=4000,resT=0;const gaps=[],cost=[];
 // dyn: size of the picture, dynV: size of the cloud layer. LOWR: how far the picture may shrink to keep up
 const LOWR={Low:.5,Medium:.65,High:.85,Ultra:1};
-let dyn=1,dynV=1,ema=16,pt=0,acc=0,busy=0,hudT=0,rate=0,stepOnce=false;
+let dyn=1,dynV=1,ema=16,pt=0,busy=0,hudT=0,rate=0,stepOnce=false;
+const forget=()=>{cost.length=0;checkT=performance.now()+500};
+function pace(now){checkT=now+350;if(gaps.length>=30){const g=[...gaps].sort((a,b)=>a-b);Tr=clamp(g[g.length>>2],3,40);gaps.length=0}
+  if(cost.length<8)return;{const c=[...cost].sort((a,b)=>a-b);need=c[Math.floor(c.length*.8)]}
+  // about 60 pictures a second is what the picture may be made smaller for. The clouds go first, they are soft anyway. Houses and trees only lose sharpness below Ultra, and only after that
+  const most=Math.max(1,Math.floor(20.9/Tr+.1)),room=most*Tr*.86,low=Math.max(1,Math.ceil(7.9/Tr-.1)),fits=k=>need*1.12+.4<k*Tr&&cpuT*1.2+.5<k*Tr;
+  if(S.autoRes!==false&&now>resT){const lo=LOWR[S.q];
+    if(need>room&&(dynV>.55||dyn>lo+.01)){const f=need/room;if(dynV>.55)dynV=Math.max(.5,dynV-(f>1.6?.25:.125));else dyn=Math.max(lo,dyn-(f>1.4?.1:.05));beat=most;resT=now+900;forget();return}
+    // larger again only when the card is sure to manage it
+    const up=dyn<1?[Math.min(1,dyn+.05),dynV]:dynV<1?[1,Math.min(1,dynV+.125)]:null;
+    if(up&&need*((up[0]*up[1])/(dyn*dynV))**2*1.1<room&&now>resT+4000){[dyn,dynV]=up;resT=now+1500;forget();return}}
+  if(!fits(beat)){beat=Math.min(beat+1,Math.max(low,Math.ceil(120/Tr)));if(now-trialT<5000)hold=Math.min(hold*2,12e4);forget()}
+  else if(beat>low&&(need*1.35+.4<(beat-1)*Tr||now>trialT+hold&&need*1.12<(beat-1)*Tr)){beat--;trialT=now;forget()}
+  beat=Math.max(beat,low)}
 function loop(now){
-  if(!window.__manual)requestAnimationFrame(loop);
-  if(busy>2)return;const dt=Math.min((now-pt)/1000||.016,.1);pt=now;ema=mix(ema,dt*1000,.06);
-  // resolution follows the time the GPU really takes, not the screen's refresh, so it can also climb back
-  if(S.autoRes!==false&&now>resT&&!document.hidden){const lo=LOWR[S.q],dn=dynV>.55||dyn>lo;
-    // too slow: the clouds go first, they are soft anyway. Houses and trees only lose sharpness below Ultra, and only after that
-    if(ema>22&&gms>15&&dn){if(dynV>.55)dynV=Math.max(.5,dynV-.125);else dyn=Math.max(lo,dyn-.05);if(now-upT<6000)hold=Math.min(hold*2,120e3);resT=now+1200;gms=14}
-    else if(gms<11&&ema<30&&(dyn<1||dynV<1)&&now>upT+hold){if(dyn<1)dyn=Math.min(1,dyn+.05);else dynV=Math.min(1,dynV+.125);upT=now;resT=now+1500;gms=11}}
-  if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)&&G.simOK()){acc+=dt;if(acc>=1/64||stepOnce){
-    let want=stepOnce?Math.max(speedNow()/30,.002):Math.min(acc,.05)*speedNow();const t0=S.t,real=acc,maxN=ema<19?4:ema<26?2:1;
-    for(let i=0;i<maxN&&want>1e-12;i++){const young=S.dets.reduce((m,D)=>D.t<D.ts?Math.min(m,D.ts/14):m,1e9),d=LT.gone?want:Math.min(want,3.2*dom.L/N/umax,young,late()?Math.min(12,1.5*dom.L/N/umax):1e9);stepOnce?simStep(d):advance(d);want-=d}
-    if(!stepOnce){const r=(S.t-t0)/Math.max(real,1e-3);rate=S.bomb?r:mix(rate,r,.15)};acc=0;stepOnce=false}}
-  render(dt);pin();soundFrame(dt);foFrame(now);const t1=performance.now();busy++;dev.queue.onSubmittedWorkDone().then(()=>{busy--;gms=mix(gms,performance.now()-Math.max(t1,doneT),.08);doneT=performance.now()});
+  if(G.dead)return;if(!window.__manual)requestAnimationFrame(loop);
+  const g=now-rafT;rafT=now;if(g>1&&g<200)gaps.push(g);if(document.hidden)return;
+  if(now-pt<(beat-.5)*Tr||busy>1)return;
+  const dt=Math.min((now-pt)/1000||.016,.1),c0=performance.now();pt=now;ema=mix(ema,dt*1000,.06);if(now>checkT)pace(now);
+  if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)&&G.simOK()){const t0=S.t;
+    if(stepOnce){simStep(Math.max(speedNow()/30,.002));stepOnce=false}else{const r=dt>.05?.05:dt;advance(r*speedNow(),r);const q=(S.t-t0)/r;rate=S.bomb?q:mix(rate,q,1-Math.exp(-dt*9))}}
+  render(dt);pin();soundFrame(dt);foFrame(now);const t1=performance.now();cpuT=mix(cpuT,t1-c0,.08);busy++;
+  dev.queue.onSubmittedWorkDone().then(()=>{busy--;const t=performance.now();if(cost.push(t-Math.max(t1,doneT))>28)cost.shift();doneT=t});
   if(now-hudT>120){hudT=now;hud()}}
 // what the graphics report shows: the chip, its limits, what it complained about, and checks of the parts that have gone wrong on phones
 async function gfxReport(){const a=G.ad,i=a?.info||{},L=dev.limits,o=[];o.push(`Burst ${document.querySelector('#h-f')?.parentNode?.textContent.match(/v[\d.]+/)?.[0]||''}, ${navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,160)}`);
@@ -4787,8 +4821,25 @@ function hud(){const D=S.dets[0],t=S.t,has=!!D;$('#rs-n').textContent='Drawing '
   val('#h-top',inSpace()?'none, no air':!late()?top?fD(top):'–':LT.gone?'gone':top>50?fD(top)+', thinning':'a last haze');val('#h-r',inSpace()?'–':fD(frontR(D.T,D.t)));
   if(s&&FO.stat){const n=x=>x<10?x.toFixed(1):Math.round(x).toLocaleString('en');$('#f-a').textContent=n(FO.stat.a)+' km²';$('#f-r').textContent=FO.stat.far?fD(FO.stat.far):'none';let g=0;for(let i=0;i<FO.n;i++)g+=1-FO.on[i];$('#f-g').textContent=Math.round(g/FN*100)+'%'}}
 $('#map').onclick=e=>{const r=e.target.getBoundingClientRect();if(!FO.mc)return;const x=FO.mc[0]+((e.clientX-r.left)/r.width-.5)*mapW,z=FO.mc[1]+((e.clientY-r.top)/r.height-.5)*mapW;S.dist=clamp(Math.hypot(x,z)/1000,.01,1e6);setCam('ground');cam.gp=[x,z];sync()};
-function fail(m){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.textContent=m}
-(async()=>{try{await initGPU();camera(0.01);preset(0);if(innerWidth>640)show('pre');$('#load').hidden=true;window.__ready=1;if(!window.__manual){requestAnimationFrame(loop);setTimeout(G.later,60)}}catch(e){console.error(e);window.__fail=String(e);fail(String(e).includes('nogpu')?'This needs WebGPU. Open it in current Chrome or Edge on a PC with graphics acceleration turned on.':'Could not start the renderer: '+(e.message||e))}})();
+// m: one line, or a headline and the lines under it. act: a button, [what it says, what it does]
+function fail(m,act){$('#load').hidden=true;const f=$('#fail');f.hidden=false;f.textContent='';[].concat(m).filter(Boolean).forEach((x,i)=>{const e=document.createElement(i?'p':'b');e.textContent=x;f.append(e)});if(act){const b=document.createElement('button');b.textContent=act[0];b.onclick=act[1];f.append(b)}}
+const UA=navigator.userAgent,BR=/Firefox/.test(UA)?'Firefox':/Edg\//.test(UA)?'Edge':/OPR\//.test(UA)?'Opera':/Chrome\//.test(UA)?'Chrome':/Safari/.test(UA)?'Safari':'This browser',again=()=>location.reload();
+// no graphics card, and why not. s: seconds spent asking so far, 0: got it
+function waiting(s,why){if(!s){$('#fail').hidden=true;if(!window.__ready)$('#load').hidden=false;return}
+  fail(BR==='Firefox'?['Firefox is not giving this page the graphics card.','Your acceleration setting may be fine: Firefox decides this separately, by graphics driver. Update the driver and Firefox, or open this page in Chrome or Edge, where Burst is tested.',why&&'Firefox says: '+why]
+   :[BR+' is not giving this page the graphics card yet. Still trying.','This happens for about two minutes after the graphics driver has restarted, even with acceleration turned on. Burst starts by itself as soon as it gets the card.',s>20&&`To get it back at once, type ${BR==='Edge'?'edge':'chrome'}://restart in the address bar. Closing the window is often not enough, because ${BR} keeps running in the background.`,why&&BR+' says: '+why],['Try again now',again])}
+const NOGPU=()=>!isSecureContext?['This page needs a safe address.','Put https:// in front of the address and open it again.']
+  :BR==='Firefox'?['This Firefox has no WebGPU, which Burst draws with.','Update Firefox to the newest version, or open this page in Chrome or Edge. The long-term support version of Firefox does not have it.']
+  :BR==='Safari'?['This Safari has no WebGPU, which Burst draws with.','It comes with Safari 26. Update the system, or use Chrome on a computer.']
+  :['This browser window has no WebGPU, which Burst draws with.','Update '+(BR==='This browser'?'it':BR)+', or open the page in current Chrome or Edge. Windows inside other apps often lack it.'];
+// the driver took the card away in the middle of things: start again, the second time a little lighter. After that leave it to the viewer
+function lost(){let a=null;try{a=JSON.parse(sessionStorage.getItem('burst-lost')||'[]').filter(t=>Date.now()-t<3e5);a.push(Date.now());sessionStorage.setItem('burst-lost',JSON.stringify(a))}catch{a=null}
+  const Q=['Low','Medium','High','Ultra'],i=Q.indexOf(S.q),low=()=>{S.q=Q[Math.max(0,i-1)];save();again()};
+  if(a&&a.length<3){fail(['The graphics driver restarted.','Burst starts again by itself in a moment.']);setTimeout(a.length===2?low:again,1500)}
+  else fail(['The graphics driver restarted.',i>0?`This picture quality may be too much for it.`:'Another program may be using the card heavily.'],i>0?['Start again on '+Q[i-1],low]:['Start again',again])}
+// a plain http address gets no graphics card
+if(location.protocol==='http:'&&!isSecureContext)location.replace('https:'+location.href.slice(5));
+(async()=>{try{await initGPU();camera(0.01);preset(0);if(innerWidth>640)show('pre');$('#load').hidden=true;window.__ready=1;if(!window.__manual){requestAnimationFrame(loop);setTimeout(G.later,60)}}catch(e){console.error(e);window.__fail=String(e);fail(e.message==='nogpu'?NOGPU():['Burst could not start.',e.message||String(e)],['Try again',again])}})();
 // the stick: how far the knob is pushed sets the speed; let go and it springs back
 {const st=$('#stick'),kn=st.querySelector('i');let id=null,c=[0,0];const R=46;
  const mv=e=>{let dx=e.clientX-c[0],dy=e.clientY-c[1];const l=Math.hypot(dx,dy);if(l>R){dx*=R/l;dy*=R/l}kn.style.transform=`translate(${dx}px,${dy}px)`;const m=Math.min(l/R,1),a=m<.15?0:(m-.15)/.85;STK.x=dx/R*a/Math.max(m,1e-3);STK.y=-dy/R*a/Math.max(m,1e-3)};
