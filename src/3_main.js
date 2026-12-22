@@ -119,7 +119,9 @@ async function cardSpeed(){const n=64,t=dev.createTexture({size:[n,n,n],dimensio
   // how late does the browser say that work is done? Some only look every tenth of a second
   go(1);await dev.queue.onSubmittedWorkDone();const e=[await T(1),await T(1),await T(1)].sort((a,b)=>a-b);CLK.late=Math.max(0,e[1]-1);
   // by the card's own clock, if it has one: right whatever the browser is doing meanwhile
-  if(CLK.q){go(1);for(let k=16;;k*=4){const m=CLK.start();go(k);const x=await CLK.stop(m);if(!(x>=0))break;if(x>4||k>=256)return end(Math.max(x,.05)/k)}}
+  if(CLK.q){go(1);for(let k=16;;k*=4){const m=CLK.start();go(k);const x=await CLK.stop(m);if(!(x>=0))break;if(x>4||k>=256){
+    // a card that has been idle runs at a crawl for a moment: keep it busy and take the best of a few
+    const n=Math.min(1024,Math.ceil(k*Math.max(1,8/Math.max(x,.05))));let b=x/k;for(let i=0;i<4;i++){const m=CLK.start();go(n);const y=await CLK.stop(m);if(y>0)b=Math.min(b,y/n)}return end(Math.max(b,1e-4))}}}
   // or by when the browser says it is done, with far more work than the answer is late by
   let k=8,m=await T(k);while(m-e[0]<Math.max(24,e[2]*2.5)&&k<4096){k*=4;m=await T(k)}return end(Math.max(m-e[0]*.5,.5)/k)}
 /* The card's own clock. A mark before a picture and one after it say how long the card worked on it, exactly and without waiting for anything.
@@ -728,7 +730,7 @@ function loop(now){
   if(G.dead)return;if(!window.__manual)requestAnimationFrame(loop);
   const g=now-rafT;rafT=now;if(g>1&&g<200)gaps.push(g);if(document.hidden)return;
   // how many pictures may be on their way: two, or more where the browser only says late that one is done
-  if(now-pt<(beat-.5)*Tr||busy>1+(CLK.late>5?Math.ceil(CLK.late*1.3/(beat*Tr)):0))return;
+  if(now-pt<(beat-.5)*Tr||busy>1+(CLK.late>5?Math.ceil(CLK.late*1.05/(beat*Tr)):0))return;
   const dt=Math.min((now-pt)/1000||.016,.1),c0=performance.now();pt=now;ema=mix(ema,dt*1000,.06);if(now>checkT)pace(now);const gm=CLK.start();
   if((S.dets.length||S.queue.length)&&(!S.paused||stepOnce)&&G.simOK()){const t0=S.t;
     if(stepOnce){simStep(Math.max(speedNow()/30,.002));stepOnce=false}else{const r=dt>.05?.05:dt;advance(r*speedNow(),r);const q=(S.t-t0)/r;rate=S.bomb?q:mix(rate,q,1-Math.exp(-dt*9))}}
@@ -736,7 +738,7 @@ function loop(now){
   const note=x=>{if(cost.push(x)>28)cost.shift();if(x>450&&G.sOK&&S.dets.length&&cost.length<9&&!document.hidden){while(cost.length<9)cost.push(x);checkT=0}}; // one very slow picture is warning enough
   if(gm)CLK.stop(gm).then(x=>{if(x>=0)note(x)});
   // no clock on the card: go by when the browser says it is done, or, where that comes late, by how many pictures get done
-  dev.queue.onSubmittedWorkDone().then(()=>{busy--;const t=performance.now();CLK.late=mix(CLK.late,clamp(t-t1-2*need,0,250),.04);if(!CLK.q){if(CLK.late<=5)note(t-Math.max(t1,doneT));else{LD.n++;if(busy>1)LD.full++;if(t-LD.t>600){note(LD.full>LD.n*.6?(t-LD.t)/LD.n:Math.min(beat*Tr*.7,13));LD.t=t;LD.n=LD.full=0}}}doneT=t});
+  dev.queue.onSubmittedWorkDone().then(()=>{busy--;const t=performance.now();if(!CLK.q){if(CLK.late<=5)note(t-Math.max(t1,doneT));else{LD.n++;if(busy>=Math.ceil(CLK.late*1.05/(beat*Tr)))LD.full++;if(t-LD.t>600){note(LD.full>LD.n*.25?(t-LD.t)/LD.n:Math.min(beat*Tr*.7,13));LD.t=t;LD.n=LD.full=0}}}doneT=t});
   if(now-hudT>120){hudT=now;hud()}}
 // what the graphics report shows: the chip, its limits, what it complained about, and checks of the parts that have gone wrong on phones
 async function gfxReport(){const a=G.ad,i=a?.info||{},L=dev.limits,o=[];o.push(`Burst ${document.querySelector('#h-f')?.parentNode?.textContent.match(/v[\d.]+/)?.[0]||''}, ${navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,160)}`);
